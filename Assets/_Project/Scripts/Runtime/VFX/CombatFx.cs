@@ -82,11 +82,44 @@ namespace LightMMORPG.VFX
             }
 
             var cfg = GameConfig.Load();
-            bool melee = kind == HitKind.Light || kind == HitKind.Finisher || kind == HitKind.Heavy;
+            bool melee = HitKinds.IsMelee(kind);
             if (melee && !blocked) AttackFx.SpawnSpark(point, big);   // yellow spark burst (Attack Bench)
             else SpawnFlash(point, big ? 1.6f : (blocked ? 0.6f : 0.9f), blocked ? cfg.auraMaterial : cfg.impactMaterial, big ? 0.22f : 0.14f);
             // the shockwave of a charged heavy: a bright burst that grows with the charge
             if (charged > 0.2f) SpawnFlash(point, 1.2f + 2.4f * charged, blocked ? cfg.auraMaterial : cfg.impactMaterial, 0.18f + 0.14f * charged);
+        }
+
+        /// <summary>
+        /// Two blows met (overhaul T3, <c>PlayerCombat</c>'s clash): both fighters freeze for the clash's hit-stop and bounce off (the
+        /// keyed <c>Hit.clash</c>, turned away from each other), sparks and a flash where the blows met; for the fighters in it, the
+        /// white impact frame, a punch-in and a shake (big: heavy on heavy, longer and brighter, like DBZ 0:04.20).
+        /// </summary>
+        public static void PlayClash(PlayerStats a, PlayerStats b, Vector3 point, bool big)
+        {
+            float stop = big ? Core.CombatConstants.ClashStopBig : Core.CombatConstants.ClashStop;
+            foreach (var (self, other) in new[] { (a, b), (b, a) })
+            {
+                if (self == null) continue;
+                var anim = self.GetComponent<PlayerProceduralAnimator>();
+                if (anim == null) continue;
+                Vector3 dir = other != null ? self.transform.position - other.transform.position : -self.transform.forward;
+                anim.HitStop(stop);
+                anim.PlayHitReaction(point, dir, 1f, big, HitReaction.Clash);
+            }
+            if (Headless) return;
+            var cfg = GameConfig.Load();
+            AttackFx.SpawnSpark(point, true);
+            SpawnFlash(point, big ? 2.4f : 1.3f, cfg.impactMaterial, big ? 0.3f : 0.18f);
+            if (big) SpawnFlash(point, 3.4f, cfg.auraMaterial, 0.35f);
+            bool local = (a != null && a.IsOwner) || (b != null && b.IsOwner);
+            if (local)
+            {
+                AnimeScreenFx.ImpactFrame(big ? 0.45f : 0.2f);
+                AnimeScreenFx.SpeedBurst(big ? 0.8f : 0.45f, big ? 0.35f : 0.2f);
+                ThirdPersonCamera.Punch(-(big ? 7f : 3f), big ? 0.3f : 0.15f);
+                ThirdPersonCamera.Shake(big ? 0.4f : 0.18f, big ? 0.35f : 0.15f);
+            }
+            else ThirdPersonCamera.ShakeNear(point, big ? 0.2f : 0.08f, 0.2f);
         }
 
         /// <summary>Expanding/fading sphere flash.</summary>

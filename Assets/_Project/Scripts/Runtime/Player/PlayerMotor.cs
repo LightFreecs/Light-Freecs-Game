@@ -84,6 +84,7 @@ namespace LightMMORPG.Player
             public float TechBuffer;
             public float DownTimer;
             public byte DownKind;
+            public bool Bounce;
 
             private uint _tick;
             public void Dispose() { }
@@ -184,6 +185,10 @@ namespace LightMMORPG.Player
         public System.Func<bool> OwnerDashOverride;
 
         private const float MaxLunge = 10f, LungeSpeed = 34f, MaxRush = 16f, RushSpeed = 46f;
+        /// <summary>A rush that climbs at least this much (m) is an air chase: no gravity on the way, a hang at the end.</summary>
+        private const float AirChaseMinClimb = 0.4f;
+        /// <summary>An air chase in progress (not flying, the lunge climbing; LungeVelocity is in the reconcile).</summary>
+        private bool AirChasing => !_flying && _lungeTimer > 0f && _lungeVelocity.y > 0.01f;
         /// <summary>How hard an attack's lunge / a rush eases out (<see cref="CombatMath.EaseOutStep"/>).</summary>
         private const float LungeEase = 0.8f, RushEase = 0.55f;
         // acceleration (m/s²): a run starts in ~0.1 s and skids ~0.45 m to a stop; the walk stays crisp; the air drifts more
@@ -197,6 +202,8 @@ namespace LightMMORPG.Player
         /// </summary>
         public byte DownKind => _downKind;
         public bool IsDowned => _downKind != 0;
+        /// <summary>In the air from a launch, a sweep or a spike (the landing will be a knockdown or a tech; a spike bounces first).</summary>
+        public bool IsLaunched => _launched;
         public bool IsGrounded => _cc != null && _cc.isGrounded;
         public float StunRemaining => _stunTimer;
         /// <summary>Actual CharacterController velocity of the last simulated tick (m/s), including knockback.</summary>
@@ -242,6 +249,8 @@ namespace LightMMORPG.Player
         private Vector3 _launchDir;
         private float _techBuffer, _downTimer;
         private byte _downKind;
+        /// <summary>Spiked (overhaul T3): the first landing is a bounce (<see cref="CombatConstants.SpikeBounce"/>), the next one the knockdown.</summary>
+        private bool _bounce;
 
         // owner input accumulation
         private bool _jumpQueued, _dashQueued, _flashQueued, _toggleFlightQueued, _connectedQueued;
@@ -414,6 +423,7 @@ namespace LightMMORPG.Player
                 TechBuffer = _techBuffer,
                 DownTimer = _downTimer,
                 DownKind = _downKind,
+                Bounce = _bounce,
             };
             PerformReconcile(rd);
         }
@@ -462,6 +472,8 @@ namespace LightMMORPG.Player
             bool rushing = _lungeTimer > 0f && _dashTimer > 0f;
             // the last tick of a plain dash: it skids out at running speed instead of stopping dead
             bool dashEnds = !rushing && _dashTimer > 0f && _dashTimer - dt <= 1e-5f;
+            // the last tick of an air chase: a hang, to throw the spike
+            bool chaseEnds = AirChasing && _lungeTimer - dt <= 1e-5f;
             if (_stunTimer > 0f) _stunTimer = Mathf.Max(0f, _stunTimer - dt);
             if (_dashCooldown > 0f) _dashCooldown = Mathf.Max(0f, _dashCooldown - dt);
             if (_flashCooldown > 0f) _flashCooldown = Mathf.Max(0f, _flashCooldown - dt);
@@ -599,6 +611,9 @@ namespace LightMMORPG.Player
                 if (rd.Jump && grounded && !IsCharging)
                     _verticalVelocity = Mathf.Sqrt(2f * _gravity * _jumpHeight);
                 _verticalVelocity = Mathf.Max(_verticalVelocity - _gravity * dt, -_maxFallSpeed);
+                // an air chase climbs on the rush itself (no gravity on the way), then hangs a moment
+                if (AirChasing) _verticalVelocity = 0f;
+                else if (chaseEnds && _lungeTimer <= 0f) _verticalVelocity = Mathf.Max(_verticalVelocity, CombatConstants.AirChaseHang);
             }
 
             // ---- walking / running / flying: ease towards what the input asks for ----
@@ -654,6 +669,16 @@ namespace LightMMORPG.Player
         /// </summary>
         private void Land()
         {
+            if (_bounce && !_flying)
+            {
+                // spiked: off the ground once, still launched (and stunned), then the knockdown or the tech on the next landing
+                _bounce = false;
+                _verticalVelocity = CombatConstants.SpikeBounce;
+                _knockback *= 0.5f;
+                _stunTimer = Mathf.Max(_stunTimer, 1f);
+                return;
+            }
+            _bounce = false;
             _launched = false;
             if (_flying) return;
             _stunTimer = 0f;
@@ -681,7 +706,9 @@ namespace LightMMORPG.Player
         /// </summary>
         private void StartLunge(Vector3 lunge, bool rush, float dt)
         {
-            Vector3 l = Vector3.ClampMagnitude(_flying ? lunge : new Vector3(lunge.x, 0f, lunge.z), rush ? MaxRush : MaxLunge);
+            // the air chase (overhaul T3): a rush at someone launched above keeps its climb (see the vertical step)
+            bool climb = _flying || (rush && lunge.y > AirChaseMinClimb);
+            Vector3 l = Vector3.ClampMagnitude(climb ? lunge : new Vector3(lunge.x, 0f, lunge.z), rush ? MaxRush : MaxLunge);
             if (l.sqrMagnitude < 1e-4f) return;
             float ticks = Mathf.Max(1f, Mathf.Round(Mathf.Clamp(l.magnitude / (rush ? RushSpeed : LungeSpeed), 0.06f, rush ? 0.36f : 0.24f) / dt));
             _lungeTimer = _lungeDuration = ticks * dt;
@@ -731,6 +758,7 @@ namespace LightMMORPG.Player
             _techBuffer = rd.TechBuffer;
             _downTimer = rd.DownTimer;
             _downKind = rd.DownKind;
+            _bounce = rd.Bounce;
 
             // Disable the CharacterController before moving it, otherwise its physics position lags a tick.
             _cc.enabled = false;
@@ -771,6 +799,29 @@ namespace LightMMORPG.Player
         }
 
         /// <summary>
+        /// Server, the air spike (overhaul T3): driven down at <paramref name="velocity"/> (its downward part), out of flight; the ground
+        /// bounces them once (<see cref="CombatConstants.SpikeBounce"/>) and the next landing is the knockdown, or the tech with Dash.
+        /// </summary>
+        [Server]
+        public void ServerSpike(Vector3 velocity, float stunSeconds, float freezeSeconds = 0f)
+        {
+            Vector3 flat = new Vector3(velocity.x, 0f, velocity.z);
+            _flying = false;
+            _launched = true;
+            _bounce = true;
+            _launchDir = flat.sqrMagnitude > 1e-4f ? flat.normalized : -Forward;
+            _verticalVelocity = Mathf.Min(velocity.y, -1f);
+            freezeSeconds = Mathf.Clamp(freezeSeconds, 0f, 0.5f);
+            _knockback = flat;
+            _freezeTimer = Mathf.Max(_freezeTimer, freezeSeconds);
+            _stunTimer = Mathf.Max(_stunTimer, stunSeconds + freezeSeconds);
+            _dashTimer = 0f;
+            _lungeTimer = 0f;
+            _evadeTimer = 0f;
+            _moveVelocity = Vector3.zero;
+        }
+
+        /// <summary>
         /// Server: stun (no input) for at least stunSeconds without touching the knockback, so a fighter knocked out mid-air by
         /// a launching blow keeps flying and lands instead of stopping dead.
         /// </summary>
@@ -796,6 +847,7 @@ namespace LightMMORPG.Player
             _evadeTimer = 0f;
             _flying = false;
             _launched = false;
+            _bounce = false;
             _techBuffer = _downTimer = 0f;
             _downKind = 0;
             _cc.enabled = false;

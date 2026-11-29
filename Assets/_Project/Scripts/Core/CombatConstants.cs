@@ -68,6 +68,45 @@ namespace LightMMORPG.Core
         public const float TechSpeed = 6f;
         public const float StaminaTech = 20f;
 
+        // Techniques (overhaul T3, docs/OVERHAUL_PLAN.md; keyed in Blender, TechniquePoses).
+        // Sweep: Heavy while holding Block. A readable wind-up, then a low sweep that knocks a standing or blocking fighter off their
+        // feet (spin-out, then the knockdown). Shares the heavy's cooldown. Loses to a jump (only grounded fighters are swept) or a dash.
+        public const float SweepDamage = 70f;
+        /// <summary>Guard damage of a blocked sweep, times the normal (it still knocks the blocker down).</summary>
+        public const float SweepGuardMultiplier = 3f;
+        /// <summary>Upward speed of the sweep's knockback (at least <see cref="KnockdownMinLift"/>, so the landing is a knockdown).</summary>
+        public const float SweepLift = 7.5f;
+        public const float SweepPush = 5f;
+        public const float SweepHitstun = 0.9f;
+        public const float StaminaSweep = 16f;
+        /// <summary>The sweep's step in towards the target before the wind-up (metres, design scale).</summary>
+        public const float SweepLunge = 1.4f;
+        // Air spike: Heavy in the air (jumped, or carried up by the air chase). Drives an airborne fighter down; they bounce off the
+        // ground once, then land in the knockdown (Dash before the second landing techs, as after a launch).
+        public const float SpikeDamage = 110f;
+        public const float SpikeSpeed = 26f;
+        public const float SpikePush = 3f;
+        /// <summary>The ground bounce (m/s up; below <see cref="KnockdownMinLift"/>, it's part of the spike's knockdown).</summary>
+        public const float SpikeBounce = 5f;
+        public const float SpikeHitstun = 1.2f;
+        public const float StaminaSpike = 14f;
+        public const float SpikeLunge = 2.2f;
+        /// <summary>Air chase (the pursuit dash to someone launched): hangs this fast upwards (m/s) at the end, to throw the spike.</summary>
+        public const float AirChaseHang = 3.5f;
+        // Clash: two blows that meet (the other's lands within ClashWindow of yours, both facing each other) bounce off each other.
+        public const float ClashWindow = 0.1f;
+        public const float ClashPush = 7f;
+        public const float ClashPushBig = 12f;
+        public const float ClashStop = 0.1f;
+        /// <summary>Heavy against heavy (or a skill's strike): the big clash.</summary>
+        public const float ClashStopBig = 0.25f;
+        public const float ClashStun = 0.25f;
+        public const float ClashStunBig = 0.4f;
+        /// <summary>Blows only clash when the other fighter faces this one at least this much (cosine).</summary>
+        public const float ClashFacing = 0.4f;
+        // Feint: Block during a heavy wind-up calls it off for this much stamina (short: it still cancels, spending what's left).
+        public const float StaminaFeint = 8f;
+
         // Stamina (overhaul T1, StaminaPool): an exchange is a short burst, then a breather. A full light string plus a dash
         // costs about half the bar (4 x 6 + 14 = 38), so mashing runs dry. Tuned from the clips' rhythm (docs/COMBAT_PLAN.md).
         public const float MaxStamina = 100f;

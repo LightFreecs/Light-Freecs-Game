@@ -82,6 +82,12 @@ namespace LightMMORPG.Combat
         private readonly List<SkillHit> _skillHits = new();
         private int _skillTier;
         private Vector3 _skillAim, _skillFrom, _skillLunge, _heavyFrom, _heavySweep;
+        // a technique (sweep / spike, overhaul T3; PlayerCombat.Techniques.cs) waiting for its impact frame
+        private bool _techPending;
+        private byte _techKind;
+        private AttackMove _techMove;
+        private double _techAt;
+        private Vector3 _techAim, _techFrom, _techSweep;
         private double _skillReadyServer, _serverBusyUntil;
 
         private SwordVisual SwordVis => _swordVis != null ? _swordVis : (_swordVis = SwordVisual.For(this));
@@ -213,8 +219,10 @@ namespace LightMMORPG.Combat
             if (_input.Pressed(GameAction.Heavy)) _heavyBufferedAt = now;
 
             if (_beamCharging && !canAct) CancelBeam();
-            // hit, knocked out, guarding, powering up or a menu opening calls the wind-up off (no swing)
-            if (_heavyCharging && (!canAct || PlayerInputReader.MenuOpen || _input.Held(GameAction.Block) || _input.Held(GameAction.Charge)))
+            // the feint (overhaul T3): Block during the wind-up calls it off for stamina (baits a parry or a dodge)
+            if (_heavyCharging && canAct && !PlayerInputReader.MenuOpen && _input.Held(GameAction.Block)) Feint(now);
+            // hit, knocked out, powering up or a menu opening calls the wind-up off (no swing)
+            if (_heavyCharging && (!canAct || PlayerInputReader.MenuOpen || _input.Held(GameAction.Charge)))
                 CancelHeavy();
 
             if (!canAct || now < _busyUntilLocal) return;   // a sword skill and its post-motion delay hold everything
@@ -239,6 +247,11 @@ namespace LightMMORPG.Combat
                 _motor.QueueLunge(lunge);
                 if (_anim != null) _anim.PlayAttack(AttackKind.Light, idx);
                 CmdLight(aim, lunge, tired);
+            }
+            else if (!_heavyCharging && !_beamCharging && now - _heavyBufferedAt <= BufferTime && now >= _heavyReadyLocal
+                     && !_input.Held(GameAction.Charge) && TechniqueFor(out byte tech) != null)
+            {
+                TryTechnique(tech, now);   // Heavy while holding Block = the sweep; Heavy in the air = the spike
             }
             else if (!_heavyCharging && !_beamCharging && now - _heavyBufferedAt <= BufferTime && now >= _heavyReadyLocal
                      && !_input.Held(GameAction.Block) && !_input.Held(GameAction.Charge)
@@ -738,7 +751,7 @@ namespace LightMMORPG.Combat
         /// the chest now). The sword reaches further.
         /// </summary>
         private void MeleeHits(Vector3 aim, float damage, float stun, Vector3 knockback, HitKind kind, Vector3 strike, float impact = 0f,
-                               Vector3 sweep = default, Vector3? from = null)
+                               Vector3 sweep = default, Vector3? from = null, bool groundedOnly = false)
         {
             bool sword = _sword.Value;
             float reach = _config.meleeHitForwardOffset + (sword ? 0.7f * DesignScale : 0f);
@@ -750,8 +763,12 @@ namespace LightMMORPG.Combat
             {
                 var target = _overlap[i].GetComponentInParent<PlayerStats>();
                 if (target == null || target == _stats || !_hitSet.Add(target)) continue;
+                // a sweep goes under anyone in the air (a jump beats it)
+                if (groundedOnly && target.Motor != null && (!target.Motor.IsGrounded || target.Motor.IsFlying)) continue;
                 // the spot on the victim nearest the striking fist / foot (so the reaction matches where it landed)
                 Vector3 point = _overlap[i].ClosestPoint(strike);
+                // their blow meets ours (overhaul T3): both bounce off, nothing lands, the rest of this blow is spent
+                if (ServerTryClash(target, kind, point)) break;
                 target.ServerApplyHit(_stats, damage, stun, knockback, point, kind, impact);
             }
         }
@@ -844,6 +861,7 @@ namespace LightMMORPG.Combat
         {
             if (_lightHits.Count > 0) ServerLightHits();
             if (_heavyPending && Now >= _heavyHitAt) ServerHeavyHit();
+            if (_techPending && Now >= _techAt) ServerTechniqueHit();
             while (_skillHits.Count > 0 && Now >= _skillHits[0].At)
             {
                 int strikeIndex = _skillHits[0].Index;

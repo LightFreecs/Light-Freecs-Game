@@ -106,6 +106,8 @@ namespace LightMMORPG.Player
         private bool _reactSnap;
         private readonly AttackPose _reactPose = new();
         private const float ReactOut = 0.12f, ReactCut = 0.08f, ReactLight = 0.45f, ReactBig = 0.75f, ReactMaxTurn = 45f;
+        // the clash recoil (T3) plays at its keyed pace (0.42 s), slower after a big clash (heavy on heavy)
+        private const float ClashBig = 0.65f;
         // the stagger lasts the guard break's stun plus its hit-stop
         private const float ReactStagger = CombatConstants.GuardBreakStun + 0.15f;
         // knockdown (PlayerMotor.DownKind, predicted, so every client sees the landing on its tick): the fall onto the back for
@@ -146,6 +148,20 @@ namespace LightMMORPG.Player
             StartMove(m);
             if (_speedLines != null) _speedLines.Begin();
         }
+
+        /// <summary>
+        /// A technique (overhaul T3: the sweep, the air spike): played like a strike, but its keyed legs own the legs even while moving
+        /// or in the air (the sweep kick's leg along the floor, the spike's tucked knees).
+        /// </summary>
+        public void PlayTechnique(AttackMove m)
+        {
+            if (_proc == null || m == null) return;
+            PlayStrike(m);
+            _legsMove = m;
+        }
+
+        /// <summary>The move whose legs are played whole (a technique), or null.</summary>
+        private AttackMove _legsMove;
 
         /// <summary>
         /// How this fighter walks and runs (default <see cref="LocomotionStyles.DefaultId"/>). Several running styles are planned:
@@ -625,7 +641,8 @@ namespace LightMMORPG.Player
                 if (_moveBlend < 1f) AttackPose.Lerp(_fadeFrom, _pose, AttackMove.Ease(KeyEase.Smooth, _moveBlend), _pose);
                 else _fadeFromHeld = false;
             }
-            BlendOverBase(rig, hs, _pose, w, w * (1f - Mathf.Max(_locoW, _flightBlend)));
+            bool ownLegs = _move != null && _move == _legsMove && _heavy == HeavyPhase.None && !_powerUp;
+            BlendOverBase(rig, hs, _pose, w, ownLegs ? w : w * (1f - Mathf.Max(_locoW, _flightBlend)));
         }
 
         /// <summary>
@@ -681,7 +698,8 @@ namespace LightMMORPG.Player
                 _react = _reactNext; _reactRate = _reactNextRate; _reactNext = null;
             }
             float len = _react.Length;
-            bool hold = _reactHoldAir && _motor != null && !_motor.IsGrounded && !_motor.IsFlying;
+            // held until the landing that knocks them down (a spike's bounce off the ground isn't it)
+            bool hold = _reactHoldAir && _motor != null && !_motor.IsFlying && (!_motor.IsGrounded || _motor.IsLaunched);
             if (hold) _reactT = Mathf.Min(_reactT, len - 1e-4f);
             if (_reactT >= len || _reactW <= 0f) { _react = null; _reactNext = null; return; }
             float fade = _reactNext != null || hold ? 1f : 1f - Smooth01(len - ReactOut * _reactRate, len, _reactT);
@@ -727,6 +745,7 @@ namespace LightMMORPG.Player
             HitReaction.FlinchBody => HitPoses.Get("flinchBody"),
             HitReaction.Stagger => HitPoses.Get("stagger"),
             HitReaction.SpinOut => HitPoses.Get("spinOut"),
+            HitReaction.Clash => HitPoses.Get("clash"),
             _ => null,
         };
 
@@ -986,6 +1005,7 @@ namespace LightMMORPG.Player
                 _reactT = 0f;
                 _reactW = 1f;
                 _reactRate = reaction == HitReaction.SpinOut ? 1f
+                    : reaction == HitReaction.Clash ? keyed.Length / (big ? ClashBig : keyed.Length)
                     : keyed.Length / (reaction == HitReaction.Stagger ? ReactStagger : big ? ReactBig : ReactLight);
                 _reactSnap = true;
                 _reactNext = null;

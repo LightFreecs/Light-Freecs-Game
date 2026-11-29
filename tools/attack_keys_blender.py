@@ -12,6 +12,7 @@ Moves: heavy (= windup + swing + coiled), windup, swing, coiled, guard, left, ri
 The Sword moveset (BuildSword, actions Sword.<move>): sword (= all of them), sword.guard, sword.slash1 .. sword.slash3,
 sword.thrust, sword.windup, sword.coiled, sword.fang1, sword.fang2, sword.quartet1 .. sword.quartet4, sword.comet.
 Hit reactions (HitPoses.BuildHits, actions Hit.<name>, overhaul T2): hit (= all of them), hit.<name> for each name in HIT_MOVES.
+Techniques (TechniquePoses.BuildTechs, actions Technique.<name>, overhaul T3): tech (= all of them), tech.<name> for each in TECH_MOVES.
 `load` and `export` work on ArtSource/Player/player.blend unless --blend says otherwise; `load` saves the file and refuses to
 replace an action that already exists without --force. `export` writes ArtSource/Player/export/<move>.cs.txt (outside Assets,
 so Unity doesn't compile it) and changes nothing in the game. `check` changes no file except --dump.
@@ -389,12 +390,21 @@ def read_sword(path=MOVESETS):
 
 # hit reactions (HitPoses.BuildHits): flinches by where the blow lands, stagger, knockdown + get-up / tech, winded, spin-out
 HIT_MOVES = ("hit.flinchHigh", "hit.flinchHighR", "hit.flinchBody", "hit.stagger", "hit.knockdown", "hit.getUp", "hit.tech",
-             "hit.winded", "hit.spinOut")
+             "hit.winded", "hit.spinOut", "hit.clash")
 
 
 def read_hits(path=MOVESETS):
     e = read_builder("BuildHits", path)
     return {m: e[m[len("hit."):]] for m in HIT_MOVES if m[len("hit."):] in e}
+
+
+# techniques (TechniquePoses.BuildTechs, overhaul T3): the sweep (guard breaker) and the air spike, fists and sword
+TECH_MOVES = ("tech.sweep", "tech.swordSweep", "tech.spike", "tech.swordSpike")
+
+
+def read_techs(path=MOVESETS):
+    e = read_builder("BuildTechs", path)
+    return {m: e[m[len("tech."):]] for m in TECH_MOVES if m[len("tech."):] in e}
 
 
 def read_all(path=MOVESETS):
@@ -404,18 +414,20 @@ def read_all(path=MOVESETS):
         moves.update(read_sword(path))
     if " BuildHits(" in text:
         moves.update(read_hits(path))
+    if " BuildTechs(" in text:
+        moves.update(read_techs(path))
     return moves
 
 
 GROUPS = {"heavy": ("windup", "swing", "coiled"),
           "all": ("guard", "left", "right", "body", "power", "windup", "swing", "coiled", "charge", "surge"),
-          "sword": SWORD_MOVES, "hit": HIT_MOVES}
+          "sword": SWORD_MOVES, "hit": HIT_MOVES, "tech": TECH_MOVES}
 
 
 def move_names(arg):
     names = GROUPS.get(arg, (arg,))
     for n in names:
-        if n not in GROUPS["all"] and n not in SWORD_MOVES and n not in HIT_MOVES:
+        if n not in GROUPS["all"] and n not in SWORD_MOVES and n not in HIT_MOVES and n not in TECH_MOVES:
             sys.exit("unknown move %r (heavy, windup, swing, coiled, guard, left, right, body, power, charge, surge, all; sword, %s)"
                      % (n, ", ".join(SWORD_MOVES)))
     return names
@@ -946,6 +958,8 @@ def action_name(move):
         return "Sword." + move[len("sword."):]
     if move.startswith("hit."):
         return "Hit." + move[len("hit."):]
+    if move.startswith("tech."):
+        return "Technique." + move[len("tech."):]
     return "Rush." + move
 
 
@@ -1083,7 +1097,7 @@ def cs_pose(P, indent):
 
 
 def cs_move(move, keys):
-    builder = "BuildSword" if move.startswith("sword.") else "BuildHits" if move.startswith("hit.") else "BuildRush"
+    builder = "BuildSword" if move.startswith("sword.") else "BuildHits" if move.startswith("hit.")         else "BuildTechs" if move.startswith("tech.") else "BuildRush"
     var = move.split(".")[-1]
     if move in SINGLES:
         return "// %s\n%s = %s;\n" % (move, var, cs_pose(keys[0]["Pose"], 0))

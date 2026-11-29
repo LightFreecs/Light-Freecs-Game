@@ -11,21 +11,28 @@ using UnityEngine;
 
 namespace LightMMORPG.Combat
 {
-    public enum HitKind : byte { Light, Finisher, Heavy, Blast, Beam }
+    /// <summary>Sweep / Spike: the overhaul T3 techniques (Heavy while blocking / Heavy in the air).</summary>
+    public enum HitKind : byte { Light, Finisher, Heavy, Blast, Beam, Sweep, Spike }
 
     /// <summary>
     /// How the victim's body reacts to a blow (overhaul T2), picked by the server and carried by the hit message. None = a blocked blow
     /// (the guard's small recoil). Flinches by where it landed: High (head / chest: the head snaps aside and back) or Body (folds over
-    /// it). Stagger = the guard broken; Launched = sent flying by a charged heavy. Reactions without keyed poses yet play the old
+    /// it). Stagger = the guard broken; Launched = sent flying by a charged heavy; SpinOut = swept off the feet (or spiked down);
+    /// Clash = bounced off a clash (sent by PlayerCombat's clash message, not a hit). Reactions without keyed poses yet play the old
     /// procedural recoil.
     /// </summary>
-    public enum HitReaction : byte { None, FlinchHigh, FlinchBody, Stagger, Knockdown, SpinOut, Launched }
+    public enum HitReaction : byte { None, FlinchHigh, FlinchBody, Stagger, Knockdown, SpinOut, Launched, Clash }
 
     public static class HitKinds
     {
         /// <summary>The big blows: finishers, heavies, beams and any guard break (longer hit-stop, bigger reactions).</summary>
         public static bool IsBig(HitKind kind, bool guardBreak = false) =>
-            guardBreak || kind == HitKind.Finisher || kind == HitKind.Heavy || kind == HitKind.Beam;
+            guardBreak || kind == HitKind.Finisher || kind == HitKind.Heavy || kind == HitKind.Beam || kind == HitKind.Sweep
+            || kind == HitKind.Spike;
+
+        /// <summary>A blow thrown with the body (fists, feet, blade), as opposed to a blast or a beam.</summary>
+        public static bool IsMelee(HitKind kind) =>
+            kind == HitKind.Light || kind == HitKind.Finisher || kind == HitKind.Heavy || kind == HitKind.Sweep || kind == HitKind.Spike;
 
         /// <summary>
         /// A blow's hit-stop in seconds (<see cref="CombatMath.HitStop"/>): the server freezes the victim this long and every
@@ -340,16 +347,27 @@ namespace LightMMORPG.Combat
 
             bool guardBroke = false;
             Vector3 flat = new Vector3(knockback.x, 0f, knockback.z);
+            // the spike (T3) drives an airborne fighter down into a ground bounce and the knockdown; on the ground it's a plain blow
+            bool spiked = kind == HitKind.Spike && Motor != null && !Motor.IsGrounded;
             if (blocking)
             {
-                // winded: the guard gives way faster
-                guardBroke = _guard.Drain(r.GuardDamage * (Motor.Winded ? CombatConstants.WindedGuardDamageMultiplier : 1f));
+                // winded: the guard gives way faster; a sweep (T3) takes x3 and goes under the guard anyway
+                bool sweep = kind == HitKind.Sweep;
+                guardBroke = _guard.Drain(r.GuardDamage * (Motor.Winded ? CombatConstants.WindedGuardDamageMultiplier : 1f)
+                                          * (sweep ? CombatConstants.SweepGuardMultiplier : 1f));
                 float push = CombatMath.BlockedPushSpeed * (1f + 2f * impact);   // a charged heavy shoves the guard back up to 3x
                 float freeze = HitKinds.HitStop(kind, impact, guardBroke);       // block-stop: held for the impact, then pushed back
-                if (guardBroke) Motor.ServerApplyKnockback(flat.normalized * push * 1.5f, _guard.BreakStunDuration, freeze);
+                if (spiked) Motor.ServerSpike(knockback, hitstun, freeze);
+                else if (sweep) Motor.ServerApplyKnockback(knockback, hitstun, freeze);   // swept off the feet through the block
+                else if (guardBroke) Motor.ServerApplyKnockback(flat.normalized * push * 1.5f, _guard.BreakStunDuration, freeze);
                 else Motor.ServerApplyKnockback(flat.normalized * push, 0f, freeze);
             }
-            else if (Motor != null) Motor.ServerApplyKnockback(knockback, hitstun, HitKinds.HitStop(kind, impact));
+            else if (spiked) Motor.ServerSpike(knockback, hitstun, HitKinds.HitStop(kind, impact));
+            else if (Motor != null)
+            {
+                if (kind == HitKind.Spike) knockback.y = Mathf.Max(0f, knockback.y);   // a spike on someone standing: no slam
+                Motor.ServerApplyKnockback(knockback, hitstun, HitKinds.HitStop(kind, impact));
+            }
 
             if (attacker != null && attacker != this) _lastAttacker = attacker;
             bool ko = _health.ApplyDamage(r.HealthDamage);
@@ -360,7 +378,7 @@ namespace LightMMORPG.Combat
                       " dmg=" + r.HealthDamage.ToString("F0", CultureInfo.InvariantCulture) + (blocking ? " (blocked)" : "") +
                       (guardBroke ? " GUARD BREAK" : "") + " hp=" + _health.Current.ToString("F0", CultureInfo.InvariantCulture));
 
-            byte flags = (byte)((blocking ? 1 : 0) | (guardBroke ? 2 : 0) | ((int)PickReaction(kind, point, blocking, guardBroke) << 2));
+            byte flags = (byte)((blocking ? 1 : 0) | (guardBroke ? 2 : 0) | ((int)PickReaction(kind, point, blocking, guardBroke, spiked) << 2));
             RpcHitFeedback(attacker != null ? attacker.NetworkObject : null, point, r.HealthDamage, flags, (byte)kind, (byte)Mathf.RoundToInt(impact * 255f));
             if (ko) ServerKnockout();
             return true;
@@ -369,10 +387,12 @@ namespace LightMMORPG.Combat
         /// <summary>
         /// Server: the body's reaction to a blow (sent in the hit message's flags, bits 2-5). A charged heavy launches, a broken guard
         /// staggers, a blocked blow is only the guard's recoil; anything else flinches by how high it landed on the body (the head and
-        /// chest from <see cref="CombatConstants.FlinchHighFrom"/> of the body's height up, the gut and legs below).
+        /// chest from <see cref="CombatConstants.FlinchHighFrom"/> of the body's height up, the gut and legs below). A sweep spins the
+        /// victim out (blocked or not; the knockdown follows the landing), so does a spike that slams an airborne fighter down.
         /// </summary>
-        private HitReaction PickReaction(HitKind kind, Vector3 point, bool blocked, bool guardBroke)
+        private HitReaction PickReaction(HitKind kind, Vector3 point, bool blocked, bool guardBroke, bool spiked)
         {
+            if (kind == HitKind.Sweep || spiked) return HitReaction.SpinOut;
             if (guardBroke) return HitReaction.Stagger;
             if (blocked) return HitReaction.None;
             if (kind == HitKind.Heavy) return HitReaction.Launched;

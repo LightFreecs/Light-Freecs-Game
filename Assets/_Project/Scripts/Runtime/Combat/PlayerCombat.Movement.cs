@@ -47,10 +47,10 @@ namespace LightMMORPG.Combat
         private float _pursuitUntil;
 
         /// <summary>Server: a blow of this fighter is on its way and hasn't landed yet (a light, a heavy or a sword skill strike).</summary>
-        public bool ServerStrikeIncoming => _lightHits.Count > 0 || _heavyPending || _skillHits.Count > 0;
+        public bool ServerStrikeIncoming => _lightHits.Count > 0 || _heavyPending || _skillHits.Count > 0 || _techPending;
 
         /// <summary>Server: a heavy or a sword skill of this fighter is on its way.</summary>
-        public bool ServerBigStrikeIncoming => _heavyPending || _skillHits.Count > 0;
+        public bool ServerBigStrikeIncoming => _heavyPending || _skillHits.Count > 0 || _techPending;
 
         private void InitFightMovement()
         {
@@ -135,7 +135,9 @@ namespace LightMMORPG.Combat
             if (target == null || target == _stats) return false;
 
             Vector3 to = target.transform.position - transform.position;
-            if (!_motor.IsFlying) to.y = 0f;
+            // the air chase (overhaul T3): chasing someone launched up, the rush climbs to them (then hangs for the spike)
+            bool climb = pursuit && !_motor.IsFlying && target.Motor != null && !target.Motor.IsGrounded && to.y > 0.5f;
+            if (!_motor.IsFlying && !climb) to.y = 0f;
             float dist = to.magnitude;
             float contact = (_swordLocal ? 1.9f : 1.15f) * DesignScale;
             if (dist < 1e-3f || dist - contact < RushMinGap * DesignScale) return false;   // already in reach: a plain dash
