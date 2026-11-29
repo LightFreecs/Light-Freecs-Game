@@ -80,9 +80,9 @@ MonoBehaviour:
   - id: stats
     label: Stats
     sub: "Level \xB7 Stat points"
-  - id: skills
-    label: Abilities
-    sub: Skill tree
+  - id: loadout
+    label: Loadout
+    sub: "Weapons \xB7 Styles \xB7 Items"
   - id: shop
     label: Shop
     sub: 

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using LightMMORPG.Characters;
 using LightMMORPG.Config;
 using LightMMORPG.Player;
@@ -15,6 +16,8 @@ namespace LightMMORPG.VFX
     /// the forearm, like a real grip, so the sword moves (BasicMovesets.Sword) cut edge first. It is placed in the hand's own frame
     /// from the bind pose, so it rides the fist roll and the wrist bend (<see cref="AttackPose.WristR"/>) whatever pose it was drawn
     /// in. The same placement is in ArtSource/Player/player.blend (SwordProxy) and docs/bench/sword-bench.html.
+    /// A weapon with a model (overhaul T5: the Bokken, <see cref="Core.GearData.Model"/>) shows that mesh instead of the cubes: built in
+    /// Blender (tools/weapon_blender.py, ArtSource/Weapons) and baked to Resources/Weapons/&lt;Model&gt;.bytes in this same blade frame.
     /// </summary>
     public sealed class SwordVisual : MonoBehaviour
     {
@@ -40,6 +43,21 @@ namespace LightMMORPG.VFX
         private float _glowNow = IdleGlow, _glowTarget = IdleGlow, _holdUntil;
 
         public bool Drawn { get; private set; }
+        private string _model;
+        private static readonly Dictionary<string, WeaponMesh> Meshes = new();
+
+        /// <summary>
+        /// Which blade to show: a model from Resources/Weapons (null = the placeholder blade). A change rebuilds the blade (the glow,
+        /// the trail points and the hold stay the same: every blade is built to the same length in the same frame).
+        /// </summary>
+        public void SetModel(string model)
+        {
+            if (string.IsNullOrEmpty(model)) model = null;
+            if (model == _model) return;
+            _model = model;
+            if (_root != null) { Destroy(_root.gameObject); _root = null; }
+            if (Drawn) Build();
+        }
 
         public static SwordVisual For(Component fighter) =>
             fighter.TryGetComponent(out SwordVisual v) ? v : fighter.gameObject.AddComponent<SwordVisual>();
@@ -91,13 +109,19 @@ namespace LightMMORPG.VFX
             var dark = new Material(cfg.fighterBodyMaterial);
             Tint(dark, new Color(0.1f, 0.1f, 0.14f));
             // local x = the flat's normal (the palm's side), y = along the edges (the forearm's line), z = the blade
-            Box("Grip", new Vector3(0f, 0f, -0.02f * k), new Vector3(0.035f, 0.035f, 0.2f) * k, dark);
-            Box("Guard", new Vector3(0f, 0f, 0.09f * k), new Vector3(0.035f, 0.2f, 0.04f) * k, dark);
-            Box("Blade", new Vector3(0f, 0f, start + len * 0.5f), new Vector3(0.012f * k, 0.055f * k, len), steel);
+            var model = _model != null ? LoadMesh(_model) : null;
+            if (model != null) Model(model, k, cfg.fighterBodyMaterial);
+            else
+            {
+                Box("Grip", new Vector3(0f, 0f, -0.02f * k), new Vector3(0.035f, 0.035f, 0.2f) * k, dark);
+                Box("Guard", new Vector3(0f, 0f, 0.09f * k), new Vector3(0.035f, 0.2f, 0.04f) * k, dark);
+                Box("Blade", new Vector3(0f, 0f, start + len * 0.5f), new Vector3(0.012f * k, 0.055f * k, len), steel);
+            }
             _glow = Box("Glow", new Vector3(0f, 0f, start + len * 0.5f), new Vector3(0.045f * k, 0.11f * k, len * 1.04f), new Material(cfg.auraMaterial));
             _base = Point("Base", start + len * 0.12f);
             _tip = Point("Tip", start + len);
 
+            if (_ribbonGo != null) return;   // a blade swap keeps the trail
             _ribbonGo = new GameObject("SwordTrail");
             _ribbon = new Mesh { name = "SwordTrail" };
             _ribbon.MarkDynamic();
@@ -115,6 +139,83 @@ namespace LightMMORPG.VFX
             mr.sharedMaterial = _ribbonMat = FxMaterials.Make(null, CompareFunction.LessEqual, (int)RenderQueue.Transparent + 2);
             mr.shadowCastingMode = ShadowCastingMode.Off;
             mr.receiveShadows = false;
+        }
+
+        /// <summary>A baked weapon model: one mesh, a colour per submesh (its toon material is the fighter's, tinted).</summary>
+        private sealed class WeaponMesh
+        {
+            public Mesh Mesh;
+            public Color[] Colors;
+        }
+
+        /// <summary>
+        /// Reads Resources/Weapons/&lt;name&gt;.bytes (tools/weapon_blender.py export): "LMW1", vertex count, submesh count, then per
+        /// vertex position + normal (6 floats, the blade frame in metres for the default hero), then per submesh its colour (3 floats),
+        /// index count and indices. Null (and a warning) when it's missing or broken: the placeholder blade shows instead.
+        /// </summary>
+        private static WeaponMesh LoadMesh(string name)
+        {
+            if (Meshes.TryGetValue(name, out var cached) && (cached == null || cached.Mesh != null)) return cached;
+            WeaponMesh result = null;
+            var asset = Resources.Load<TextAsset>("Weapons/" + name);
+            if (asset != null)
+            {
+                try
+                {
+                    using var r = new System.IO.BinaryReader(new System.IO.MemoryStream(asset.bytes));
+                    if (new string(r.ReadChars(4)) != "LMW1") throw new System.IO.InvalidDataException("not a weapon mesh");
+                    int nv = r.ReadInt32(), ns = r.ReadInt32();
+                    if (nv <= 0 || nv > 65535 || ns <= 0 || ns > 8) throw new System.IO.InvalidDataException("bad counts");
+                    var pos = new Vector3[nv];
+                    var nrm = new Vector3[nv];
+                    for (int i = 0; i < nv; i++)
+                    {
+                        pos[i] = new Vector3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
+                        nrm[i] = new Vector3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
+                    }
+                    var mesh = new Mesh { name = "Weapon_" + name };
+                    mesh.vertices = pos;
+                    mesh.normals = nrm;
+                    mesh.subMeshCount = ns;
+                    var cols = new Color[ns];
+                    for (int sm = 0; sm < ns; sm++)
+                    {
+                        cols[sm] = new Color(r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
+                        int ni = r.ReadInt32();
+                        if (ni < 0 || ni % 3 != 0 || ni > 300000) throw new System.IO.InvalidDataException("bad index count");
+                        var idx = new int[ni];
+                        for (int i = 0; i < ni; i++)
+                        {
+                            idx[i] = r.ReadInt32();
+                            if ((uint)idx[i] >= (uint)nv) throw new System.IO.InvalidDataException("index out of range");
+                        }
+                        mesh.SetTriangles(idx, sm);
+                    }
+                    mesh.RecalculateBounds();
+                    result = new WeaponMesh { Mesh = mesh, Colors = cols };
+                }
+                catch (System.Exception e) { Debug.LogWarning("[Sword] Weapons/" + name + ": " + e.Message); }
+            }
+            else Debug.LogWarning("[Sword] No model Resources/Weapons/" + name + ".bytes: the placeholder blade shows");
+            Meshes[name] = result;
+            return result;
+        }
+
+        private void Model(WeaponMesh m, float k, Material toon)
+        {
+            var go = new GameObject("Model");
+            go.transform.SetParent(_root, false);
+            go.transform.localScale = Vector3.one * k;
+            go.AddComponent<MeshFilter>().sharedMesh = m.Mesh;
+            var mr = go.AddComponent<MeshRenderer>();
+            var mats = new Material[m.Colors.Length];
+            for (int i = 0; i < mats.Length; i++)
+            {
+                mats[i] = new Material(toon);
+                Tint(mats[i], m.Colors[i]);
+            }
+            mr.sharedMaterials = mats;
+            mr.shadowCastingMode = ShadowCastingMode.Off;
         }
 
         private static void Tint(Material m, Color c)

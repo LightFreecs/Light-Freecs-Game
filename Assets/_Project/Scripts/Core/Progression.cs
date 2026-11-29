@@ -33,7 +33,8 @@ namespace LightMMORPG.Core
         public bool LeveledUp => NewLevel > OldLevel;
     }
 
-    public enum UnlockKind { JawPreset, ChinPreset, NosePreset, EarPreset, Title }
+    /// <summary>Saved as names in unlock keys: only append. Weapon / Style / Item / Outfit are gear (overhaul T5, <see cref="Gear"/>).</summary>
+    public enum UnlockKind { JawPreset, ChinPreset, NosePreset, EarPreset, Title, Weapon, Style, Item, Outfit }
 
     /// <summary>Something earned at a level. <see cref="Id"/> is the enum name (e.g. "Square") or the title text.</summary>
     public readonly struct Unlock
@@ -153,8 +154,28 @@ namespace LightMMORPG.Core
             return !listed; // not in the table = free (Classic, Head1)
         }
 
-        /// <summary>The unlock table, by level. Ids match the face-part enums in LightMMORPG.Characters.</summary>
-        public static readonly Unlock[] Unlocks =
+        public static UnlockKind UnlockKindOf(GearKind kind) => kind switch
+        {
+            GearKind.Weapon => UnlockKind.Weapon,
+            GearKind.Style => UnlockKind.Style,
+            GearKind.Item => UnlockKind.Item,
+            _ => UnlockKind.Outfit,
+        };
+
+        private static Unlock[] BuildUnlocks()
+        {
+            var list = new List<Unlock>(FaceAndTitles);
+            foreach (var g in Gear.All)
+                if (g.UnlockLevel > 1) list.Add(new Unlock(g.UnlockLevel, UnlockKindOf(g.Kind), g.Id, Gear.KindSingular(g.Kind) + ": " + g.Name));
+            // by level, the face parts / titles first within a level (a stable sort: List.Sort isn't)
+            var sorted = new List<Unlock>(list.Count);
+            for (int level = 1; level <= MaxLevel; level++)
+                foreach (var u in list)
+                    if (u.Level == level) sorted.Add(u);
+            return sorted.ToArray();
+        }
+
+        private static readonly Unlock[] FaceAndTitles =
         {
             new(2, UnlockKind.Title, "Rookie", "Title: Rookie"),
             new(3, UnlockKind.NosePreset, "Button", "Nose: Button"),
@@ -170,5 +191,12 @@ namespace LightMMORPG.Core
             new(30, UnlockKind.Title, "Champion", "Title: Champion"),
             new(50, UnlockKind.Title, "Legend", "Title: Legend"),
         };
+
+        /// <summary>
+        /// The unlock table, by level: the face parts and titles below plus every piece of gear above level 1 (<see cref="Gear.All"/>,
+        /// its id as the unlock's id). Face-part ids match the face-part enums in LightMMORPG.Characters.
+        /// </summary>
+        // (declared below FaceAndTitles: static fields initialise in text order)
+        public static readonly Unlock[] Unlocks = BuildUnlocks();
     }
 }

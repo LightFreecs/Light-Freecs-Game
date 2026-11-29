@@ -109,7 +109,7 @@ namespace LightMMORPG.Combat
             _techPending = false;
             if (!_stats.ServerCanAct() || _techMove == null) return;
             Vector3 strike = StrikePoint(_techAim, _techMove);
-            float mul = _sword.Value ? SwordDamageMul : 1f;
+            float mul = Weapon.Damage;
             if (_techKind == TechSweep)
             {
                 Vector3 kb = CombatMath.Knockback(_techAim, CombatConstants.SweepPush, CombatConstants.SweepLift);

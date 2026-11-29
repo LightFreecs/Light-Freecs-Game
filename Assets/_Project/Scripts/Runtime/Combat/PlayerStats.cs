@@ -6,6 +6,7 @@ using FishNet.Object;
 using FishNet.Object.Synchronizing;
 using LightMMORPG.Config;
 using LightMMORPG.Core;
+using LightMMORPG.Networking;
 using LightMMORPG.Player;
 using UnityEngine;
 
@@ -96,11 +97,19 @@ namespace LightMMORPG.Combat
         public readonly SyncVar<int> Build = new(0);
         /// <summary>The fighting style (<see cref="FightingStyle"/>, overhaul T4), validated by the server (<see cref="ServerSetStyle"/>).</summary>
         public readonly SyncVar<byte> Style = new((byte)FightingStyles.Default, new SyncTypeSettings(0f));
+        /// <summary>
+        /// The loadout the server accepted at spawn (overhaul T5, <see cref="Core.Loadout.Encode"/>; "" until it arrives, and for the
+        /// dummy): the weapons and styles the swap keys switch between, the items T6's hotbar will use.
+        /// </summary>
+        public readonly SyncVar<string> LoadoutCode = new(string.Empty, new SyncTypeSettings(0f));
 
         public static PlayerStats Local { get; private set; }
 
         public PlayerIdentity Identity { get; private set; }
         public PlayerMotor Motor { get; private set; }
+        public PlayerCombat Combat { get; private set; }
+        /// <summary>The accepted loadout (<see cref="LoadoutCode"/>; the level-1 default until it arrives).</summary>
+        public Loadout Loadout { get; private set; } = Loadout.Default(1);
         public string DisplayName => Identity != null ? Identity.DisplayName.Value : name;
         public bool SurgeActive => SurgeRemaining.Value > 0f;
         /// <summary>Combat numbers from the stat build (all 1 for an unallocated fighter). Same on server and clients.</summary>
@@ -141,6 +150,8 @@ namespace LightMMORPG.Combat
             _config = GameConfig.Load();
             Identity = GetComponent<PlayerIdentity>();
             Motor = GetComponent<PlayerMotor>();
+            Combat = GetComponent<PlayerCombat>();
+            LoadoutCode.OnChange += (_, next, _) => Loadout = Loadout.Validated(Loadout.Decode(next), Progression.MaxLevel);
             _health = new HealthPool(_config.maxHealth, _config.knockedOutDuration);
             _energy = new EnergyPool(_config.maxEnergy, _config.energyRegenPerSecond, _config.energyChargePerSecond);
             _guard = new GuardMeter(_config.maxGuard, CombatConstants.GuardRecoverPerSecond, _config.guardBreakStun);
@@ -168,11 +179,52 @@ namespace LightMMORPG.Combat
         public override void OnStartClient()
         {
             Numbers = FighterStats.Compute(StatAllocation.Unpack(Build.Value)); // late joiners: value already synced
+            if (!string.IsNullOrEmpty(LoadoutCode.Value)) Loadout = Loadout.Validated(Loadout.Decode(LoadoutCode.Value), Progression.MaxLevel);
             if (!IsOwner) return;
             Local = this;
-            // signed-in players bring their level and stat points; guests keep the base stats
-            var account = Accounts.AccountStore.Instance.Current;
-            if (account != null) CmdSetBuild(account.Level, account.stats.Pack());
+            // signed-in players bring their level, stat points and loadout; guests level 1, the base stats and this run's loadout
+            var store = Accounts.AccountStore.Instance;
+            var account = store.Current;
+            CmdSetBuild(account != null ? account.Level : 1, account != null ? account.stats.Pack() : 0, store.Loadout.Encode());
+        }
+
+        /// <summary>Training (a private local match): every piece of gear is allowed, whatever the level (overhaul T5).</summary>
+        public static bool TrainingMatch => NetworkBootstrap.Instance != null && NetworkBootstrap.Instance.StartedMode == NetMode.Training;
+
+        /// <summary>
+        /// Server (and the owner's prediction, same rules): may this fighter use this gear now? In training, or for the ownerless dummy,
+        /// any; otherwise only what's in the accepted loadout.
+        /// </summary>
+        public bool ServerAllows(GearData g)
+        {
+            if (g == null) return false;
+            if (TrainingMatch || !Owner.IsValid) return true;
+            return Loadout.Contains(g.Id);
+        }
+
+        /// <summary>The swap key's next weapon after <paramref name="current"/>: the other loadout weapon (training: the next of all).</summary>
+        public GearData NextWeapon(GearData current) => NextOf(GearKind.Weapon, current);
+
+        /// <summary>The swap key's next style: the other loadout style (training: the next of all); the current one if there's no other.</summary>
+        public FightingStyle NextStyle()
+        {
+            var g = NextOf(GearKind.Style, Gear.ForStyle(FightingStyle));
+            return g != null ? g.Style : FightingStyle;
+        }
+
+        private GearData NextOf(GearKind kind, GearData current)
+        {
+            var list = new List<GearData>();
+            if (TrainingMatch) list.AddRange(Gear.OfKind(kind));
+            else
+                for (int i = 0; i < Gear.Slots(kind); i++)
+                {
+                    var g = Loadout.GearAt(kind, i);
+                    if (g != null) list.Add(g);
+                }
+            if (list.Count == 0) return current;
+            int at = current != null ? list.IndexOf(current) : -1;
+            return list[(at + 1) % list.Count];
         }
 
         /// <summary>
@@ -181,7 +233,7 @@ namespace LightMMORPG.Combat
         /// Accounts are device-local for now, so the level itself is the client's word until there are online accounts.
         /// </summary>
         [ServerRpc]
-        private void CmdSetBuild(int level, int packed)
+        private void CmdSetBuild(int level, int packed, string loadout)
         {
             if (_buildReceived) return; // no re-sending mid-match
             _buildReceived = true;
@@ -191,12 +243,32 @@ namespace LightMMORPG.Combat
             if (build != claimed) Debug.Log("[Stats] " + DisplayName + " sent an invalid build (" + claimed + ") for level " + level + ": using base stats");
             Level.Value = level;
             ServerApplyBuild(build);
+            ServerApplyLoadout(Loadout.Decode(loadout), TrainingMatch ? Progression.MaxLevel : level);
+        }
+
+        /// <summary>
+        /// Server: accept a loadout (overhaul T5): validated against <paramref name="level"/> (locked or unknown gear dropped, the
+        /// defaults fill the gaps), synced in <see cref="LoadoutCode"/>; the fighter starts with its first weapon and first style.
+        /// </summary>
+        [Server]
+        public void ServerApplyLoadout(Loadout claimed, int level)
+        {
+            var l = Loadout.Validated(claimed, level);
+            if (claimed != null && !l.SameAs(claimed))
+                Debug.Log("[Stats] " + DisplayName + " loadout " + claimed.Encode() + " not allowed at level " + level + ": using " + l.Encode());
+            Loadout = l;
+            LoadoutCode.Value = l.Encode();
+            var style = l.GearAt(GearKind.Style, 0);
+            ServerSetStyle(style != null ? style.Style : FightingStyles.Default, force: true);
+            var weapon = l.GearAt(GearKind.Weapon, 0);
+            if (Combat != null) Combat.ServerSetWeapon(weapon != null ? weapon.WeaponCode : Gear.FistsCode, force: true);
+            Debug.Log("[Stats] " + DisplayName + " loadout " + l.Encode());
         }
 
         /// <summary>
         /// Owner -> server: switch to this fighting style (the temporary cycle key until T6's hotbar). The server checks it's a real
         /// style, the fighter can act and isn't mid-blow, and the last switch was <see cref="FightingStyles.SwitchCooldown"/> ago.
-        /// T5 will also check it's in the loadout.
+        /// It must also be in the loadout (overhaul T5; training: any style).
         /// </summary>
         [ServerRpc]
         public void CmdSetStyle(byte style) => ServerSetStyle((FightingStyle)style);
@@ -212,6 +284,7 @@ namespace LightMMORPG.Combat
             if (!FightingStyles.IsValid((byte)style) || (byte)style == Style.Value) return false;
             if (!force)
             {
+                if (!ServerAllows(Gear.ForStyle(style))) return false;   // overhaul T5: only the loadout's styles (training: any)
                 var combat = GetComponent<PlayerCombat>();
                 if (!ServerCanAct() || Time.timeAsDouble - _styleChangedAt < FightingStyles.SwitchCooldown
                     || (combat != null && (combat.ServerStrikeIncoming || combat.ServerHeavyCharging || combat.ServerBarraging))) return false;
@@ -491,7 +564,8 @@ namespace LightMMORPG.Combat
                 bool sweep = kind == HitKind.Sweep;
                 guardBroke = _guard.Drain(r.GuardDamage * (Motor.Winded ? CombatConstants.WindedGuardDamageMultiplier : 1f)
                                           * (sweep ? CombatConstants.SweepGuardMultiplier : 1f)
-                                          * (attacker != null ? attacker.StyleInfo.GuardDamageDealt : 1f));
+                                          * (attacker != null ? attacker.StyleInfo.GuardDamageDealt : 1f)
+                                          * (attacker != null && attacker.Combat != null ? attacker.Combat.Weapon.GuardDamage : 1f));   // T5: the Bokken batters
                 float push = CombatMath.BlockedPushSpeed * (1f + 2f * (sweep ? 1f : impact));   // a charged heavy or a sweep shoves the guard back up to 3x
                 float freeze = HitKinds.HitStop(kind, impact, guardBroke);       // block-stop: held for the impact, then pushed back
                 if (spiked) Motor.ServerSpike(knockback, hitstun, freeze);

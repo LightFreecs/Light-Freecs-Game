@@ -24,7 +24,7 @@ namespace LightMMORPG.Menu
     /// </summary>
     public sealed partial class MainMenuUI : MonoBehaviour
     {
-        public enum State { Title, Main, PlayOnline, Settings, Controls, Account, Results, Customize, Stats }
+        public enum State { Title, Main, PlayOnline, Settings, Controls, Account, Results, Customize, Stats, Loadout }
 
         /// <summary>Screenshots: safe area in camera pixels (null = Screen.safeArea).</summary>
         public static Rect? SafeAreaOverride;
@@ -76,6 +76,7 @@ namespace LightMMORPG.Menu
             NetLaunch.ReturnedFromArena = false;
             SetState(back ? State.Main : State.Title, instant: true);
             if (back) ShowResults(Accounts.AccountStore.Instance.TakeLastMatch());
+            ShowLoadoutWeapon();   // the menu fighter holds the loadout's first weapon (overhaul T5)
             if (NetLaunch.LastError != null)
             {
                 ShowToast(NetLaunch.LastError);
@@ -86,6 +87,7 @@ namespace LightMMORPG.Menu
         private void OnDestroy()
         {
             OnDestroyAccount();
+            OnDestroyLoadout();
             if (_sky != null) _sky.Changed -= Recolor;
         }
 
@@ -152,6 +154,7 @@ namespace LightMMORPG.Menu
             BuildAccountDialog(dialogs);
             BuildResultsDialog(dialogs);
             BuildStatsDialog(dialogs);
+            BuildLoadoutDialog(dialogs);
             BuildToast(_safe);
             WireRibbonNavigation();
             _built = true;
@@ -699,6 +702,7 @@ namespace LightMMORPG.Menu
                 case "settings": SetState(State.Settings); break;
                 case "fighters": OpenCustomize(); break;
                 case "stats": OpenStats(); break;
+                case "loadout": OpenLoadout(); break;
                 case "training": NetLaunch.Launch(NetMode.Training); break;
                 case "quit":
                     Debug.Log("[Menu] Quit");
@@ -748,6 +752,7 @@ namespace LightMMORPG.Menu
                 State.Results => _resultsContinue.gameObject,
                 State.Customize => CustomizeFirstSelection(),
                 State.Stats => _statRows[0].plus.gameObject,
+                State.Loadout => LoadoutFirstSelection(),
                 _ => null,
             };
             if (from == State.Main && s != State.Main && es != null && es.currentSelectedGameObject != null) _lastMainSelection = es.currentSelectedGameObject;
@@ -763,8 +768,9 @@ namespace LightMMORPG.Menu
                 _resultsDlg.alpha = s == State.Results ? 1f : 0f;
                 _custDlg.alpha = s == State.Customize ? 1f : 0f;
                 _statsDlg.alpha = s == State.Stats ? 1f : 0f;
-                _logo.alpha = s == State.Customize ? 0f : 1f;
-                if (s != State.Title) _hud.alpha = s == State.Customize ? 0f : 1f;
+                _loDlg.alpha = s == State.Loadout ? 1f : 0f;
+                _logo.alpha = s is State.Customize or State.Loadout ? 0f : 1f;
+                if (s != State.Title) _hud.alpha = s is State.Customize or State.Loadout ? 0f : 1f;
                 _backdrop.alpha = s is State.PlayOnline or State.Settings or State.Controls or State.Account or State.Results or State.Stats ? 1f : 0f;
                 foreach (var g in _all) g.Snap();
             }
@@ -776,8 +782,8 @@ namespace LightMMORPG.Menu
         private void UpdateGroups()
         {
             float step = T.fadeTime > 0f ? Time.unscaledDeltaTime / T.fadeTime : 1f;
-            Fade(_hud, Current != State.Title && Current != State.Customize, step, Current == State.Main);
-            Fade(_logo, Current != State.Customize, step, false);
+            Fade(_hud, Current is not (State.Title or State.Customize or State.Loadout), step, Current == State.Main);
+            Fade(_logo, Current is not (State.Customize or State.Loadout), step, false);
             Fade(_custDlg, Current == State.Customize, step, Current == State.Customize);
             Fade(_press, Current == State.Title, step, false);
             bool dialog = Current is State.PlayOnline or State.Settings or State.Controls or State.Account or State.Results or State.Stats;
@@ -788,6 +794,7 @@ namespace LightMMORPG.Menu
             Fade(_accountDlg, Current == State.Account, step, Current == State.Account);
             Fade(_resultsDlg, Current == State.Results, step, Current == State.Results);
             Fade(_statsDlg, Current == State.Stats, step, Current == State.Stats);
+            Fade(_loDlg, Current == State.Loadout, step, Current == State.Loadout);
         }
 
         private static void Fade(CanvasGroup g, bool show, float step, bool interactive)
@@ -819,7 +826,9 @@ namespace LightMMORPG.Menu
             else if (Current == State.Results && CancelPressed()) SetState(State.Main);
             else if (Current == State.Customize && CancelPressed()) CloseCustomize();
             else if (Current == State.Stats && CancelPressed()) CloseStats();
+            else if (Current == State.Loadout && CancelPressed()) CloseLoadout();
             UpdateCustomize();
+            UpdateLoadout();
 
             // keep something selected for keyboard/gamepad (mouse clicks on empty space clear it)
             var es = EventSystem.current;

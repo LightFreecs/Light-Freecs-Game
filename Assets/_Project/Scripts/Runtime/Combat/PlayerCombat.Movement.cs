@@ -76,7 +76,7 @@ namespace LightMMORPG.Combat
                 Sweep = sweep,
                 Index = hit.Index,
                 // a tired swing (thrown without the stamina for it): weaker, and a finisher doesn't send anyone flying; the style's share
-                Damage = hit.Damage * (_sword.Value ? SwordDamageMul : 1f) * (tired ? CombatConstants.TiredDamageMultiplier : 1f) * Style.LightDamage,
+                Damage = hit.Damage * Weapon.Damage * (tired ? CombatConstants.TiredDamageMultiplier : 1f) * Style.LightDamage,
                 Finisher = hit.Knockback && !tired,
             });
         }

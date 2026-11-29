@@ -17,8 +17,8 @@ namespace LightMMORPG.Input
         Beam,          // 2 (hold + release) / RB
         Surge,         // 3 / D-pad right
         LockOn,        // Tab / R3
-        Sword,         // X / Select: draw or sheathe the sword (sword stance: Heavy becomes sword skills)
-        Style,         // V: the next fighting style (overhaul T4; temporary until T6's hotbar). No gamepad button yet.
+        Sword,         // X / Select: the loadout's other weapon (overhaul T5; a blade = sword stance: Heavy becomes sword skills)
+        Style,         // V: the loadout's other fighting style (overhaul T4; temporary until T6's hotbar). No gamepad button yet.
     }
 
     public static class GameActions

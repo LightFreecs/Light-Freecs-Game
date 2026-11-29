@@ -28,8 +28,18 @@ namespace LightMMORPG.Accounts
         /// this device, and has no password data. False for a device-only account from before online accounts.
         /// </summary>
         public bool online;
+        /// <summary>
+        /// The gear brought into a match (file version 3+, overhaul T5; older files and cloud profiles load with the default
+        /// loadout). Always validated against <see cref="Level"/> when loaded and saved.
+        /// </summary>
+        public Loadout loadout;
 
-        public AccountRecord Clone() => (AccountRecord)MemberwiseClone();
+        public AccountRecord Clone()
+        {
+            var c = (AccountRecord)MemberwiseClone();
+            c.loadout = loadout?.Clone();
+            return c;
+        }
 
         public int Level => Progression.LevelFor(totalXp);
         /// <summary>Stat points earned but not spent yet.</summary>
@@ -87,8 +97,8 @@ namespace LightMMORPG.Accounts
     /// </summary>
     public sealed class AccountStore
     {
-        /// <summary>1 = accounts + XP; 2 = adds the stat allocation per account.</summary>
-        public const int FileVersion = 2;
+        /// <summary>1 = accounts + XP; 2 = adds the stat allocation per account; 3 = adds the loadout per account (overhaul T5).</summary>
+        public const int FileVersion = 3;
         public const int MinPassword = 6;
         private const int Iterations = 60000;
         private static readonly Regex NameRule = new("^[A-Za-z0-9_]{3,16}$");
@@ -178,6 +188,7 @@ namespace LightMMORPG.Accounts
             profile.salt = profile.hash = null;
             profile.iterations = 0;
             profile.stats = FighterStats.Validated(profile.Level, profile.stats);
+            profile.loadout = Loadout.Validated(profile.loadout, profile.Level);
             _file.onlineCache = profile;
             _file.onlinePending = pending;
             _file.lastSignedIn = "";
@@ -223,7 +234,8 @@ namespace LightMMORPG.Accounts
 
         private static bool SameProgress(AccountRecord a, AccountRecord b) =>
             b != null && a.totalXp == b.totalXp && a.matches == b.matches && a.trainingSessions == b.trainingSessions &&
-            a.stats == b.stats && a.kos == b.kos && a.deaths == b.deaths;
+            a.stats == b.stats && a.kos == b.kos && a.deaths == b.deaths &&
+            (a.loadout == null ? b.loadout == null : a.loadout.SameAs(b.loadout));
 
         /// <summary>Saves a change to the signed-in account: device accounts to the file, online ones to cache + cloud.</summary>
         private void Persist(AccountRecord a)
@@ -339,6 +351,41 @@ namespace LightMMORPG.Accounts
             return true;
         }
 
+        // ------------------------------------------------------------------ loadout (overhaul T5)
+
+        /// <summary>A guest's loadout: kept for this run of the game only (guests save nothing), level 1.</summary>
+        private Loadout _guestLoadout;
+
+        /// <summary>The level gear is unlocked by: the signed-in account's, a guest's 1.</summary>
+        public int GearLevel => Current != null ? Current.Level : 1;
+
+        /// <summary>The loadout brought into the next match (a copy, validated): the account's, or the guest's for this run.</summary>
+        public Loadout Loadout
+        {
+            get
+            {
+                var a = Current;
+                if (a != null) return (a.loadout = Loadout.Validated(a.loadout, a.Level)).Clone();
+                return (_guestLoadout = Loadout.Validated(_guestLoadout, 1)).Clone();
+            }
+        }
+
+        /// <summary>
+        /// Saves a new loadout (validated against the level first: locked or unknown gear is dropped, defaults fill the gaps).
+        /// Signed in: on the account (device file or cloud); a guest: for this run only. Returns what was kept.
+        /// </summary>
+        public Loadout SetLoadout(Loadout l)
+        {
+            var a = Current;
+            var v = Loadout.Validated(l, GearLevel);
+            if (a == null) { _guestLoadout = v; Changed?.Invoke(); return v.Clone(); }
+            if (a.loadout != null && a.loadout.SameAs(v)) return v.Clone();
+            a.loadout = v;
+            Persist(a);
+            Changed?.Invoke();
+            return v.Clone();
+        }
+
         public RecordedMatch TakeLastMatch()
         {
             var m = _lastMatch;
@@ -375,13 +422,19 @@ namespace LightMMORPG.Accounts
             _file ??= new AccountFile();
             _file.accounts ??= new List<AccountRecord>();
             // older files have no stats (all zero); a hand-edited or out-of-date allocation is refunded, never kept
-            foreach (var a in _file.accounts) a.stats = FighterStats.Validated(a.Level, a.stats);
+            // version 2 files have no loadout (null): the default one; gear that's locked or gone falls back to the defaults
+            foreach (var a in _file.accounts)
+            {
+                a.stats = FighterStats.Validated(a.Level, a.stats);
+                a.loadout = Loadout.Validated(a.loadout, a.Level);
+            }
             _file.version = FileVersion;
             if (_file.onlineCache != null && IsValidName(_file.onlineCache.username))
             {
                 // stay signed in online: the cached profile shows at once, OnlineAccounts resumes the session
                 _file.onlineCache.online = true;
                 _file.onlineCache.stats = FighterStats.Validated(_file.onlineCache.Level, _file.onlineCache.stats);
+                _file.onlineCache.loadout = Loadout.Validated(_file.onlineCache.loadout, _file.onlineCache.Level);
                 Current = _file.onlineCache;
             }
             else

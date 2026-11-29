@@ -71,13 +71,15 @@ namespace LightMMORPG.Combat
         private BeamChargeVisual _chargeVisual;
 
         // ---- feel: input buffer, melee assist (gap-closing lunges), sword stance + sword skills ----
-        private const float BufferTime = 0.3f, LightLunge = 2.6f, HeavyLunge = 3.6f, SwordDamageMul = 1.1f;
+        private const float BufferTime = 0.3f, LightLunge = 2.6f, HeavyLunge = 3.6f;
         private float _lightBufferedAt = -10f, _heavyBufferedAt = -10f;
         private float _busyUntilLocal, _heavyCdDurLocal, _windupSeenAt, _playStart;
-        private bool _swordLocal;
+        // the weapon in hand (overhaul T5: a Gear weapon's WeaponCode); the owner predicts its own swap
+        private byte _weaponLocal;
+        private float _weaponSwapAt = -10f;
         private int _lastPreTier, _playTier = -1, _playNext;
         private SwordVisual _swordVis;
-        private readonly SyncVar<bool> _sword = new();
+        private readonly SyncVar<byte> _weapon = new(Gear.FistsCode);
         private struct SkillHit { public double At; public int Index; }
         private readonly List<SkillHit> _skillHits = new();
         private int _skillTier;
@@ -91,8 +93,14 @@ namespace LightMMORPG.Combat
         private double _skillReadyServer, _serverBusyUntil;
 
         private SwordVisual SwordVis => _swordVis != null ? _swordVis : (_swordVis = SwordVisual.For(this));
-        /// <summary>Sword stance (synced): light swings reach further, Heavy becomes sword skills.</summary>
-        public bool SwordDrawn => _sword.Value;
+        /// <summary>A blade in hand (synced): sword stance, light swings reach further, Heavy becomes sword skills.</summary>
+        public bool SwordDrawn => Weapon.Blade;
+        /// <summary>The weapon in hand (synced; overhaul T5): Fists, the Sword or the Bokken (<see cref="Gear"/>).</summary>
+        public GearData Weapon => Gear.WeaponByCode(_weapon.Value);
+        /// <summary>The weapon in hand as this machine sees it now (the owner's prediction, everyone else's synced value).</summary>
+        private GearData ShownWeapon => Gear.WeaponByCode(IsOwner ? _weaponLocal : _weapon.Value);
+        private bool _swordLocal => Gear.WeaponByCode(_weaponLocal).Blade;
+        private bool SwordOut => Weapon.Blade;
 
         public bool IsChargingBeam => _beamCharging;
         public float BeamCharge01 => _beamCharging && _config.chargedBeam != null && _config.chargedBeam.maxChargeTime > 0f
@@ -106,7 +114,7 @@ namespace LightMMORPG.Combat
         /// The basic-attack moveset this fighter uses: the sword stance's while the sword is drawn (the synced state, so the server
         /// times every blow by the moves it plays), else the fighter's own (its animator's; the default on a server without one).
         /// </summary>
-        private BasicMoveset Moveset => _sword.Value ? BasicMovesets.Sword
+        private BasicMoveset Moveset => SwordOut ? BasicMovesets.Sword
             : _anim != null && !_animSword ? _anim.Moveset : BasicMovesets.Get(_ownMoveset);
 
         // the animator plays the Sword set while the sword is drawn and its own set again once it's sheathed (SyncSwordMoveset)
@@ -128,11 +136,17 @@ namespace LightMMORPG.Combat
             _surgeCd = new Cooldown(Def(AttackKind.Surge)?.cooldown ?? 20f);
             _heavyCdDurLocal = _config.heavyCooldown;
             InitFightMovement();   // rush / pursuit on Dash, afterimages (PlayerCombat.Movement.cs)
-            _sword.OnChange += (prev, next, asServer) =>
-            {
-                if (asServer && !IsClientStarted) return;   // a dedicated server draws nothing
-                SwordVis.SetDrawn(next);
-            };
+            _weapon.OnChange += OnWeaponChanged;
+        }
+
+        /// <summary>Every instance: the synced weapon changed (overhaul T5).</summary>
+        private void OnWeaponChanged(byte prev, byte next, bool asServer)
+        {
+            // the owner takes the server's weapon unless it has just swapped itself (that answer is still on its way)
+            if (!asServer && IsOwner && Time.time - _weaponSwapAt > 0.5f) _weaponLocal = next;
+            if (asServer && !IsClientStarted) return;   // a dedicated server draws nothing
+            if (asServer && IsOwner) return;            // the host's owner shows its own prediction
+            ShowWeapon(IsOwner ? _weaponLocal : next);
         }
 
         public override void OnStartClient()
@@ -210,9 +224,15 @@ namespace LightMMORPG.Combat
             // not mid pre-motion or mid skill (the skill's strikes and its post-motion delay are the sword's)
             if (_input.Pressed(GameAction.Sword) && !_heavyCharging && now >= _busyUntilLocal)
             {
-                _swordLocal = !_swordLocal;
-                SwordVis.SetDrawn(_swordLocal);
-                CmdSetSword(_swordLocal);
+                // the other loadout weapon (overhaul T5; training: the next of every weapon)
+                var next = _stats.NextWeapon(Gear.WeaponByCode(_weaponLocal));
+                if (next != null && next.WeaponCode != _weaponLocal)
+                {
+                    _weaponLocal = next.WeaponCode;
+                    _weaponSwapAt = now;
+                    ShowWeapon(_weaponLocal);
+                    CmdSetWeapon(_weaponLocal);
+                }
             }
             UpdateStyleKey(now);   // V: the next fighting style (overhaul T4, temporary until T6's hotbar)
             // buffered: a press a little before the next swing is allowed still lands, so strings flow
@@ -491,7 +511,7 @@ namespace LightMMORPG.Combat
         /// </summary>
         private void SyncSwordMoveset()
         {
-            bool drawn = IsOwner ? _swordLocal : _sword.Value;
+            bool drawn = ShownWeapon.Blade;
             if (_anim == null || drawn == _animSword) return;
             _animSword = drawn;
             if (drawn)
@@ -549,7 +569,30 @@ namespace LightMMORPG.Combat
         [ServerRpc] private void CmdHeavyCharge(bool on) => ServerHeavyCharge(on);
         [ServerRpc] private void CmdHeavyRelease(Vector3 aim, float claimedCharge, Vector3 lunge) => ServerHeavyRelease(aim, claimedCharge, lunge);
         [ServerRpc] private void CmdSwordSkill(Vector3 aim, float claimedCharge, Vector3 lunge, byte tier) => ServerSwordSkill(aim, claimedCharge, lunge, tier);
-        [ServerRpc] private void CmdSetSword(bool on) => _sword.Value = on;
+        [ServerRpc] private void CmdSetWeapon(byte code) => ServerSetWeapon(code);
+
+        /// <summary>
+        /// Server: take this weapon in hand (overhaul T5). Refused (false) for a weapon that isn't in the fighter's loadout (training
+        /// allows every weapon); <paramref name="force"/> skips that (the loadout's first weapon at spawn).
+        /// </summary>
+        [Server]
+        public bool ServerSetWeapon(byte code, bool force = false)
+        {
+            var w = Gear.WeaponByCode(code);
+            if (w.WeaponCode != code) return false;
+            if (!force && !_stats.ServerAllows(w)) return false;
+            _weapon.Value = code;
+            if (IsClientStarted && IsOwner) { _weaponLocal = code; ShowWeapon(code); }
+            return true;
+        }
+
+        /// <summary>Every instance: the weapon's model in the fist (the blade's), or the bare fists.</summary>
+        private void ShowWeapon(byte code)
+        {
+            var w = Gear.WeaponByCode(code);
+            if (w.Blade) SwordVis.SetModel(w.Model);
+            SwordVis.SetDrawn(w.Blade);
+        }
 
         /// <summary>A client-claimed attack dash, capped for the move (and NaN-safe).</summary>
         private Vector3 ClampLunge(Vector3 l, float max) =>
@@ -578,7 +621,7 @@ namespace LightMMORPG.Combat
             _nextLightServer = Now + CombatMath.LightAttackInterval * 0.8 * _motor.RecoveryScale * LightRecoveryScale; // small slack for jitter
             aim = SafeDir(aim, _motor.Forward);
             ComboHit hit = _combo.RegisterHit(Now);
-            NoteLight(_sword.Value ? -1 : hit.Index);
+            NoteLight(SwordOut ? -1 : hit.Index);
             QueueLightHit(aim, hit, ClampLunge(lunge, LightLunge), tired);
             RpcSwing((byte)AttackKind.Light, (byte)hit.Index);
             return true;
@@ -662,7 +705,7 @@ namespace LightMMORPG.Combat
             float charge = CombatMath.ValidateCharge(claimedCharge, (float)(Now - _serverHeavyStart), _config.heavyMaxChargeTime);
             tier = Mathf.Clamp(Mathf.Min(tier, SwordSkills.TierFor(charge + 0.1f)), 0, SwordSkills.All.Length - 1);
             var sk = SwordSkills.All[tier];
-            if (!wasCharging || !_sword.Value || !_stats.ServerCanAct() || Now < _skillReadyServer || Now < _serverBusyUntil
+            if (!wasCharging || !SwordOut || !_stats.ServerCanAct() || Now < _skillReadyServer || Now < _serverBusyUntil
                 || !_stats.ServerHasEnergy(sk.Energy) || _motor.Winded)
             {
                 if (wasCharging) RpcHeavyCharge(false);
@@ -758,7 +801,7 @@ namespace LightMMORPG.Combat
         private void MeleeHits(Vector3 aim, float damage, float stun, Vector3 knockback, HitKind kind, Vector3 strike, float impact = 0f,
                                Vector3 sweep = default, Vector3? from = null, bool groundedOnly = false)
         {
-            bool sword = _sword.Value;
+            bool sword = SwordOut;
             float reach = _config.meleeHitForwardOffset + (sword ? 0.7f * DesignScale : 0f);
             float radius = _config.meleeHitRadius + (sword ? 0.25f : 0f);
             Vector3 center = CombatMath.MeleeHitCenter(from ?? ServerChest, aim, reach, _motor.IsFlying);

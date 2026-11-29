@@ -55,6 +55,20 @@ namespace LightMMORPG.Menu
         /// <summary>The hero's rig (null until built).</summary>
         public CharacterRig Rig => _rig;
 
+        /// <summary>
+        /// The weapon in the fighter's hand (overhaul T5: the loadout's first one, the LOADOUT screen): a blade shows its model in the
+        /// right fist (<see cref="VFX.SwordVisual"/>), the fists or null show nothing.
+        /// </summary>
+        public void SetWeapon(Core.GearData weapon)
+        {
+            bool blade = weapon != null && weapon.Blade;
+            var sword = GetComponent<VFX.SwordVisual>();
+            if (!blade && sword == null) return;
+            sword = VFX.SwordVisual.For(this);
+            if (blade) sword.SetModel(weapon.Model);
+            sword.SetDrawn(blade);
+        }
+
         /// <summary>Shows the anime flame aura in the chosen aura colour (Customize: while the Body tab with the aura colours is open).</summary>
         public bool ShowAura { get; set; }
 
