@@ -154,7 +154,14 @@ whatever the owner reports as clunky after playing T1-T6.
   off, heavy on heavy = big); the feint (Block during a wind-up, 8 stamina). Bench: `docs/bench/tech-bench.html`. Knobs: `CombatConstants`
   (Sweep*, Spike*, AirChaseHang, Clash*, StaminaFeint), `PlayerMotor.AirChaseMinClimb`, `PlayerCombat.FeintLockout`,
   `PlayerProceduralAnimator.ClashBig`. Details: `ARCHITECTURE.md` Status 2026-11-29 (T3).
-- T4 Fighting styles: not started
+- [x] T4 Fighting styles: done 2026-11-29 (compile-checked, not played). `Core/FightingStyles.cs`, the server-validated `PlayerStats.Style`
+  (the motor predicts its movement / stamina modifiers), Rushdown's Barrage (Light held through the third hit), Counter's Parry + counter
+  hit, Breaker's armored heavy and guard-crush sweep (only a Breaker's sweep now knocks a blocker down). Stance idles and the signature
+  moves keyed in Blender (`Stance.*`, `Technique.barrage / barragePush / parry`); bench `docs/bench/style-bench.html`. V cycles styles
+  (temporary), the training pause menu sets the dummy's style and it plays it. Knobs: `FightingStyles` (StyleData + Barrage* / Parry* /
+  CounterHit* / ArmorDamageMultiplier / SwitchCooldown), `PlayerProceduralAnimator.StanceFade / StanceWalk`. **For T5/T6:** check the
+  style is in the loadout in `PlayerStats.ServerSetStyle`; replace `GameAction.Style` / `PlayerCombat.UpdateStyleKey` with the hotbar.
+  Details: `ARCHITECTURE.md` Status 2026-11-29 (T4).
 - T5 Gear, loadout, unlocks, LOADOUT screen: not started
 - T6 Quick inventory + battle items: not started
 - T7 Outfits: not started

@@ -82,6 +82,10 @@ Later sessions add to `ProjectBuilder` rather than writing a second builder.
   Jump / running. After the impact of a blow that landed (hit or blocked), any of them cuts the rest (a dash costs +4 stamina); a
   whiffed blow keeps it all. Moving off in the last 35 % of a recovery hands the pose over to locomotion in 0.1 s.
 - Block: hold, movement x0.35, blocks 80% damage, guard meter 100 drains by blocked damage/2, at 0 → guard break (stun 1.0 s).
+- Fighting styles (overhaul T4, `Core/FightingStyles`, `PlayerStats.Style`): Freestyle (no changes), Rushdown (speed +10 %, dash /
+  rush stamina -30 %, light recovery -15 %, rush reach +25 %, max guard -25 %; Barrage), Counter (dodge window 0.22 s, guard refill
+  +50 %, dash stamina +20 %, light damage -10 %; Parry), Breaker (guard damage dealt x2, max HP +10 %, stamina regen -15 %, dash
+  distance -15 %; armored heavy, the only sweep that knocks a blocker down). Each has a keyed stance idle. V cycles (temporary).
 - Hitstun: 0.35 s light, 0.6 s heavy/knockback. Stunned players cannot act.
 - Powers (data-driven `AbilityDefinition` ScriptableObjects):
   1. **Energy Blast** — 10 energy, 0.35 s cd, 45 dmg, projectile 40 m/s, radius 0.4, life 2 s.
@@ -1239,3 +1243,59 @@ mid-air collision on a second look (frames 0:48.6-0:54.6; corrected in `COMBAT_P
 - Not done / known limits: the sparring dummy doesn't sweep, spike, feint or clash on purpose (it can clash by accident); no spike while
   flying (a flying Heavy is still the charged heavy); no ground-slam dust on the bounce; a clash is decided on the server only (the owner's
   own blow plays on until the clash message arrives). Headless compile only (exit 0); nothing played.
+
+### 2026-11-29 — Overhaul T4: fighting styles (Freestyle, Rushdown, Counter, Breaker)
+Task T4 of `docs/OVERHAUL_PLAN.md`. Rules: "Gameplay rules" above (Fighting styles).
+- **Data**: `Core/FightingStyles.cs` (`FightingStyle` enum, byte values on the wire; `StyleData` per style: modifiers, signature flags,
+  stance key; the signature numbers as constants). No clip shows a style's stance or these signatures, so they're designs.
+- **Style**: `PlayerStats.Style` SyncVar (byte). `CmdSetStyle` -> `ServerSetStyle`: a real style, the fighter can act, nothing of theirs
+  on its way (blow, wind-up, barrage), at most one switch per `FightingStyles.SwitchCooldown` (1 s). T5 adds the loadout check, T6 the
+  hotbar (its 4 s cooldown and flourish). `ApplyStyle`: max HP / guard (`MaxHealth` / `MaxGuard` include the style, fill kept), guard
+  refill (`GuardMeter.SetRecoverRate`), the motor's style. The motor carries the style in `ReconcileData.Style`, so the owner predicts
+  with the same numbers: `SpeedScale` x Speed, plain dash `dashDuration` x DashDistance, `DashCost` / `RushCost` (x DashStamina /
+  RushStamina), `RushReach` (16 m x RushRange), the evade window (`EvadeTime`), stamina regen x StaminaRegen.
+- **Light blows**: interval and committed recovery x `LightRecovery` (owner and server), damage x `LightDamage` (`QueueLightHit`).
+- **Rushdown, Barrage** (`PlayerCombat.Styles.cs`): Light held `BarrageHold` 0.12 s through the third hit of the string (fists, not tired)
+  -> `CmdBarrage(on)`; the server checks the style and that its last light was hit 3 within 0.6 s, then lands a blow every
+  `BarrageInterval` 0.075 s (`BarrageDamage` 9 x LightDamage, `BarrageHitstun` 0.22, a tiny push, `HitKind.Light`, alternating fists
+  at face / chest height), spending `BarrageStamina` 3 each on the server's motor (the reconcile tells the owner). Letting go, 14 blows
+  (`BarrageMaxBlows`) or running dry (winded) ends it in the push (`Technique.barragePush`, hit at 0.13 s: `BarragePushDamage` 45,
+  `BarragePushSpeed` 13 / `BarragePushLift` 2.5, stun 0.6, `HitKind.Finisher`, so the pursuit dash can follow). Struck, clashed or parried:
+  no push (`ServerCancelStrikes` -> `CancelBarrage`). `RpcBarrage` 1 / 2 / 0 plays the loop (`PlayerProceduralAnimator.PlayLoop`), the push,
+  or stops it everywhere; the owner plants (`OwnerFrozenUntil`) and plays its own at once.
+- **Counter, Parry** (`PlayerStats.TryParry`, before any damage): a fresh Block press (`TrackParry`: not within `ParryRearm` 0.45 s of the
+  last press) at most `ParryWindow` 0.15 s before a Light / Finisher / Heavy lands, still held, guard not broken: nothing lands, the
+  attacker is pushed `ParryPush` 4 m/s and stunned `ParryStagger` 0.7 s, loses every blow on its way, and the parrier's next melee blow
+  within `CounterHitWindow` 1.2 s is a counter hit (`CounterHitMultiplier` x1.5; hit flag bit 6 -> `PlayerStats.OnCounterHit`). A
+  sweep goes under it, a Breaker's heavy through it (it just blocks). `RpcParry` -> `CombatFx.OnParry`: the parrier plays
+  `Technique.parry`, the attacker `Hit.stagger`, both freeze a light hit-stop, a flash, PARRY / PARRIED callouts.
+- **Breaker**: `PlayerCombat.ServerTryArmor`: while a heavy is wound up or on its way, the first Light / Finisher (not blocking) is soaked
+  at `ArmorDamageMultiplier` x0.5 with no knockback, stun or reaction (flag bit 7 -> `OnArmor`: a dull flash, ARMOR callout); every new
+  wind-up brings it back. Guard damage dealt x2 (`GuardDamageDealt`). **Sweep change**: only a Breaker's sweep knocks a blocker down
+  (`SweepThroughBlock`); anyone else's blocked sweep still takes x3 guard and shoves the guard back 3x, with no spin-out (T3 knocked
+  every blocker down).
+- **Stances** (Blender, `PlayerRig`, actions `Stance.freestyle / rushdown / counter / breaker`, `StancePoses.BuildStances` between
+  `// <stance keys>` markers; `attack_keys_blender.py` knows `stance.*`): Freestyle = the Rush guard, a breath every 1.2 s; Rushdown =
+  leaning in behind a high guard at the cheeks, elbows tucked, bouncing twice a second (0.5 s); Counter = side-on and low on the back
+  foot, the lead hand held out open, the rear by the chin (1.6 s); Breaker = wide, square, sunk and hunched, fists low and wide (1.4 s).
+  `PlayerProceduralAnimator.UpdateStance` / `ApplyStance`: under everything else while standing on the ground (legs too), upper body at
+  `StanceWalk` 0.6 while walking, none running / flying / blocking / powering up / stunned / with the sword drawn; it becomes the base
+  pose the moves blend from and back to; a new style fades its stance in (`StanceFade` 0.25 s). Stance keys have no root offset.
+- **Signature keys** (`Technique.barrage` loop 0.15 s, `barragePush` 0.52 s, `parry` 0.45 s, in `TechniquePoses.BuildTechs`). Bench:
+  `docs/bench/style-bench.html` + `.json` (`tools/style_bench.py` from `check stance / tech / hit --dump`): the four stances looped and the
+  signatures, measured every 1/600 s: arm twist <= 80 deg (parry), torso room >= 17 cm, stance elbow pops 0, the strikes' snaps
+  2.6-3.6 cm (barrage at its loop seam, push, parry). All stance, tech and hit actions round-trip exactly.
+- **Input / HUD**: `GameAction.Style` (V, no gamepad button; rebindable; a STYLE touch button), the HUD names the style beside the
+  stamina bar; `CombatFx.OnStyleChanged` flashes the aura and calls the style out for its owner.
+- **Dummy** (`TrainingDummy.CycleStyle`, the training pause menu's "Dummy style" row, `ServerSetStyle(.., force)`): Rushdown rushes more
+  (and from further) and turns half its 3+ hit strings into a barrage; Counter blocks into ~45 % of your fresh blows (a parry when the
+  timing lands) and punishes with a string while the counter hit is up, dodges less; Breaker ends 60 % of strings in a charged (armored)
+  heavy and sweeps you when you hold block.
+- Tuning knobs: `Core/FightingStyles.cs` (each style's `StyleData` numbers; Barrage*, Parry*, CounterHit*, ArmorDamageMultiplier,
+  SwitchCooldown), `PlayerProceduralAnimator.StanceFade / StanceWalk`, `TrainingDummy` (the 0.45 parry chance, 0.5 barrage chance, 0.6
+  armored-heavy share, 0.02 sweep chance per frame), the poses in `player.blend` (`Stance.*`, `Technique.barrage / barragePush / parry`;
+  side-session notes `t4-styles/style_design.py`).
+- Not done / known limits: the server spends the barrage's stamina (the owner's bar catches up through the reconcile); the parry window
+  is measured on the server, so latency narrows it for a remote client (exact on the host); no gamepad style button until T6; the sword
+  stance has no style stance (T9 gives the sword its own); the bench page wasn't opened in a browser here (its script syntax-checks).
+  Headless compile only (exit 0); nothing played, not seen with the Toon Head and hair.
