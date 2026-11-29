@@ -139,15 +139,13 @@ whatever the owner reports as clunky after playing T1-T6.
   stamina / Winded / recovery cancels / hit-stop as specified above. Knobs: `CombatConstants` (Stamina*, Winded*, TiredDamageMultiplier),
   `CombatMath.HitStopLight / HitStopBig / HitStopCharge`, `PlayerProceduralAnimator.HandoverFade / HandoverShare`, `TrainingDummy.LowStamina`.
   Details: `ARCHITECTURE.md` Status 2026-11-26 (T1).
-- [ ] T2 Hit reactions: **in progress** (stopped at 99 % weekly usage, 2026-11-26; compile-checked, not played). Done: flinch high
-  (+ its mirror, by the struck side) and flinch body (305693e), stagger on a guard break (aacf2e8), keyed in Blender (`Hit.*` in
-  `player.blend`), the server's `HitReaction` in the hit message, keyed playback in `PlayerProceduralAnimator`. **Left:** knockdown on
-  the back + get-up + tech recovery (needs a server down state after a launch lands; Dash on landing = flip up, stamina cost in
-  `CombatConstants`), winded (while `PlayerStats.Winded`), spin-out (T3's sweep), and a `docs/bench/` page for the reactions (checked so
-  far on the tool's copy of the game's solver only). How the keys are made: side-session notes `t2-hit-reactions/` (README +
-  `hit_design.py`). Details: `ARCHITECTURE.md` Status 2026-11-26 (T2).
-  2026-11-28: a second session hit 100 % weekly usage before keying anything; the knockdown / tech design (motor state, solver
-  notes for lying poses) is written up in the same notes README, ready to build when usage resets (2026-12-02).
+- [x] T2 Hit reactions: done 2026-11-29 (compile-checked, not played). Keyed in Blender (`Hit.*` in `player.blend`): flinch high (+ its
+  mirror) and flinch body (305693e), stagger on a guard break (aacf2e8), knockdown + get-up + tech (1abbbe7), winded and spin-out
+  (942f11b). Knockdown is a predicted down state in `PlayerMotor` after a launch lands; Dash on landing techs. Bench:
+  `docs/bench/hit-bench.html`. Knobs: `CombatConstants` (KnockdownMinLift, KnockdownTime, GetUpTime, TechWindow, TechTime, TechSpeed,
+  StaminaTech, FlinchHighFrom), `PlayerProceduralAnimator` (React*, WindIn / WindOut). **For T3:** the server doesn't send SpinOut yet;
+  the sweep picks it in `PlayerStats.PickReaction` and must lift at least `KnockdownMinLift` so the knockdown follows.
+  Details: `ARCHITECTURE.md` Status 2026-11-26 (T2) and 2026-11-29 (T2, part 3).
 - T3 Techniques from the clips: not started
 - T4 Fighting styles: not started
 - T5 Gear, loadout, unlocks, LOADOUT screen: not started

@@ -1167,3 +1167,28 @@ Weekly usage reached 100 % while planning the knockdown, so nothing in the game 
 `t2-hit-reactions/README.md`): lying poses on the solver (`RootPitch` -90 pivots about the feet; place the hips with `RootPos`), a predicted
 down / tech state in `PlayerMotor` (launch lift above a `KnockdownMinLift`, Dash buffered before landing = tech for stamina), and ending
 big root turns at 0 so the fade-out never spins. Left for T2: knockdown + get-up + tech, winded, spin-out, the bench page.
+
+### 2026-11-29 — Overhaul T2 (part 3): knockdown, tech, winded, spin-out — T2 done
+- **Knockdown** (1abbbe7; keys made by the 2026-11-28 session in Blender, left uncommitted, checked and wired here): `PlayerMotor`
+  carries a predicted, reconciled down state (`Launched`, `LaunchDir`, `TechBuffer`, `DownTimer`, `DownKind`). A knockback with an upward
+  speed from `CombatConstants.KnockdownMinLift` (7 m/s: a charged heavy's 8 launches, a finisher's 5 only hops) marks a launch; when it
+  comes down (grounded and falling) `Land()` puts the fighter on the back for `KnockdownTime` 0.8 s + `GetUpTime` 0.6 s (`DownKind` 1),
+  or, with Dash pressed within `TechWindow` 0.25 s before or at the landing and `StaminaTech` 20 to spend (not winded), techs
+  (`DownKind` 2): `TechTime` 0.5 s, pushed on along the launch at `TechSpeed` 6 m/s. They land facing the attacker (the yaw turned back
+  along the launch) and keep that facing while down. Down = stunned (can't act) and `PlayerStats.ServerApplyHit` ignores every blow.
+- **Playback**: `PlayerProceduralAnimator.UpdateDown` follows `PlayerMotor.DownKind` on every client: knockdown chained straight into the
+  get-up (`_reactNext`, no fade between them), or the tech; the launched pose hands over at the landing; no dazed wobble while lying.
+- **Winded** (942f11b, `Hit.winded`, 0.9 s loop): bent over, hands braced on the thighs, head up, a quick in-breath and a longer heave.
+  No clip in the breakdown shows a winded fighter, so it's a design, not a trace. Plays while `PlayerMotor.Winded` /
+  `PlayerStats.Winded` and standing still with nothing else going on (grounded, not moving, attacking, blocking, charging, dashing,
+  stunned or reacting); fades in `WindIn` 0.3 s, out `WindOut` 0.12 s.
+- **Spin-out** (942f11b, `Hit.spinOut`, 0.55 s), traced from SAO 0:24.0-0:26.6 (swept off the feet, laid out ~60° from upright, turning
+  through the air, slammed onto the back): one turn about the vertical while tipping back, keyed every 45° of the turn with the limbs
+  posed relative to the body (straight lines between attack-space targets across a big turn cut through the chest), ending on the
+  knockdown's first key. `HitReaction.SpinOut` plays it at its own pace and holds the last key while airborne, so the landing's knockdown
+  takes over. The server doesn't send it yet: T3's sweep picks it in `PickReaction` and must lift >= `KnockdownMinLift`.
+- **Bench**: `docs/bench/hit-bench.html` (+ `hit-bench.json`, from `check hit --dump` through `tools/hit_bench_json.py`) plays every
+  reaction at the game's timing on the game's solver and measures them every 1/600 s: worst upper-arm roll 91° (spin-out; the knockdown
+  it lands in is 82°), elbow pops at most 1.5 cm (tech), elbows / wrists at least 22 cm from the torso's axis. All nine `Hit.*` actions
+  round-trip exactly (`attack_keys_blender.py check hit`).
+- Headless compile only (exit 0); nothing played, not seen with the Toon Head and hair.
