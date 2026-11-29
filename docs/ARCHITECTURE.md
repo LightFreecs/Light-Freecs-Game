@@ -1161,3 +1161,9 @@ Task T2 of `docs/OVERHAUL_PLAN.md`, stopped at 99 % weekly usage with knockdown 
 - Checked on the tool's copy of the game's solver (`attack_keys_blender.py`, matches the bench's to 0.001 mm), every 1/600 s: worst
   upper-arm roll 58° (flinches) / 76° (stagger), elbow pops under 3 mm, elbows and fists at least 22 cm from the torso's axis. No
   `docs/bench/` page for them yet. Headless compile only (exit 0); nothing played, not seen with the Toon Head and hair.
+
+### 2026-11-28 — Overhaul T2 (part 2): stopped before any keys
+Weekly usage reached 100 % while planning the knockdown, so nothing in the game changed. Worked out (side-session notes
+`t2-hit-reactions/README.md`): lying poses on the solver (`RootPitch` -90 pivots about the feet; place the hips with `RootPos`), a predicted
+down / tech state in `PlayerMotor` (launch lift above a `KnockdownMinLift`, Dash buffered before landing = tech for stamina), and ending
+big root turns at 0 so the fade-out never spins. Left for T2: knockdown + get-up + tech, winded, spin-out, the bench page.
