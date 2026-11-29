@@ -38,8 +38,6 @@ namespace LightMMORPG.Player
             public Vector3 Lunge;
             /// <summary>One-time: <see cref="Lunge"/> is a rush, a dash at the opponent (uses the dash and its cooldown, up to 16 m). See <see cref="QueueRush"/>.</summary>
             public bool Rush;
-            /// <summary>One-time: stamina the attacks started this tick cost (spent down to 0 when short: a tired swing). See <see cref="QueueSpend"/>.</summary>
-            public float Spend;
             /// <summary>One-time: a blow started this tick; seconds until its recovery is over (0 = none). See <see cref="QueueCommit"/>.</summary>
             public float Commit;
             /// <summary>One-time, with <see cref="Commit"/>: seconds until that blow's impact frame.</summary>
@@ -73,9 +71,6 @@ namespace LightMMORPG.Player
             public Vector3 MoveVelocity;
             public float FreezeTimer;
             public float EvadeTimer;
-            public float Stamina;
-            public float StaminaIdle;
-            public bool Winded;
             public float RecoverTimer;
             public float ImpactTimer;
             public bool Connected;
@@ -85,7 +80,7 @@ namespace LightMMORPG.Player
             public float DownTimer;
             public byte DownKind;
             public bool Bounce;
-            /// <summary>The fighting style (<see cref="FightingStyle"/>, set by the server): its movement and stamina modifiers.</summary>
+            /// <summary>The fighting style (<see cref="FightingStyle"/>, set by the server): its movement modifiers.</summary>
             public byte Style;
 
             private uint _tick;
@@ -135,29 +130,17 @@ namespace LightMMORPG.Player
         /// <summary>Owner: no guard and no powering up until this time (overhaul T6: a weapon draw, an item in use: you're open).</summary>
         public float OwnerOpenUntil { get; set; }
 
-        // ---- stamina (overhaul T1): carried in the predicted state, so the owner and the server agree on every gate ----
-        public float Stamina => _stamina.Current;
-        public float MaxStamina => _stamina.Max;
-        /// <summary>Ran dry (until it is back to <see cref="CombatConstants.WindedRecoverAt"/>): no dash / rush / flash step / skills.</summary>
-        public bool Winded => _stamina.Winded;
-        /// <summary>A blow's recovery multiplier: x1.3 while winded.</summary>
-        public float RecoveryScale => _stamina.Winded ? CombatConstants.WindedRecoveryMultiplier : 1f;
-        /// <summary>Owner: when an action was last refused for want of stamina (the HUD bar flashes).</summary>
-        public float StaminaRefusedAt { get; set; } = -10f;
         /// <summary>In a blow's committed recovery (<see cref="QueueCommit"/>).</summary>
         public bool InRecovery => _recoverTimer > 0f;
         /// <summary>
         /// The recovery can't be cut yet: no Dash / Block / Jump / running until the blow has landed (<see cref="QueueConnected"/>)
-        /// and its impact frame has passed; then any of them cuts the rest (a dash costs <see cref="CombatConstants.StaminaDashCancel"/> more).
+        /// and its impact frame has passed; then any of them cuts the rest.
         /// A whiffed blow keeps its full recovery.
         /// </summary>
         public bool RecoveryLocked => _recoverTimer > 0f && !(_impactTimer <= 0f && _connected);
 
-        /// <summary>Owner: stamina the attack just started costs; goes out with the next tick's input (spent down to 0 when short).</summary>
-        public void QueueSpend(float amount) { if (amount > 0f) _spendQueued += amount; }
-
         /// <summary>
-        /// Owner: a blow just started: <paramref name="length"/> seconds of committed recovery (the move's whole length, x1.3 winded),
+        /// Owner: a blow just started: <paramref name="length"/> seconds of committed recovery (the move's whole length),
         /// its impact frame <paramref name="hit"/> seconds in. See <see cref="RecoveryLocked"/>.
         /// </summary>
         public void QueueCommit(float length, float hit) { _commitQueued = Mathf.Max(0f, length); _commitHitQueued = Mathf.Max(0f, hit); }
@@ -165,18 +148,9 @@ namespace LightMMORPG.Player
         /// <summary>Owner: the blow in progress landed (the server's hit feedback): Dash / Block / Jump may cut its recovery after the impact.</summary>
         public void QueueConnected() => _connectedQueued = true;
 
-        /// <summary>Enough stamina for this and not winded (dash, rush, flash step, skills).</summary>
-        public bool CanAfford(float stamina) => !_stamina.Winded && _stamina.CanSpend(stamina);
-
         // ---- fighting style (overhaul T4): set by the server, carried in the reconcile, so the owner predicts with the same numbers ----
         public FightingStyle Style => (FightingStyle)_style;
         public StyleData StyleInfo => FightingStyles.Get(_style);
-        /// <summary>A plain dash's stamina for this style (<paramref name="cancelling"/> = cutting a blow's recovery).</summary>
-        public float DashCost(bool cancelling = false) =>
-            (CombatConstants.StaminaDash + (cancelling ? CombatConstants.StaminaDashCancel : 0f)) * StyleInfo.DashStamina;
-        /// <summary>A rush's stamina for this style.</summary>
-        public float RushCost(bool cancelling = false) =>
-            (CombatConstants.StaminaRush + (cancelling ? CombatConstants.StaminaDashCancel : 0f)) * StyleInfo.RushStamina;
         /// <summary>How far a rush reaches for this style (metres).</summary>
         public float RushReach => MaxRush * StyleInfo.RushRange;
 
@@ -258,7 +232,6 @@ namespace LightMMORPG.Player
         /// <summary>Dodge window left of the dash / rush in progress.</summary>
         private float _evadeTimer;
 
-        private readonly StaminaPool _stamina = new();
         /// <summary>Committed recovery of the blow in progress, time to its impact frame, and whether it landed.</summary>
         private float _recoverTimer, _impactTimer;
         private bool _connected;
@@ -272,7 +245,7 @@ namespace LightMMORPG.Player
 
         // owner input accumulation
         private bool _jumpQueued, _dashQueued, _flashQueued, _toggleFlightQueued, _connectedQueued;
-        private float _spendQueued, _commitQueued, _commitHitQueued;
+        private float _commitQueued, _commitHitQueued;
         private float _faceAimUntil;
         private ReplicateData _lastTickedReplicateData;
 
@@ -319,16 +292,8 @@ namespace LightMMORPG.Player
             if (!IsOwner || _input == null) return;
             if (_input.Pressed(GameAction.Jump)) _jumpQueued = true;
             // a dash at the opponent replaces the plain dash when PlayerCombat finds one to rush at
-            if (_input.Pressed(GameAction.Dash) && !(OwnerDashOverride != null && OwnerDashOverride()))
-            {
-                _dashQueued = true;
-                if (DashReady && !CanAfford(DashCost())) StaminaRefusedAt = Time.time;
-            }
-            if (_input.Pressed(GameAction.FlashStep))
-            {
-                _flashQueued = true;
-                if (_flashCooldown <= 0f && !CanAfford(CombatConstants.StaminaFlashStep)) StaminaRefusedAt = Time.time;
-            }
+            if (_input.Pressed(GameAction.Dash) && !(OwnerDashOverride != null && OwnerDashOverride())) _dashQueued = true;
+            if (_input.Pressed(GameAction.FlashStep)) _flashQueued = true;
             if (_input.Pressed(GameAction.ToggleFlight)) _toggleFlightQueued = true;
         }
 
@@ -351,7 +316,6 @@ namespace LightMMORPG.Player
                 Dash = _dashQueued,
                 FlashStep = _flashQueued,
                 ToggleFlight = _toggleFlightQueued,
-                Spend = _spendQueued,
                 Commit = _commitQueued,
                 CommitHit = _commitHitQueued,
                 Connected = _connectedQueued,
@@ -382,7 +346,7 @@ namespace LightMMORPG.Player
             if (Time.time < OwnerOpenUntil) rd.Block = rd.Charge = false;   // drawing a weapon or using an item: open
             _lungeQueued = _rushQueued = Vector3.zero;
             _jumpQueued = _dashQueued = _flashQueued = _toggleFlightQueued = _connectedQueued = false;
-            _spendQueued = _commitQueued = _commitHitQueued = 0f;
+            _commitQueued = _commitHitQueued = 0f;
             return rd;
         }
 
@@ -431,9 +395,6 @@ namespace LightMMORPG.Player
                 MoveVelocity = _moveVelocity,
                 FreezeTimer = _freezeTimer,
                 EvadeTimer = _evadeTimer,
-                Stamina = _stamina.Current,
-                StaminaIdle = _stamina.SinceSpend,
-                Winded = _stamina.Winded,
                 RecoverTimer = _recoverTimer,
                 ImpactTimer = _impactTimer,
                 Connected = _connected,
@@ -471,7 +432,7 @@ namespace LightMMORPG.Player
                         rd = _lastTickedReplicateData;
                         rd.Jump = rd.Dash = rd.FlashStep = rd.ToggleFlight = rd.Rush = rd.Connected = false;
                         rd.Lunge = Vector3.zero;
-                        rd.Spend = rd.Commit = rd.CommitHit = 0f;
+                        rd.Commit = rd.CommitHit = 0f;
                     }
                 }
             }
@@ -510,8 +471,6 @@ namespace LightMMORPG.Player
             }
             // launched: Dash pressed shortly before landing techs (read before the stun swallows the press)
             if (_launched && rd.Dash) _techBuffer = CombatConstants.TechWindow;
-            // what the attacks started this tick cost (PlayerCombat decided; short = a tired swing, spent down to 0)
-            if (rd.Spend > 0f) _stamina.Spend(rd.Spend);
 
             // ---- hit-stop: frozen for the impact, the knockback waits until it is over ----
             if (_freezeTimer > 0f)
@@ -554,14 +513,13 @@ namespace LightMMORPG.Player
             // ---- attack lunge / rush ----
             if (rd.Lunge.sqrMagnitude > 1e-4f)
             {
-                float rushCost = RushCost(cancelling);
                 bool start = rd.Rush
-                    ? _lungeTimer <= 0f && _dashCooldown <= 0f && !(rd.Charge && !rd.Block) && CanAfford(rushCost)
+                    ? _lungeTimer <= 0f && _dashCooldown <= 0f && !(rd.Charge && !rd.Block)
                     : _lungeTimer <= 0f || (_lungeTimer > 0f && _dashTimer > 0f);   // a blow cuts a rush short
                 if (start)
                 {
                     StartLunge(rd.Lunge, rd.Rush, dt);
-                    if (rd.Rush) { _stamina.Spend(rushCost); _recoverTimer = 0f; }
+                    if (rd.Rush) _recoverTimer = 0f;
                 }
             }
 
@@ -589,11 +547,9 @@ namespace LightMMORPG.Player
 
             Vector3 moveDir = wish.sqrMagnitude > 0.0001f ? wish.normalized : Forward;
 
-            // ---- dash / flash step (stamina: refused when short or winded; a dash cutting a recovery costs more) ----
-            float dashCost = DashCost(cancelling);
-            if (rd.Dash && !rd.Rush && !IsCharging && _dashCooldown <= 0f && CanAfford(dashCost))
+            // ---- dash / flash step ----
+            if (rd.Dash && !rd.Rush && !IsCharging && _dashCooldown <= 0f)
             {
-                _stamina.Spend(dashCost);
                 _recoverTimer = 0f;
                 _dashTimer = _config.dashDuration * StyleInfo.DashDistance;   // Breaker: a shorter burst
                 _dashCooldown = _config.dashCooldown;
@@ -604,9 +560,8 @@ namespace LightMMORPG.Player
             }
 
             Vector3 flashOffset = Vector3.zero;
-            if (rd.FlashStep && !IsCharging && _flashCooldown <= 0f && CanAfford(CombatConstants.StaminaFlashStep))
+            if (rd.FlashStep && !IsCharging && _flashCooldown <= 0f)
             {
-                _stamina.Spend(CombatConstants.StaminaFlashStep);
                 _recoverTimer = 0f;
                 _flashCooldown = _config.flashStepCooldown;
                 flashOffset = moveDir * _config.flashStepDistance;
@@ -666,12 +621,6 @@ namespace LightMMORPG.Player
             Velocity = _cc.velocity;
             if (_launched && (_flying || (_cc.isGrounded && _verticalVelocity < 0f))) Land();
 
-            // ---- stamina comes back after a moment without spending: fastest standing still, slower running / flying,
-            //      slowest guarding or charging ----
-            bool still = _moveVelocity.sqrMagnitude < 0.04f && _dashTimer <= 0f && _lungeTimer <= 0f;
-            _stamina.Tick(dt, StaminaPool.RegenMultiplier(still, IsSprinting || _flying, IsBlocking || IsCharging || IsChargingHeavy)
-                              * StyleInfo.StaminaRegen);
-
             // ---- facing ----
             float targetYaw = _yaw;
             if (_downKind != 0) { }   // on the floor / mid-tech: the body keeps the facing it landed with
@@ -686,7 +635,7 @@ namespace LightMMORPG.Player
 
         /// <summary>
         /// A launch came down: on the back (<see cref="CombatConstants.KnockdownTime"/> + <see cref="CombatConstants.GetUpTime"/>), or, with
-        /// Dash buffered and the stamina for it, the tech: a flip back onto the feet, pushed on along the launch.
+        /// Dash buffered, the tech: a flip back onto the feet, pushed on along the launch.
         /// </summary>
         private void Land()
         {
@@ -705,9 +654,8 @@ namespace LightMMORPG.Player
             _stunTimer = 0f;
             // lands facing the attacker (back along the launch): the keyed fall lies along it and the tech flips away along it
             _yaw = Mathf.Atan2(-_launchDir.x, -_launchDir.z) * Mathf.Rad2Deg;
-            if (_techBuffer > 0f && CanAfford(CombatConstants.StaminaTech))
+            if (_techBuffer > 0f)
             {
-                _stamina.Spend(CombatConstants.StaminaTech);
                 _downKind = 2;
                 _downTimer = CombatConstants.TechTime;
                 _knockback = _launchDir * CombatConstants.TechSpeed;
@@ -770,7 +718,6 @@ namespace LightMMORPG.Player
             _moveVelocity = rd.MoveVelocity;
             _freezeTimer = rd.FreezeTimer;
             _evadeTimer = rd.EvadeTimer;
-            _stamina.Set(rd.Stamina, rd.StaminaIdle, rd.Winded);
             _recoverTimer = rd.RecoverTimer;
             _impactTimer = rd.ImpactTimer;
             _connected = rd.Connected;
@@ -876,22 +823,6 @@ namespace LightMMORPG.Player
             transform.position = position;
             _cc.enabled = true;
         }
-
-        /// <summary>Server: a fighter with no owner (the training dummy) pays for its attacks here (an owner's go through its input).</summary>
-        [Server]
-        public void ServerSpendStamina(float amount) => _stamina.Spend(amount);
-
-        /// <summary>Server: give stamina back (a perfect dodge); the reconcile tells the owner.</summary>
-        [Server]
-        public void ServerRefundStamina(float amount) => _stamina.Refund(amount);
-
-        /// <summary>Server: a Stamina Draught (overhaul T6): stamina back and no longer winded; the reconcile tells the owner.</summary>
-        [Server]
-        public void ServerRestoreStamina(float amount) => _stamina.Restore(amount);
-
-        /// <summary>Server: full stamina, not winded (respawn, the dummy recovering).</summary>
-        [Server]
-        public void ServerRefillStamina() => _stamina.Refill();
 
         /// <summary>Server: the fighting style (validated by <c>PlayerStats.ServerSetStyle</c>); the reconcile tells the owner.</summary>
         [Server]

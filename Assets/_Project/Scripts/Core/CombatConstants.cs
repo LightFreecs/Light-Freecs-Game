@@ -55,7 +55,7 @@ namespace LightMMORPG.Core
 
         // Knockdown (overhaul T2): a launch (a charged heavy's lift, not a finisher's hop) lands the fighter on their back, then they
         // get up; no blow lands on a fighter on the floor or mid-tech. Dash pressed just before (or as) they land = the tech: a
-        // flip back onto the feet for stamina, out of the knockdown in a fraction of the time. Winded (or short): no tech.
+        // flip back onto the feet, out of the knockdown in a fraction of the time.
         /// <summary>Upward knockback speed (m/s) from which a landing is a knockdown (<c>CombatMath.FinisherLift</c> 5 hops, <c>HeavyLift</c> 8 launches).</summary>
         public const float KnockdownMinLift = 7f;
         /// <summary>On the back after landing (the keyed fall, then still), before the get-up.</summary>
@@ -66,7 +66,6 @@ namespace LightMMORPG.Core
         public const float TechTime = 0.5f;
         /// <summary>The tech flip's push back along the launch (m/s, it slows like a knockback): ~0.8 m.</summary>
         public const float TechSpeed = 6f;
-        public const float StaminaTech = 20f;
 
         // Techniques (overhaul T3, docs/OVERHAUL_PLAN.md; keyed in Blender, TechniquePoses).
         // Sweep: Heavy while holding Block. A readable wind-up, then a low sweep that knocks a standing or blocking fighter off their
@@ -78,7 +77,6 @@ namespace LightMMORPG.Core
         public const float SweepLift = 7.5f;
         public const float SweepPush = 5f;
         public const float SweepHitstun = 0.9f;
-        public const float StaminaSweep = 16f;
         /// <summary>The sweep's step in towards the target before the wind-up (metres, design scale).</summary>
         public const float SweepLunge = 1.4f;
         // Air spike: Heavy in the air (jumped, or carried up by the air chase). Drives an airborne fighter down; they bounce off the
@@ -89,7 +87,6 @@ namespace LightMMORPG.Core
         /// <summary>The ground bounce (m/s up; below <see cref="KnockdownMinLift"/>, it's part of the spike's knockdown).</summary>
         public const float SpikeBounce = 5f;
         public const float SpikeHitstun = 1.2f;
-        public const float StaminaSpike = 14f;
         public const float SpikeLunge = 2.2f;
         /// <summary>Air chase (the pursuit dash to someone launched): hangs this fast upwards (m/s) at the end, to throw the spike.</summary>
         public const float AirChaseHang = 3.5f;
@@ -104,41 +101,7 @@ namespace LightMMORPG.Core
         public const float ClashStunBig = 0.4f;
         /// <summary>Blows only clash when the other fighter faces this one at least this much (cosine).</summary>
         public const float ClashFacing = 0.4f;
-        // Feint: Block during a heavy wind-up calls it off for this much stamina (short: it still cancels, spending what's left).
-        public const float StaminaFeint = 8f;
-
-        // Stamina (overhaul T1, StaminaPool): an exchange is a short burst, then a breather. A full light string plus a dash
-        // costs about half the bar (4 x 6 + 14 = 38), so mashing runs dry. Tuned from the clips' rhythm (docs/COMBAT_PLAN.md).
-        public const float MaxStamina = 100f;
-        public const float StaminaRegenPerSecond = 30f;
-        /// <summary>Seconds without spending before stamina starts coming back.</summary>
-        public const float StaminaRegenDelay = 0.6f;
-        public const float StaminaRegenStill = 1.4f;
-        /// <summary>Regen while running or flying.</summary>
-        public const float StaminaRegenMoving = 0.6f;
-        /// <summary>Regen while blocking, powering up or winding up a heavy.</summary>
-        public const float StaminaRegenGuarding = 0.35f;
-        public const float StaminaLight = 6f;
-        /// <summary>A heavy's cost at the release (needs this much to start the wind-up); a full charge adds <see cref="StaminaHeavyCharge"/>.</summary>
-        public const float StaminaHeavy = 10f;
-        public const float StaminaHeavyCharge = 8f;
-        /// <summary>Sword skills by tier (Twin Fang, Quartet Edge, Comet Thrust), on top of their energy.</summary>
-        public static readonly float[] StaminaSkill = { 12f, 20f, 28f };
-        public const float StaminaDash = 14f;
-        public const float StaminaRush = 18f;
-        public const float StaminaFlashStep = 22f;
-        /// <summary>Extra cost of a dash that cuts a blow's recovery short.</summary>
-        public const float StaminaDashCancel = 4f;
-        /// <summary>Given back when a dash actually slips past a blow or a blast (a perfect dodge).</summary>
-        public const float StaminaDodgeRefund = 10f;
-        /// <summary>Winded (stamina hit 0) lasts until it has come back to this much.</summary>
-        public const float WindedRecoverAt = 40f;
-        /// <summary>Winded: a blow's recovery (the time until the next light, the heavy's cooldown, the committed recovery) x this.</summary>
-        public const float WindedRecoveryMultiplier = 1.3f;
-        /// <summary>Winded: guard damage taken x this.</summary>
-        public const float WindedGuardDamageMultiplier = 1.5f;
-        /// <summary>A light thrown without the stamina for it (a tired swing): damage x this, and no finisher knockback.</summary>
-        public const float TiredDamageMultiplier = 0.6f;
+        // Feint: Block during a heavy wind-up calls it off (PlayerCombat.FeintLockout).
 
         // Powers
         public const float SurgeDamageMultiplier = 1.35f;

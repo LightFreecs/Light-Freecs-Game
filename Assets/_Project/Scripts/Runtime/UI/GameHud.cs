@@ -40,24 +40,23 @@ namespace LightMMORPG.UI
     {
         // Battle HUD bench colours (docs/bench/hud-bench.html)
         private static readonly Color HpA = Hex(0xc6ff5c), HpB = Hex(0x36d98a), LowA = Hex(0xffb03d), LowB = Hex(0xff4d43);
-        private static readonly Color EnA = Hex(0x6fe6ff), EnB = Hex(0x2c8dff), GuardColor = Hex(0xffd25a), Ko = Hex(0xff4d43);
-        private static readonly Color HpLow = new(1f, 0.3f, 0.25f), ExhaustText = Hex(0xff8a7a);
-        private static readonly Color StA = Hex(0xd6fff4), StB = Hex(0x3fd0b0);
+        private static readonly Color ExhaustText = Hex(0xff8a7a);
+        /// <summary>The level tag on the plate under the HP bar (SAO's "LV" under the bar's end).</summary>
+        private static readonly Color LevelText = Hex(0xffd75a);
 
         private static Color Hex(int rgb) => new(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f, 1f);
 
         private Canvas _canvas;
         private RectTransform _safe, _plates;
-        private HudBar _hp, _energy, _guard, _aura, _surge, _targetHp, _targetGuard, _stamina;
-        private Text _staminaTag;
+        private HudBar _hp, _aura, _targetHp;
         /// <summary>The fighting style in use (overhaul T4; swapped from the hotbar, T6).</summary>
         private Text _styleTag;
         private Text _targetName, _center, _feed, _score;
         // player cluster: power gauge (strength ring), name, numbers
         private RingShape _ring, _ringGlow, _surgeRing, _ember;
         private readonly ChevronShape[] _chevrons = new ChevronShape[3];
-        private Text _powVal, _powLbl, _name, _hpNum, _enNum, _auraNum, _guardTag, _targetHpNum;
-        private RectTransform _surgeRoot, _emberRt;
+        private Text _powVal, _powLbl, _name, _hpNum, _auraNum, _targetHpNum;
+        private RectTransform _emberRt;
         private Color _auraColor = new(1f, 0.85f, 0.1f);
         private string _nameKey;
         private RectTransform _abilityRow, _targetRoot;
@@ -114,8 +113,6 @@ namespace LightMMORPG.UI
             _targetName = HudBar.Label(_targetRoot, "Name", ttl, ttl, new Vector2(0f, 0f), new Vector2(614f, 24f), 22, TextAnchor.UpperRight, FontStyle.Bold);
             _targetHp = HudBar.Create(_targetRoot, "HP", ttl, ttl, new Vector2(118f, 26f), new Vector2(500f, 32f), 10, mirror: true);
             _targetHpNum = HudBar.Label(_targetRoot, "HPNum", ttl, ttl, new Vector2(136f, 26f), new Vector2(200f, 32f), 24, TextAnchor.MiddleLeft);
-            _targetGuard = HudBar.Create(_targetRoot, "Guard", ttl, ttl, new Vector2(418f, 66f), new Vector2(200f, 8f), mirror: true, trail: false, shadow: false);
-            _targetGuard.SetFillColors(GuardColor, GuardColor);
 
             // centre messages
             var c = new Vector2(0.5f, 0.5f);
@@ -202,9 +199,6 @@ namespace LightMMORPG.UI
                 _targetHp.Set(tf, dt);
                 HpColors(_targetHp, tf);
                 _targetHpNum.text = Mathf.CeilToInt(target.Health.Value).ToString();
-                bool tBroken = target.GuardBroken.Value;
-                _targetGuard.Set(tBroken ? 1f : target.Guard.Value / Mathf.Max(1f, target.MaxGuard), dt);
-                _targetGuard.SetFillColors(tBroken ? Ko : GuardColor, tBroken ? Ko : GuardColor);
             }
 
             // centre
@@ -249,41 +243,27 @@ namespace LightMMORPG.UI
                 _chevrons[i].raycastTarget = false;
             }
 
+            // SAO-style cluster (owner, 2026-11-29: "add the level ... reference SAO hud with what we have"): the name over a long
+            // slanted HP bar, and under the bar's right end a dark slanted plate with the HP numbers and the level ("LV 12")
             _name = HudBar.Label(_safe, "Name", tl, tl, new Vector2(240f, 30f), new Vector2(600f, 26f), 19, TextAnchor.MiddleLeft, FontStyle.Bold);
             _hp = HudBar.Create(_safe, "HP", tl, tl, new Vector2(246f, 66f), new Vector2(620f, 40f), 10);
-            _hpNum = HudBar.Label(_safe, "HPNum", tl, tl, new Vector2(600f, 66f), new Vector2(250f, 40f), 30, TextAnchor.MiddleRight);
-            _guard = HudBar.Create(_safe, "Guard", tl, tl, new Vector2(236f, 112f), new Vector2(300f, 10f), trail: false, shadow: false);
-            _guardTag = HudBar.Label(_safe, "GuardBreak", tl, tl, new Vector2(552f, 108f), new Vector2(200f, 18f), 15, TextAnchor.MiddleLeft, FontStyle.Bold);
-            _guardTag.text = "GUARD BREAK";
-            _guardTag.color = Ko;
-            _energy = HudBar.Create(_safe, "Energy", tl, tl, new Vector2(226f, 132f), new Vector2(520f, 20f), 10);
-            _energy.SetFillColors(EnB, EnA);
-            _energy.TrailColor = new Color(1f, 1f, 1f, 0.75f);
-            _energy.TrailHold = 0.35f;
-            _energy.TrailRate = 1.2f;
-            _enNum = HudBar.Label(_safe, "ENNum", tl, tl, new Vector2(760f, 130f), new Vector2(200f, 24f), 22, TextAnchor.MiddleLeft);
+            var plate = UiKit.Rect("HPPlate", _safe, tl, tl, new Vector2(566f, -110f), new Vector2(280f, 30f));
+            var plateEdge = SlantShape.Create(plate, "Edge");
+            plateEdge.Grow = 2f;
+            plateEdge.color = HudBar.EdgeColor;
+            SlantShape.Create(plate, "Back").color = HudBar.BackColor;
+            _hpNum = HudBar.Label(plate, "HPNum", tl, tl, new Vector2(0f, 0f), new Vector2(262f, 30f), 20, TextAnchor.MiddleRight);
             // aura reserve: a fuse in the aura colour that only ever burns down, with an ember at its end while burning
-            _aura = HudBar.Create(_safe, "Aura", tl, tl, new Vector2(216f, 162f), new Vector2(520f, 16f), trail: false);
+            _aura = HudBar.Create(_safe, "Aura", tl, tl, new Vector2(226f, 150f), new Vector2(520f, 16f), trail: false);
             _aura.SetFillColors(Color.Lerp(_auraColor, Color.black, 0.45f), _auraColor);
             _emberRt = UiKit.Rect("Ember", _aura.Root, new Vector2(0f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(26f, 28f));
             _ember = _emberRt.gameObject.AddComponent<RingShape>();
             _ember.raycastTarget = false;
             _ember.Inner = 0f;
-            _auraNum = HudBar.Label(_safe, "AuraNum", tl, tl, new Vector2(756f, 158f), new Vector2(360f, 24f), 20, TextAnchor.MiddleLeft);
-            // stamina (overhaul T1): flashes when an action is refused for want of it; WINDED once it ran dry
-            _stamina = HudBar.Create(_safe, "Stamina", tl, tl, new Vector2(206f, 188f), new Vector2(420f, 12f), trail: false, shadow: false);
-            _stamina.SetFillColors(StB, StA);
-            _staminaTag = HudBar.Label(_safe, "Winded", tl, tl, new Vector2(640f, 184f), new Vector2(240f, 20f), 15, TextAnchor.MiddleLeft, FontStyle.Bold);
-            _staminaTag.color = ExhaustText;
-            _styleTag = HudBar.Label(_safe, "Style", tl, tl, new Vector2(770f, 184f), new Vector2(360f, 20f), 15, TextAnchor.MiddleLeft, FontStyle.Bold);
+            _auraNum = HudBar.Label(_safe, "AuraNum", tl, tl, new Vector2(766f, 146f), new Vector2(360f, 24f), 20, TextAnchor.MiddleLeft);
+            _styleTag = HudBar.Label(_safe, "Style", tl, tl, new Vector2(218f, 176f), new Vector2(360f, 20f), 15, TextAnchor.MiddleLeft, FontStyle.Bold);
             _styleTag.color = new Color(1f, 0.85f, 0.5f);
-            // power surge countdown
-            _surgeRoot = UiKit.Rect("Surge", _safe, tl, tl, new Vector2(236f, -214f), new Vector2(320f, 20f));
-            var sl = HudBar.Label(_surgeRoot, "Label", tl, tl, Vector2.zero, new Vector2(90f, 20f), 15, TextAnchor.MiddleLeft, FontStyle.Bold);
-            sl.text = "SURGE";
-            _surge = HudBar.Create(_surgeRoot, "Bar", tl, tl, new Vector2(94f, 6f), new Vector2(200f, 8f), trail: false, shadow: false);
-            _surge.SetFillColors(Hex(0xff9a3d), Hex(0xffe07a));
-            _surge.Gloss.enabled = false;
+            // (Power Surge's countdown is the outer ring on the power gauge)
         }
 
         private static void HpColors(HudBar b, float frac)
@@ -322,27 +302,17 @@ namespace LightMMORPG.UI
             _surgeRing.enabled = me.SurgeActive;
             if (me.SurgeActive) _surgeRing.Fill = me.SurgeRemaining.Value / Mathf.Max(0.01f, me.SurgeDuration);
 
-            // name, health, guard
-            string key = me.DisplayName + "|" + me.Level.Value;
-            if (key != _nameKey)
+            // name over the HP bar; the plate under its end: HP numbers and the level (SAO)
+            if (me.DisplayName != _nameKey)
             {
-                _nameKey = key;
-                _name.text = me.DisplayName.ToUpperInvariant() + (me.Level.Value > 0 ? "  <color=#ffffffbf>Lv " + me.Level.Value + "</color>" : "");
+                _nameKey = me.DisplayName;
+                _name.text = me.DisplayName.ToUpperInvariant();
             }
             float hf = me.Health.Value / Mathf.Max(1f, me.MaxHealth);
             _hp.Set(hf, dt);
             HpColors(_hp, hf);
-            _hpNum.text = Mathf.CeilToInt(me.Health.Value) + "<size=20><color=#ffffffbf> / " + me.MaxHealth + "</color></size>";
-            bool broken = me.GuardBroken.Value;
-            _guard.Set(broken ? 1f : me.Guard.Value / Mathf.Max(1f, me.MaxGuard), dt);
-            _guard.SetFillColors(broken ? Ko : GuardColor, broken ? Color.Lerp(Ko, Color.black, 0.5f) : GuardColor);
-            bool idleGuard = !broken && me.Guard.Value >= me.MaxGuard - 0.01f && (me.Motor == null || !me.Motor.IsBlocking);
-            _guard.Fill.color = new Color(1f, 1f, 1f, idleGuard ? 0.7f : 1f);
-            _guardTag.gameObject.SetActive(broken);
-
-            // energy
-            _energy.Set(me.Energy.Value / Mathf.Max(1f, me.MaxEnergy), dt);
-            _enNum.text = Mathf.FloorToInt(me.Energy.Value) + " <size=13>EN</size>";
+            _hpNum.text = Mathf.CeilToInt(me.Health.Value) + "<size=15><color=#ffffffbf> / " + Mathf.CeilToInt(me.MaxHealth) + "</color></size>"
+                          + "<size=15>   <color=#" + ColorUtility.ToHtmlStringRGB(LevelText) + ">LV " + Mathf.Max(1, me.Level.Value) + "</color></size>";
 
             // aura reserve
             float af = me.Aura.Value / Mathf.Max(1f, me.MaxAura);
@@ -363,20 +333,6 @@ namespace LightMMORPG.UI
                 _auraNum.color = Color.white;
             }
 
-            _surgeRoot.gameObject.SetActive(me.SurgeActive);
-            if (me.SurgeActive) _surge.Set(me.SurgeRemaining.Value / Mathf.Max(0.01f, me.SurgeDuration), dt);
-
-            // stamina: our own predicted motor (instant), the synced value otherwise
-            var mm = me.Motor;
-            float st = mm != null ? mm.Stamina : me.Stamina.Value;
-            float stMax = mm != null ? mm.MaxStamina : Core.CombatConstants.MaxStamina;
-            bool winded = mm != null ? mm.Winded : me.Winded.Value;
-            _stamina.Set(st / Mathf.Max(1f, stMax), dt);
-            float flash = mm != null ? Mathf.Clamp01(1f - (Time.time - mm.StaminaRefusedAt) / 0.35f) : 0f;
-            Color sa = winded ? ExhaustText : StA, sb = winded ? Ko : StB;
-            _stamina.SetFillColors(Color.Lerp(sb, Color.white, flash), Color.Lerp(sa, Color.white, flash));
-            _stamina.Back.color = Color.Lerp(HudBar.BackColor, new Color(1f, 0.3f, 0.25f, 0.85f), flash);
-            _staminaTag.text = winded ? "WINDED" : flash > 0f ? "NO STAMINA" : "";
             _styleTag.text = me.StyleInfo.Name.ToUpperInvariant();   // the hotbar shows the keys (overhaul T6)
         }
 

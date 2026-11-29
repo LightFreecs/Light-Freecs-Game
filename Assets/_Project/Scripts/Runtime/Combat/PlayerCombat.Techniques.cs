@@ -17,7 +17,7 @@ namespace LightMMORPG.Combat
     /// bounce once, then land in the knockdown (Dash techs). The air chase (the pursuit rush climbing to someone launched) gets you there.</item>
     /// <item>Clash (DBZ 0:03.50, 0:49.48; SAO 1:41.47; Naruto 0:30): a blow resolving on someone whose own blow lands within
     /// <see cref="CombatConstants.ClashWindow"/>, facing this fighter, meets it: nothing lands, both bounce apart (heavy on heavy = big).</item>
-    /// <item>Feint: Block during a heavy's wind-up calls it off for <see cref="CombatConstants.StaminaFeint"/>.</item>
+    /// <item>Feint: Block during a heavy's wind-up calls it off.</item>
     /// </list>
     /// The moves are keyed in Blender (<see cref="TechniquePoses"/>, <see cref="BasicMoveset.Sweep"/> / <see cref="BasicMoveset.Spike"/>).
     /// </summary>
@@ -39,21 +39,17 @@ namespace LightMMORPG.Combat
             return TechniqueMove(tech);
         }
 
-        /// <summary>Owner: throw the sweep / spike (refused winded or short of stamina: the HUD bar flashes).</summary>
+        /// <summary>Owner: throw the sweep / spike.</summary>
         private void TryTechnique(byte tech, float now)
         {
             AttackMove m = TechniqueMove(tech);
-            float cost = tech == TechSweep ? CombatConstants.StaminaSweep : CombatConstants.StaminaSpike;
             if (m == null) return;
-            if (_motor.Winded) { _motor.StaminaRefusedAt = now; _heavyBufferedAt = -10f; return; }
-            if (StaminaRefused(cost, now, ref _heavyBufferedAt)) return;
             _heavyBufferedAt = -10f;
-            float cd = _config.heavyCooldown * _motor.RecoveryScale;
+            float cd = _config.heavyCooldown;
             _heavyReadyLocal = now + cd;
             _heavyCdDurLocal = cd;
             _nextLightLocal = Mathf.Max(_nextLightLocal, now + m.Length * 0.8f);
             _localComboIndex = 0;
-            _motor.QueueSpend(cost);
             CommitRecovery(m);   // the guard drops for the whole move: a read sweep is punished
             float reach = tech == TechSweep ? CombatConstants.SweepLunge : CombatConstants.SpikeLunge;
             Vector3 aim = MeleeAim(reach, 0.3f, out Vector3 lunge, out bool assisted);
@@ -65,11 +61,9 @@ namespace LightMMORPG.Combat
             CmdTechnique(aim, lunge, tech);
         }
 
-        /// <summary>Owner: Block during the wind-up = the feint (stamina; short, it still cancels and spends what's left).</summary>
+        /// <summary>Owner: Block during the wind-up = the feint.</summary>
         private void Feint(float now)
         {
-            if (_motor.Stamina < CombatConstants.StaminaFeint) _motor.StaminaRefusedAt = now;
-            _motor.QueueSpend(CombatConstants.StaminaFeint);
             CancelHeavy();
             _heavyReadyLocal = Mathf.Max(_heavyReadyLocal, now + FeintLockout);
             _heavyBufferedAt = -10f;
@@ -79,16 +73,15 @@ namespace LightMMORPG.Combat
 
         /// <summary>
         /// Server: a sweep (on the ground) or a spike (in the air, not flying). Shares the heavy's cooldown; resolves when the move's
-        /// foot / fist / blade arrives (<see cref="AttackMove.Hit"/>). False when refused (can't act, busy, winded, wrong place, cooldown).
+        /// foot / fist / blade arrives (<see cref="AttackMove.Hit"/>). False when refused (can't act, busy, wrong place, cooldown).
         /// </summary>
         [Server]
         public bool ServerTechnique(Vector3 aim, Vector3 lunge, byte tech)
         {
             AttackMove m = TechniqueMove(tech);
-            if (m == null || !_stats.ServerCanAct() || Now < _serverBusyUntil || _motor.Winded || _motor.IsFlying) return false;
+            if (m == null || !_stats.ServerCanAct() || Now < _serverBusyUntil || _motor.IsFlying) return false;
             if (tech == TechSpike && _motor.IsGrounded) return false;
             if (!_heavyCd.TryUse(Now)) return false;
-            if (!Owner.IsValid) _motor.ServerSpendStamina(tech == TechSweep ? CombatConstants.StaminaSweep : CombatConstants.StaminaSpike);
             if (_serverHeavyCharging) { _serverHeavyCharging = false; RpcHeavyCharge(false); }
             _combo.Reset();
             _techPending = true;

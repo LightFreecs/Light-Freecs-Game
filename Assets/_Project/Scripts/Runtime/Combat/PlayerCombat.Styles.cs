@@ -10,13 +10,13 @@ namespace LightMMORPG.Combat
 {
     /// <summary>
     /// Fighting styles (overhaul T4, <see cref="FightingStyles"/>; the rest of PlayerCombat is in PlayerCombat.cs / .Movement.cs /
-    /// .Techniques.cs). The style itself is <see cref="PlayerStats.Style"/> (server-validated); the motor carries its movement and
-    /// stamina modifiers in its predicted state. Here:
+    /// .Techniques.cs). The style itself is <see cref="PlayerStats.Style"/> (server-validated); the motor carries its movement
+    /// modifiers in its predicted state. Here:
     /// <list type="bullet">
     /// <item>Light recovery and damage by style (Rushdown recovers 15 % faster, Counter's lights hit 10 % softer).</item>
-    /// <item>Rushdown's Barrage (Josuke's barrage): Light held on the third hit of the string turns into rapid blows, each costing
-    /// stamina, for as long as Light is held (at most <see cref="FightingStyles.BarrageMaxBlows"/>), then a palm push. Hit or
-    /// clashed out of it: no push. Out of stamina: the push, winded.</item>
+    /// <item>Rushdown's Barrage (Josuke's barrage): Light held on the third hit of the string turns into rapid blows
+    /// for as long as Light is held (at most <see cref="FightingStyles.BarrageMaxBlows"/>), then a palm push. Hit or
+    /// clashed out of it: no push.</item>
     /// <item>Breaker's armored heavy: the wind-up (and the swing until it lands) soaks one light blow at half damage without
     /// flinching (<see cref="ServerTryArmor"/>, used by <see cref="PlayerStats.ServerApplyHit"/>).</item>
     /// </list>
@@ -72,7 +72,6 @@ namespace LightMMORPG.Combat
             if (!_input.Held(GameAction.Light) || !canAct || now - _barrageArmAt > 0.45f) { _barrageArmAt = -10f; return false; }
             if (now - _barrageArmAt < FightingStyles.BarrageHold) return false;
             _barrageArmAt = -10f;
-            if (_motor.Winded || _motor.Stamina < FightingStyles.BarrageStamina) { _motor.StaminaRefusedAt = now; return false; }
             _barrageLocal = true;
             _busyUntilLocal = now + 30f;          // until it ends
             _motor.OwnerFrozenUntil = now + 30f;  // planted while the fists fly
@@ -113,7 +112,7 @@ namespace LightMMORPG.Combat
 
         /// <summary>
         /// Server: start (true) or end (false: the push) the barrage. Starting needs Rushdown, the third hit of the string just thrown,
-        /// a fighter who can act and isn't winded, and the stamina for a blow. False when refused.
+        /// and a fighter who can act. False when refused.
         /// </summary>
         [Server]
         public bool ServerBarrage(Vector3 aim, bool on)
@@ -123,7 +122,7 @@ namespace LightMMORPG.Combat
                 if (_barrageOn) StopBarrage(true);
                 return true;
             }
-            if (_barrageOn || !Style.Barrage || !_stats.ServerCanAct() || _motor.Winded || _motor.Stamina < FightingStyles.BarrageStamina) return false;
+            if (_barrageOn || !Style.Barrage || !_stats.ServerCanAct()) return false;
             if (_lastLightIndex != 2 || Now - _lastLightServerAt > 0.6) return false;
             _barrageOn = true;
             _barrageAim = SafeDir(aim, _motor.Forward);
@@ -152,7 +151,6 @@ namespace LightMMORPG.Combat
             if (!_barrageOn || Now < _barrageNext) return;
             if (!_stats.ServerCanAct()) { StopBarrage(false); return; }   // struck out of it: the rest is lost, no push
             _barrageNext += FightingStyles.BarrageInterval;
-            _motor.ServerSpendStamina(FightingStyles.BarrageStamina);
             // the fists alternate, face to chest height, a hand's width either side of the centre line
             float side = (_barrageBlows & 1) == 0 ? -0.12f : 0.12f;
             float height = 1.30f + 0.18f * Mathf.PingPong(_barrageBlows * 0.37f, 1f);
@@ -160,7 +158,7 @@ namespace LightMMORPG.Combat
             MeleeHits(_barrageAim, FightingStyles.BarrageDamage * Style.LightDamage, FightingStyles.BarrageHitstun,
                 CombatMath.Knockback(_barrageAim, CombatMath.LightKnockbackSpeed * 0.3f, 0f), HitKind.Light, strikeAt);
             _barrageBlows++;
-            if (_barrageOn && (_barrageBlows >= FightingStyles.BarrageMaxBlows || _motor.Winded)) StopBarrage(true);
+            if (_barrageOn && _barrageBlows >= FightingStyles.BarrageMaxBlows) StopBarrage(true);
         }
 
         /// <summary>Server: the barrage ends; with <paramref name="push"/> its closing palm strike lands at the push move's Hit.</summary>
@@ -209,7 +207,7 @@ namespace LightMMORPG.Combat
         {
             if (IsOwner)
             {
-                // the server ended it (max blows, out of stamina, hit): end it here too if it's still going
+                // the server ended it (max blows, hit): end it here too if it's still going
                 if (state != 1 && _barrageLocal) EndBarrageLocal(state == 2);
                 return;
             }

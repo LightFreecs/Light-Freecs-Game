@@ -30,8 +30,6 @@ namespace LightMMORPG.Combat
 
         public const float RecoverAfter = 3f;
         private const float WanderLimit = 7f, SparLeash = 16f;
-        /// <summary>The dummy backs off to catch its breath below this much stamina (a string + a dash costs ~38).</summary>
-        private const float LowStamina = 24f;
 
         public Behaviour Mode { get; set; } = Behaviour.Spar;
         public PlayerStats Stats => _stats;
@@ -230,7 +228,7 @@ namespace LightMMORPG.Combat
             Vector3 aim = to.sqrMagnitude > 1e-4f ? to.normalized : transform.forward;
             var style = _stats.StyleInfo;
 
-            // Rushdown: the barrage (Light held on the third hit), let go after a while (or the server ends it: max blows, no stamina)
+            // Rushdown: the barrage (Light held on the third hit), let go after a while (or the server ends it: max blows)
             if (_barrageAt > 0f && now >= _barrageAt)
             {
                 _barrageAt = -1f;
@@ -276,7 +274,7 @@ namespace LightMMORPG.Combat
             // dodging: now and then a dash aside as the player's opening blow comes in (a dash's first moments slip past blows)
             if (now < _dodgeUntil) { _rd.Move = _dodgeMove; return; }
             if (freshStrike && dist < 5f && _comboLeft == 0 && now >= _blockUntil && _motor.DashReady
-                && _motor.CanAfford(_motor.DashCost()) && Random.value < (theirs.ServerBigStrikeIncoming ? 0.4f : 0.2f) * (style.Parry ? 0.5f : 1f))
+                && Random.value < (theirs.ServerBigStrikeIncoming ? 0.4f : 0.2f) * (style.Parry ? 0.5f : 1f))
             {
                 _dodgeMove = new Vector2(_strafe, -0.35f);
                 _dodgeUntil = now + 0.2f;
@@ -295,13 +293,6 @@ namespace LightMMORPG.Combat
             }
             if (now < _blockUntil) { _rd.Block = true; return; }
             if (now < _backOffUntil) { _rd.Move = new Vector2(_strafe * 0.4f, -1f); _rd.Sprint = true; return; }
-
-            // out of breath (same stamina rules as everyone): finish the combo in hand, then back off and circle until it's back
-            if (_comboLeft == 0 && (_motor.Winded || _motor.Stamina < LowStamina))
-            {
-                _rd.Move = new Vector2(_strafe * 0.7f, dist < 5f ? -0.8f : 0f);
-                return;
-            }
 
             // powering up: only with room to breathe; the player rushing in breaks it off
             if (now < _chargeUntil)
@@ -331,7 +322,7 @@ namespace LightMMORPG.Combat
                 }
                 // far off: now and then rush in (a dash that stops in reach), straight into a combo
                 // (Rushdown much more often, from further off)
-                if (dist > 6f && dist < 22f * style.RushRange && _motor.DashReady && _motor.CanAfford(_motor.RushCost())
+                if (dist > 6f && dist < 22f * style.RushRange && _motor.DashReady
                     && Random.value < (style.Barrage ? 0.6f : 0.3f))
                 {
                     _rushLatch = flat / dist * (dist - 1.3f);
@@ -350,7 +341,7 @@ namespace LightMMORPG.Combat
 
             // Breaker: you're turtling, so it sweeps you through the guard (its sweep knocks a blocker down)
             if (style.SweepThroughBlock && _comboLeft == 0 && target.Motor != null && target.Motor.IsBlocking && target.Motor.IsGrounded
-                && !_motor.Winded && _motor.Stamina >= CombatConstants.StaminaSweep + 10f && Random.value < 0.02f)
+                && Random.value < 0.02f)
             {
                 if (_combat.ServerTechnique(aim, flat.normalized * Mathf.Max(0f, dist - 1.2f), PlayerCombat.TechSweep))
                     _nextCombo = now + Random.Range(0.9f, 1.5f);
@@ -376,7 +367,7 @@ namespace LightMMORPG.Combat
                     _comboHit++;
                     _nextSwing = now + 0.32f * style.LightRecovery;
                     // the third hit thrown: Rushdown holds Light on into the barrage now and then
-                    if (_comboHit == 3 && style.Barrage && Random.value < 0.5f && _motor.Stamina > 20f)
+                    if (_comboHit == 3 && style.Barrage && Random.value < 0.5f)
                     {
                         _barrageAt = now + FightingStyles.BarrageHold;
                         _comboLeft = 0;

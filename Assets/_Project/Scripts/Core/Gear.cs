@@ -55,24 +55,20 @@ namespace LightMMORPG.Core
         /// <summary>Items: the prop shown in the left hand during the use (Resources/Props/&lt;Prop&gt;.bytes, built in Blender), and when.</summary>
         public string Prop;
         public float PropFrom, PropTo;
-        /// <summary>Items: stamina given back (the Stamina Draught); it also ends Winded.</summary>
-        public float StaminaRestore;
 
         public bool IsUnlocked(int level) => level >= UnlockLevel;
     }
 
     /// <summary>
     /// The gear catalog (overhaul T5). The owner's T5 scope (2026-11-29): only what already exists (Fists, Sword, T4's four styles,
-    /// the default outfit) plus one test piece, the Bokken. T6 (same scope): one battle item, the Stamina Draught. Outfits come in
-    /// T7, more weapons in T8.
+    /// the default outfit) plus one test piece, the Bokken. T6 built the battle-item system; its one item, the Stamina
+    /// Draught, went with stamina (owner, 2026-11-29), so there are no items yet. Outfits come in T7, more weapons in T8.
     /// </summary>
     public static class Gear
     {
         public const string Fists = "fists", Sword = "sword", Bokken = "bokken";
         public const string Freestyle = "freestyle", Rushdown = "rushdown", Counter = "counter", Breaker = "breaker";
         public const string DefaultOutfit = "outfit.default";
-        /// <summary>The one battle item (overhaul T6, the owner's narrowed scope).</summary>
-        public const string StaminaDraught = "stamina_draught";
 
         public const byte FistsCode = 0, SwordCode = 1, BokkenCode = 2;
 
@@ -106,16 +102,7 @@ namespace LightMMORPG.Core
             StyleGear(Counter, FightingStyle.Counter, 5, false),
             StyleGear(Breaker, FightingStyle.Breaker, 7, false),
 
-            // ---- battle items (overhaul T6; the owner: only ONE, to test the item system with) ----
-            new()
-            {
-                Id = StaminaDraught, Kind = GearKind.Item, Name = "Stamina Draught", UnlockLevel = 1,
-                Charges = 2, Cooldown = 15f, StaminaRestore = 60f,
-                UseMove = "drink", UseTime = 0.95f, EffectAt = 0.55f, Prop = "StaminaDraught", PropFrom = 0.08f, PropTo = 0.8f,
-                Description = "A gulp of bitter green tonic: +60 stamina, and it ends Winded. 2 per life, 15 s apart. "
-                              + "You stand open while you drink: struck before you swallow, it's spilled.",
-                Tags = new[] { "Drink", "Stamina" },
-            },
+            // ---- battle items (overhaul T6): none since stamina was removed (the Stamina Draught went with it) ----
 
             // ---- outfits ----
             new()

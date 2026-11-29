@@ -118,10 +118,6 @@ namespace LightMMORPG.Player
         private byte _downSeen;
         // spin-out (a sweep, T3): ends on the knockdown's first key and holds it until the fighter comes down (the knockdown follows)
         private bool _reactHoldAir;
-        // winded (PlayerStats.Winded): bent over, breathing hard, looped while standing still with nothing else going on
-        private float _windW, _windT;
-        private readonly AttackPose _windPose = new();
-        private const float WindIn = 0.3f, WindOut = 0.12f;
 
         /// <summary>The basic-attack moveset this fighter plays (default <see cref="BasicMovesets.DefaultId"/>; later picked from an inventory).</summary>
         public BasicMoveset Moveset => BasicMovesets.Get(_movesetId);
@@ -564,7 +560,6 @@ namespace LightMMORPG.Player
                 AttackPoseSolver.ArmTo(rig, -1, l * hs, wl, hs);
                 AttackPoseSolver.ArmTo(rig, 1, r * hs, wr, hs);
             }
-            ApplyWinded(rig, hs);
             ApplyLaunch(rig, hs);
             ApplyReaction(rig, hs);
             ApplyHitReaction(rig, hs);
@@ -813,16 +808,6 @@ namespace LightMMORPG.Player
             float want = !standing ? 0f : Mathf.Lerp(1f, StanceWalk * (1f - _runBlend), _locoW);
             _stanceW = Mathf.MoveTowards(_stanceW, want, dt / StanceFade);
             _stanceT += dt;
-        }
-
-        /// <summary>Winded (<see cref="_windW"/>): the breathing loop over the base pose, legs and all.</summary>
-        private void ApplyWinded(CharacterRig rig, float hs)
-        {
-            if (_windW <= 0.001f) return;
-            var m = HitPoses.Get("winded");
-            if (m == null) return;
-            m.Sample(Mathf.Repeat(_windT, m.Length), _windPose);
-            BlendOverBase(rig, hs, _windPose, _windW, _windW);
         }
 
         /// <summary>Turns a whole attack-space pose about the vertical through its root: limb targets, feet, head and root together.</summary>
@@ -1217,12 +1202,6 @@ namespace LightMMORPG.Player
             _launchT += dt;
             _reactT += dt * _reactRate;
             UpdateDown();
-            // winded: bent over breathing while standing still; anything the fighter does (or a blow) straightens them up at once
-            bool winded = (_motor != null && _motor.Winded) || (_stats != null && _stats.Winded.Value);
-            bool idle = winded && !flying && !_movingNow && !dashing && !blocking && !charging && !stunned && !_powerUp
-                        && _move == null && _heavy == HeavyPhase.None && _react == null && (_motor == null || _motor.IsGrounded);
-            _windW = Mathf.MoveTowards(_windW, idle ? 1f : 0f, dt / (idle ? WindIn : WindOut));
-            _windT = _windW > 0f ? _windT + dt : 0f;
             UpdateStance(dt, flying, dashing, blocking, charging, stunned);
             if (_react != null && !stunned && (_move != null || _heavy != HeavyPhase.None || _blockingNow || _dashingNow || _powerUp))
                 _reactW = Mathf.MoveTowards(_reactW, 0f, dt / ReactCut);

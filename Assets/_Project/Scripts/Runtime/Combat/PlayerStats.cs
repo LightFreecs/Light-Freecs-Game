@@ -83,10 +83,6 @@ namespace LightMMORPG.Combat
         public readonly SyncVar<float> Aura = new(CombatConstants.AuraReserve, new SyncTypeSettings(0.1f));
         /// <summary>0 while there is aura left, then rising to 1: strength and defence sink.</summary>
         public readonly SyncVar<float> Exhaustion = new(0f, new SyncTypeSettings(0.25f));
-        /// <summary>Stamina (overhaul T1), mirrored from the motor's server state (the owner's HUD reads its own predicted motor).</summary>
-        public readonly SyncVar<float> Stamina = new(CombatConstants.MaxStamina, new SyncTypeSettings(0.1f));
-        /// <summary>Ran out of stamina and hasn't recovered to <see cref="CombatConstants.WindedRecoverAt"/> yet.</summary>
-        public readonly SyncVar<bool> Winded = new(false, new SyncTypeSettings(0f));
         public readonly SyncVar<bool> IsDown = new(false, new SyncTypeSettings(0f));
         public readonly SyncVar<float> DownRemaining = new(0f, new SyncTypeSettings(0.2f));
         public readonly SyncVar<int> Kos = new(0, new SyncTypeSettings(0f));
@@ -283,7 +279,7 @@ namespace LightMMORPG.Combat
 
         /// <summary>
         /// Server: change fighting style. False (nothing changed) when refused. Max health and guard keep their fill, the motor gets
-        /// the movement / stamina modifiers (predicted through its reconcile), the guard its recovery speed.
+        /// the movement modifiers (predicted through its reconcile), the guard its recovery speed.
         /// <paramref name="force"/> skips the checks (the training dummy's style picked in the pause menu).
         /// </summary>
         [Server]
@@ -388,11 +384,6 @@ namespace LightMMORPG.Combat
             Exhaustion.Value = _aura.Exhaustion;
             IsDown.Value = _health.IsKnockedOut;
             DownRemaining.Value = _health.DownRemaining;
-            if (Motor != null)
-            {
-                Stamina.Value = Motor.Stamina;
-                Winded.Value = Motor.Winded;
-            }
         }
 
         /// <summary>Server: full health, energy and guard (training dummy recovering between combos). Ignored while down.</summary>
@@ -404,7 +395,6 @@ namespace LightMMORPG.Combat
             _energy.Refill();
             _guard.Reset();
             _aura.Reset();
-            if (Motor != null) Motor.ServerRefillStamina();
             PushAll();
         }
 
@@ -524,7 +514,6 @@ namespace LightMMORPG.Combat
                 if (now - _lastDodgeFx > 0.25)
                 {
                     _lastDodgeFx = now;
-                    Motor.ServerRefundStamina(CombatConstants.StaminaDodgeRefund);   // a perfect dodge pays some of the dash back
                     RpcDodge(attacker != null ? attacker.NetworkObject : null, point);
                 }
                 Debug.Log("[Combat] " + DisplayName + " dodged " + (attacker != null ? attacker.DisplayName : "?") + "'s " + kind);
@@ -569,9 +558,9 @@ namespace LightMMORPG.Combat
             bool sweptThrough = kind == HitKind.Sweep && blocking && attacker != null && attacker.StyleInfo.SweepThroughBlock;
             if (blocking)
             {
-                // winded: the guard gives way faster; a sweep (T3) takes x3; a Breaker's blows x2 (overhaul T4)
+                // a sweep (T3) takes x3; a Breaker's blows x2 (overhaul T4)
                 bool sweep = kind == HitKind.Sweep;
-                guardBroke = _guard.Drain(r.GuardDamage * (Motor.Winded ? CombatConstants.WindedGuardDamageMultiplier : 1f)
+                guardBroke = _guard.Drain(r.GuardDamage
                                           * (sweep ? CombatConstants.SweepGuardMultiplier : 1f)
                                           * (attacker != null ? attacker.StyleInfo.GuardDamageDealt : 1f)
                                           * (attacker != null && attacker.Combat != null ? attacker.Combat.Weapon.GuardDamage : 1f));   // T5: the Bokken batters
@@ -645,7 +634,6 @@ namespace LightMMORPG.Combat
             _guard.Reset();
             _aura.Reset(); // a new battle: back to 10 % power, full aura
             EndSurge();
-            Motor.ServerRefillStamina();
             if (Combat != null) Combat.ServerResetItems();   // overhaul T6: battle items' charges are per life
             Vector3 pos = transform.position + Vector3.up;
             var spawner = FindAnyObjectByType<PlayerSpawner>();

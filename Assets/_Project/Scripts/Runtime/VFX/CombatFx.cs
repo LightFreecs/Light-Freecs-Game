@@ -112,7 +112,7 @@ namespace LightMMORPG.VFX
             if (Headless || who == null || item == null) return;
             SpawnFlash(who.transform.position + Vector3.up * 1.4f, 2.4f, GameConfig.Load().auraMaterial, 0.3f);
             if (who.IsOwner)
-                AnimeScreenFx.Callout(item.StaminaRestore > 0f ? "+" + Mathf.RoundToInt(item.StaminaRestore) + " Stamina" : item.Name, DraughtGlow);
+                AnimeScreenFx.Callout(item.Name, DraughtGlow);
         }
 
         /// <summary>Struck before the swallow: the item is spilled (the charge is lost).</summary>

@@ -1455,3 +1455,14 @@ Owner: "lets work on adding liner art to the character model" — all three kind
   the camera itself (was the scene camera's 60). Locked on: 3.4 m + 0.18 m per metre between the fighters, at most +4 (was 6 + 0.25 / m up
   to +6), the framing centre a quarter of the way to the opponent (was 0.15), looking down 6 degrees (was 10). Knobs: the fields under
   "Orbit" and "Lock-on framing" (the scene's `Arena_01` keeps distance / pivotHeight / shoulderOffset; the new fields use the code defaults).
+- 2026-11-29 Stamina removed, HUD trimmed, SAO-style level (owner: "too many bars ... keep Health and Aura as well as percentage of the
+  power ... we shouldnt keep the winded mechanic", then "remove stamina fully"; compile-checked, not played). **Stamina is gone**: no
+  `StaminaPool`, no `Stamina` / `Winded` SyncVars, no costs on lights / heavies / skills / dash / rush / flash step / tech / sweep / spike /
+  feint / barrage, no tired swings, no winded recovery or guard penalty, no perfect-dodge refund; the motor's predicted state and input
+  lost `Stamina`, `StaminaIdle`, `Winded`, `Spend`; the styles lost `DashStamina` / `RushStamina` / `StaminaRegen`; the dummy no longer
+  backs off to catch its breath (it still pauses between combos). The **Stamina Draught** is out of the catalog (`Gear.cs`), so the
+  T6 item system has no items (old loadouts holding it get an empty slot); the `Technique.drink` pose and the `Hit.winded` pose stay keyed
+  but unused. **HUD** (`GameHud`): the power gauge, the name, the HP bar with a dark slanted plate under its right end ("HP / max  LV n",
+  like SAO's bar), the aura fuse and the style tag; the guard, energy, stamina and surge bars and the target's guard bar are gone (Surge's
+  countdown is still the gauge's outer ring; GUARD BREAK still shows centre screen; unaffordable abilities still dim). Knobs: the
+  `HPPlate` rect / `LevelText` in `GameHud.BuildPlayer`.

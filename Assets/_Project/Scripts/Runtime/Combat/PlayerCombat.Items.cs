@@ -306,7 +306,6 @@ namespace LightMMORPG.Combat
             _itemPending = false;
             var g = _stats.Loadout.GearAt(GearKind.Item, _itemSlot);
             if (g == null) return;
-            if (g.StaminaRestore > 0f) _motor.ServerRestoreStamina(g.StaminaRestore);
             RpcItemTookEffect((byte)_itemSlot);
         }
 

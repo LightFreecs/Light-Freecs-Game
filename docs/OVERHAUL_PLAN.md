@@ -191,6 +191,8 @@ whatever the owner reports as clunky after playing T1-T6.
   touch: ITEM 1). Knobs: `Core/Gear.cs` (the Draught's Charges / Cooldown / StaminaRestore / UseTime / EffectAt / PropFrom / PropTo),
   `Core/ItemBelt.cs` `Hotbar` (DrawTime, FlourishLock, RadialHold, RadialDeadzone), `FightingStyles.SwitchCooldown`. Details:
   `ARCHITECTURE.md` Status 2026-11-29 (T6).
+- **2026-11-29, owner: stamina and Winded removed entirely** (T1's stamina, the Stamina Draught from T6, every stamina cost in T3 / T4),
+  and the HUD trimmed to the power gauge, HP (with an SAO-style "LV" plate) and the aura. Details: `ARCHITECTURE.md` Status 2026-11-29.
 - T7 Outfits: not started
 - T8 Weapons: not started
 - T9 Movement polish: not started

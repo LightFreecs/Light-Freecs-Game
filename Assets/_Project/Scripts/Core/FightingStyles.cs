@@ -27,12 +27,6 @@ namespace LightMMORPG.Core
         public float DashDistance = 1f;
         /// <summary>A rush's reach (16 m base).</summary>
         public float RushRange = 1f;
-        /// <summary>Stamina a dash costs (the dash-cancel extra included).</summary>
-        public float DashStamina = 1f;
-        /// <summary>Stamina a rush costs.</summary>
-        public float RushStamina = 1f;
-        /// <summary>How fast stamina comes back.</summary>
-        public float StaminaRegen = 1f;
         /// <summary>The dodge window at the start of a dash / rush, seconds (<c>CombatMath.DashEvadeTime</c> = 0.15).</summary>
         public float EvadeTime = CombatMath.DashEvadeTime;
 
@@ -75,8 +69,6 @@ namespace LightMMORPG.Core
         /// <summary>At most this many blows, then the push.</summary>
         public const int BarrageMaxBlows = 14;
         public const float BarrageDamage = 9f;
-        /// <summary>Stamina per barrage blow (spent down to 0: run dry and it ends, winded).</summary>
-        public const float BarrageStamina = 3f;
         /// <summary>Each blow holds the victim this long (more than the interval, so they stay in it).</summary>
         public const float BarrageHitstun = 0.22f;
         /// <summary>The closing push (a palm strike): damage, speed (m/s), lift, stun.</summary>
@@ -119,7 +111,7 @@ namespace LightMMORPG.Core
             Id = FightingStyle.Rushdown, Name = "Rushdown", StanceKey = "rushdown",
             Blurb = "Fast and relentless: beats Breaker, loses to Counter.",
             Signature = "Barrage: hold Light on the third hit",
-            Speed = 1.10f, DashStamina = 0.70f, RushStamina = 0.70f, LightRecovery = 0.85f, RushRange = 1.25f,
+            Speed = 1.10f, LightRecovery = 0.85f, RushRange = 1.25f,
             MaxGuard = 0.75f,
             Barrage = true,
         };
@@ -129,7 +121,7 @@ namespace LightMMORPG.Core
             Id = FightingStyle.Counter, Name = "Counter", StanceKey = "counter",
             Blurb = "Patient and punishing: beats Rushdown, loses to Breaker.",
             Signature = "Parry: Block just before a blow lands",
-            EvadeTime = 0.22f, GuardRecovery = 1.5f, DashStamina = 1.20f, LightDamage = 0.90f,
+            EvadeTime = 0.22f, GuardRecovery = 1.5f, LightDamage = 0.90f,
             Parry = true,
         };
 
@@ -138,7 +130,7 @@ namespace LightMMORPG.Core
             Id = FightingStyle.Breaker, Name = "Breaker", StanceKey = "breaker",
             Blurb = "Heavy and armored: beats Counter, loses to Rushdown.",
             Signature = "Armored heavies, sweeps through the guard",
-            GuardDamageDealt = 2f, MaxHealth = 1.10f, StaminaRegen = 0.85f, DashDistance = 0.85f,
+            GuardDamageDealt = 2f, MaxHealth = 1.10f, DashDistance = 0.85f,
             ArmoredHeavy = true, SweepThroughBlock = true,
         };
 

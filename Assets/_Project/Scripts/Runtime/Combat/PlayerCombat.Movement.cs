@@ -64,7 +64,7 @@ namespace LightMMORPG.Combat
         // ---------------- light blows on their impact frame (server) ----------------
 
         /// <summary>Server: a light combo blow, resolved when its fist / foot / blade arrives (<see cref="ServerLightHits"/>).</summary>
-        private void QueueLightHit(Vector3 aim, ComboHit hit, Vector3 sweep, bool tired)
+        private void QueueLightHit(Vector3 aim, ComboHit hit, Vector3 sweep)
         {
             AttackMove m = Moveset.Move(hit.Index);
             float delay = m != null ? Mathf.Clamp(m.Hit, 0f, 0.3f) : 0f;
@@ -75,9 +75,8 @@ namespace LightMMORPG.Combat
                 From = ServerChest,
                 Sweep = sweep,
                 Index = hit.Index,
-                // a tired swing (thrown without the stamina for it): weaker, and a finisher doesn't send anyone flying; the style's share
-                Damage = hit.Damage * Weapon.Damage * (tired ? CombatConstants.TiredDamageMultiplier : 1f) * Style.LightDamage,
-                Finisher = hit.Knockback && !tired,
+                Damage = hit.Damage * Weapon.Damage * Style.LightDamage,   // the weapon's and the style's share
+                Finisher = hit.Knockback,
             });
         }
 
@@ -126,8 +125,6 @@ namespace LightMMORPG.Combat
         {
             if (_stats == null || _input == null || _motor == null || _stats.IsDown.Value || _motor.IsStunned || !_motor.DashReady
                 || _motor.IsCharging || _motor.RecoveryLocked) return false;
-            // stamina: no rush when short or winded (the press falls back to the plain dash, which the motor gates on its own cost)
-            if (!_motor.CanAfford(_motor.RushCost(_motor.InRecovery))) return false;
             float now = Time.time;
             if (now < _busyUntilLocal || now < _motor.OwnerFrozenUntil) return false;
             bool pursuit = _pursuit != null && now < _pursuitUntil && _pursuit.isActiveAndEnabled && !_pursuit.IsDown.Value;
