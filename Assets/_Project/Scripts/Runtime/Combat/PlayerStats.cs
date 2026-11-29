@@ -99,7 +99,7 @@ namespace LightMMORPG.Combat
         public readonly SyncVar<byte> Style = new((byte)FightingStyles.Default, new SyncTypeSettings(0f));
         /// <summary>
         /// The loadout the server accepted at spawn (overhaul T5, <see cref="Core.Loadout.Encode"/>; "" until it arrives, and for the
-        /// dummy): the weapons and styles the swap keys switch between, the items T6's hotbar will use.
+        /// dummy): the hotbar's weapons, styles and battle items (overhaul T6).
         /// </summary>
         public readonly SyncVar<string> LoadoutCode = new(string.Empty, new SyncTypeSettings(0f));
 
@@ -261,17 +261,25 @@ namespace LightMMORPG.Combat
             var style = l.GearAt(GearKind.Style, 0);
             ServerSetStyle(style != null ? style.Style : FightingStyles.Default, force: true);
             var weapon = l.GearAt(GearKind.Weapon, 0);
-            if (Combat != null) Combat.ServerSetWeapon(weapon != null ? weapon.WeaponCode : Gear.FistsCode, force: true);
+            if (Combat != null)
+            {
+                Combat.ServerSetWeapon(weapon != null ? weapon.WeaponCode : Gear.FistsCode, force: true);
+                Combat.ServerResetItems();   // overhaul T6: the items' charges for this life
+            }
             Debug.Log("[Stats] " + DisplayName + " loadout " + l.Encode());
         }
 
         /// <summary>
-        /// Owner -> server: switch to this fighting style (the temporary cycle key until T6's hotbar). The server checks it's a real
-        /// style, the fighter can act and isn't mid-blow, and the last switch was <see cref="FightingStyles.SwitchCooldown"/> ago.
+        /// Owner -> server: switch to this fighting style (the hotbar, overhaul T6). The server checks it's a real style, the fighter can
+        /// act and nothing of theirs is running, and the last switch was <see cref="FightingStyles.SwitchCooldown"/> ago.
         /// It must also be in the loadout (overhaul T5; training: any style).
         /// </summary>
         [ServerRpc]
-        public void CmdSetStyle(byte style) => ServerSetStyle((FightingStyle)style);
+        public void CmdSetStyle(byte style)
+        {
+            if (ServerSetStyle((FightingStyle)style)) { if (Combat != null) Combat.ServerStyleSwapped(); }   // the flourish holds attacks
+            else if (Combat != null) Combat.ServerStyleRefused();                                          // the owner's cooldown is cleared
+        }
 
         /// <summary>
         /// Server: change fighting style. False (nothing changed) when refused. Max health and guard keep their fill, the motor gets
@@ -286,8 +294,9 @@ namespace LightMMORPG.Combat
             {
                 if (!ServerAllows(Gear.ForStyle(style))) return false;   // overhaul T5: only the loadout's styles (training: any)
                 var combat = GetComponent<PlayerCombat>();
-                if (!ServerCanAct() || Time.timeAsDouble - _styleChangedAt < FightingStyles.SwitchCooldown
-                    || (combat != null && (combat.ServerStrikeIncoming || combat.ServerHeavyCharging || combat.ServerBarraging))) return false;
+                // the cooldown with a little slack for the owner's timing jitter (the owner gates on the full 4 s)
+                if (!ServerCanAct() || Time.timeAsDouble - _styleChangedAt < FightingStyles.SwitchCooldown - 0.15
+                    || (combat != null && (!combat.ServerHotbarFree || combat.ServerBarraging))) return false;
             }
             _styleChangedAt = Time.timeAsDouble;
             Style.Value = (byte)style;
@@ -637,6 +646,7 @@ namespace LightMMORPG.Combat
             _aura.Reset(); // a new battle: back to 10 % power, full aura
             EndSurge();
             Motor.ServerRefillStamina();
+            if (Combat != null) Combat.ServerResetItems();   // overhaul T6: battle items' charges are per life
             Vector3 pos = transform.position + Vector3.up;
             var spawner = FindAnyObjectByType<PlayerSpawner>();
             if (spawner != null && spawner.Spawns != null && spawner.Spawns.Length > 0)

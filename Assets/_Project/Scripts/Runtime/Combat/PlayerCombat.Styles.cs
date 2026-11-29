@@ -13,7 +13,6 @@ namespace LightMMORPG.Combat
     /// .Techniques.cs). The style itself is <see cref="PlayerStats.Style"/> (server-validated); the motor carries its movement and
     /// stamina modifiers in its predicted state. Here:
     /// <list type="bullet">
-    /// <item>The temporary style key (V; T6's hotbar replaces it): the loadout's other style, asked of the server.</item>
     /// <item>Light recovery and damage by style (Rushdown recovers 15 % faster, Counter's lights hit 10 % softer).</item>
     /// <item>Rushdown's Barrage (Josuke's barrage): Light held on the third hit of the string turns into rapid blows, each costing
     /// stamina, for as long as Light is held (at most <see cref="FightingStyles.BarrageMaxBlows"/>), then a palm push. Hit or
@@ -26,7 +25,7 @@ namespace LightMMORPG.Combat
     public sealed partial class PlayerCombat
     {
         // ---- owner ----
-        private float _styleReadyLocal, _barrageArmAt = -10f;
+        private float _styleReadyLocal, _barrageArmAt = -10f;   // the style swap's cooldown (the hotbar, PlayerCombat.Items.cs)
         private bool _barrageLocal;
         // ---- server ----
         private bool _barrageOn, _pushPending, _armorUsed;
@@ -45,20 +44,6 @@ namespace LightMMORPG.Combat
         private static AttackMove PushMove => TechniquePoses.Get("barragePush");
 
         // ---------------- owner ----------------
-
-        /// <summary>
-        /// Owner: the temporary style key switches to the loadout's other style (overhaul T5; training: the next of all four). The server
-        /// decides; the HUD names it once it changes. Nothing happens with a single style in the loadout.
-        /// </summary>
-        private void UpdateStyleKey(float now)
-        {
-            if (!_input.Pressed(GameAction.Style) || now < _styleReadyLocal) return;
-            if (_heavyCharging || _barrageLocal || now < _busyUntilLocal) return;
-            var next = _stats.NextStyle();
-            if (next == _stats.FightingStyle) return;
-            _styleReadyLocal = now + FightingStyles.SwitchCooldown;
-            _stats.CmdSetStyle((byte)next);
-        }
 
         /// <summary>Owner: the third hit of the string was just thrown; holding Light on through it starts the barrage (Rushdown).</summary>
         private void ArmBarrage(int comboIndex, float now)

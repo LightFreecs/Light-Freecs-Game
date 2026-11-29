@@ -50,7 +50,7 @@ namespace LightMMORPG.UI
         private RectTransform _safe, _plates;
         private HudBar _hp, _energy, _guard, _aura, _surge, _targetHp, _targetGuard, _stamina;
         private Text _staminaTag;
-        /// <summary>The fighting style in use (overhaul T4; V cycles it until T6's hotbar).</summary>
+        /// <summary>The fighting style in use (overhaul T4; swapped from the hotbar, T6).</summary>
         private Text _styleTag;
         private Text _targetName, _center, _feed, _score;
         // player cluster: power gauge (strength ring), name, numbers
@@ -104,6 +104,8 @@ namespace LightMMORPG.UI
             AddIcon(AttackKind.Beam, "2\nBeam", 2);
             AddIcon(AttackKind.Surge, "3\nSurge", 3);
             AddIcon(AttackKind.Light, "C\nCharge", 4);
+            // the quick inventory (overhaul T6): the loadout's hotbar above the abilities, the gamepad radial
+            gameObject.AddComponent<HotbarHud>().Build(_safe);
 
             // locked-on target, top right, mirrored (no power level: an opponent's strength ceiling stays hidden)
             var tr0 = new Vector2(1f, 1f);
@@ -375,7 +377,7 @@ namespace LightMMORPG.UI
             _stamina.SetFillColors(Color.Lerp(sb, Color.white, flash), Color.Lerp(sa, Color.white, flash));
             _stamina.Back.color = Color.Lerp(HudBar.BackColor, new Color(1f, 0.3f, 0.25f, 0.85f), flash);
             _staminaTag.text = winded ? "WINDED" : flash > 0f ? "NO STAMINA" : "";
-            _styleTag.text = me.StyleInfo.Name.ToUpperInvariant() + (PlayerInputReader.TouchMode ? "" : "  [V]");
+            _styleTag.text = me.StyleInfo.Name.ToUpperInvariant();   // the hotbar shows the keys (overhaul T6)
         }
 
         private void UpdateScoreboard()

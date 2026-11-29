@@ -137,6 +137,7 @@ namespace LightMMORPG.Combat
             _heavyCdDurLocal = _config.heavyCooldown;
             InitFightMovement();   // rush / pursuit on Dash, afterimages (PlayerCombat.Movement.cs)
             _weapon.OnChange += OnWeaponChanged;
+            InitHotbar();          // the quick inventory's item charges (PlayerCombat.Items.cs)
         }
 
         /// <summary>Every instance: the synced weapon changed (overhaul T5).</summary>
@@ -158,6 +159,7 @@ namespace LightMMORPG.Combat
         {
             if (Local == this) Local = null;
             SetChargeVisual(false);
+            OnDisableHotbar();
         }
 
         public override void OnStartServer() => TimeManager.OnTick += ServerTick;
@@ -221,20 +223,9 @@ namespace LightMMORPG.Combat
             if (!IsOwner || _input == null || !_input.InputEnabled) return;
             bool canAct = !_stats.IsDown.Value && !_motor.IsStunned;
             float now = Time.time;
-            // not mid pre-motion or mid skill (the skill's strikes and its post-motion delay are the sword's)
-            if (_input.Pressed(GameAction.Sword) && !_heavyCharging && now >= _busyUntilLocal)
-            {
-                // the other loadout weapon (overhaul T5; training: the next of every weapon)
-                var next = _stats.NextWeapon(Gear.WeaponByCode(_weaponLocal));
-                if (next != null && next.WeaponCode != _weaponLocal)
-                {
-                    _weaponLocal = next.WeaponCode;
-                    _weaponSwapAt = now;
-                    ShowWeapon(_weaponLocal);
-                    CmdSetWeapon(_weaponLocal);
-                }
-            }
-            UpdateStyleKey(now);   // V: the next fighting style (overhaul T4, temporary until T6's hotbar)
+            // the hotbar (overhaul T6, PlayerCombat.Items.cs): X / wheel / Select tap = the other weapon, V = the other style,
+            // 4 / 5 / 6 = items, Select held = the radial
+            UpdateHotbar(now, canAct);
             // buffered: a press a little before the next swing is allowed still lands, so strings flow
             if (_input.Pressed(GameAction.Light)) _lightBufferedAt = now;
             if (_input.Pressed(GameAction.Heavy)) _heavyBufferedAt = now;
@@ -573,14 +564,25 @@ namespace LightMMORPG.Combat
 
         /// <summary>
         /// Server: take this weapon in hand (overhaul T5). Refused (false) for a weapon that isn't in the fighter's loadout (training
-        /// allows every weapon); <paramref name="force"/> skips that (the loadout's first weapon at spawn).
+        /// allows every weapon), or (T6) mid-attack / stunned / busy; the swap is a <see cref="Hotbar.DrawTime"/> draw.
+        /// <paramref name="force"/> skips all that (the loadout's first weapon at spawn).
         /// </summary>
         [Server]
         public bool ServerSetWeapon(byte code, bool force = false)
         {
             var w = Gear.WeaponByCode(code);
             if (w.WeaponCode != code) return false;
-            if (!force && !_stats.ServerAllows(w)) return false;
+            if (!force)
+            {
+                if (code == _weapon.Value) return false;
+                // overhaul T6: the loadout's weapons only, and a draw: not mid-attack, wound up, stunned or held by a move
+                if (!_stats.ServerAllows(w) || !ServerCanDraw())
+                {
+                    if (Owner.IsValid) TargetWeaponRefused(Owner, _weapon.Value);
+                    return false;
+                }
+                _serverBusyUntil = System.Math.Max(_serverBusyUntil, Now + Hotbar.DrawTime * 0.8f);   // no attacks while drawing
+            }
             _weapon.Value = code;
             if (IsClientStarted && IsOwner) { _weaponLocal = code; ShowWeapon(code); }
             return true;
@@ -911,6 +913,7 @@ namespace LightMMORPG.Combat
             if (_heavyPending && Now >= _heavyHitAt) ServerHeavyHit();
             if (_techPending && Now >= _techAt) ServerTechniqueHit();
             if (_barrageOn || _pushPending) ServerBarrageTick();
+            if (_itemPending) ServerItemTick();   // an item in use (overhaul T6)
             while (_skillHits.Count > 0 && Now >= _skillHits[0].At)
             {
                 int strikeIndex = _skillHits[0].Index;

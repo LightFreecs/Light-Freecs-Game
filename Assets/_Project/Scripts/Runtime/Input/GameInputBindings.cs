@@ -8,6 +8,8 @@ namespace LightMMORPG.Input
     /// LMB light, RMB heavy, R block, C charge, 1 blast, 2 beam (hold+release), 3 surge, Tab lock-on.
     /// Gamepad: LS move, RS look, L3 sprint, A jump/fly up, B dash, X light, Y heavy, LT block, RT blast, RB beam,
     /// LB flash step, R3 lock-on, D-pad up flight / down fly down / left charge / right surge.
+    /// Hotbar (overhaul T6): X / mouse wheel the other weapon, V the other style, 4 / 5 / 6 items; gamepad Select tap = the other
+    /// weapon, Select held = the radial (right stick) for styles and items.
     /// </summary>
     public static class GameInputBindings
     {
@@ -57,11 +59,18 @@ namespace LightMMORPG.Input
             Button(GameAction.Beam, "<Keyboard>/2", "<Gamepad>/rightShoulder");
             Button(GameAction.Surge, "<Keyboard>/3", "<Gamepad>/dpad/right");
             Button(GameAction.LockOn, "<Keyboard>/tab", "<Gamepad>/rightStickPress");
-            Button(GameAction.Sword, "<Keyboard>/x", "<Gamepad>/select");
-            Button(GameAction.Style, "<Keyboard>/v", null);   // temporary style cycle (overhaul T4) until T6's hotbar
+            // the hotbar (overhaul T6): X / wheel = the other weapon, V = the other style, 4 / 5 / 6 = items; gamepad Select tap / hold
+            Button(GameAction.Sword, "<Keyboard>/x", null);
+            Button(GameAction.Style, "<Keyboard>/v", null);
+            Button(GameAction.Item1, "<Keyboard>/4", null);
+            Button(GameAction.Item2, "<Keyboard>/5", null);
+            Button(GameAction.Item3, "<Keyboard>/6", null);
+            Button(GameAction.NextWeapon, "<Mouse>/scroll/up", null);
+            Button(GameAction.QuickMenu, null, "<Gamepad>/select");
             // Extra keyboard aliases.
             _buttons[(int)GameAction.Sprint].AddBinding("<Keyboard>/rightShift");
             _buttons[(int)GameAction.FlyDown].AddBinding("<Keyboard>/rightCtrl");
+            _buttons[(int)GameAction.NextWeapon].AddBinding("<Mouse>/scroll/down");
 
             Settings.GameSettings.LoadBindings(Map); // player rebinds (Settings → Controls)
             Map.Enable();
@@ -70,7 +79,7 @@ namespace LightMMORPG.Input
         private static void Button(GameAction a, string kb, string pad)
         {
             var action = Map.AddAction(a.ToString(), InputActionType.Button);
-            action.AddBinding(kb);
+            if (kb != null) action.AddBinding(kb);   // binding 0 = keyboard / mouse (Settings rebinds it); QuickMenu has none
             if (pad != null) action.AddBinding(pad);
             _buttons[(int)a] = action;
         }

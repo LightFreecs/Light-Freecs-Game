@@ -25,6 +25,9 @@ namespace LightMMORPG.Input
 
         public static bool CursorLocked => Cursor.lockState == CursorLockMode.Locked;
 
+        /// <summary>The gamepad quick-inventory radial is open (overhaul T6): the right stick picks an entry instead of looking.</summary>
+        public static bool StickLookBlocked;
+
         /// <summary>True when the touch overlay should be shown / used.</summary>
         public static bool TouchMode => Application.isMobilePlatform || Touchscreen.current != null || ForceTouchUI;
 
@@ -128,7 +131,7 @@ namespace LightMMORPG.Input
             // Look
             Vector2 look = Vector2.zero;
             if (mouseOk) look += GameInputBindings.MouseLook.ReadValue<Vector2>() * mouseSensitivity;
-            if (!blocked) look += GameInputBindings.StickLook.ReadValue<Vector2>() * (stickSensitivity * Time.unscaledDeltaTime);
+            if (!blocked && !StickLookBlocked) look += GameInputBindings.StickLook.ReadValue<Vector2>() * (stickSensitivity * Time.unscaledDeltaTime);
             Vector2 touchLook = TouchInputState.ConsumeLookDelta();
             if (!blocked) look += touchLook * touchSensitivity;
             look *= Settings.GameSettings.LookSensitivity;

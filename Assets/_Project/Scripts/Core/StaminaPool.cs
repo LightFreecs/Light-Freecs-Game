@@ -53,6 +53,13 @@ namespace LightMMORPG.Core
             if (Winded && Current >= CombatConstants.WindedRecoverAt) Winded = false;
         }
 
+        /// <summary>A Stamina Draught (overhaul T6): give stamina back and end Winded whatever the fill. Doesn't restart the regen delay.</summary>
+        public void Restore(float amount)
+        {
+            Current = Mathf.Min(Max, Current + Mathf.Max(0f, amount));
+            Winded = false;
+        }
+
         /// <summary>Advance time: after the regen delay stamina comes back at the regen rate times <paramref name="regenMultiplier"/>.</summary>
         public void Tick(float dt, float regenMultiplier)
         {

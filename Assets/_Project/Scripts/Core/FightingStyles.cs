@@ -104,8 +104,8 @@ namespace LightMMORPG.Core
         /// <summary>A light blow on an armored wind-up deals this share of its damage (and doesn't flinch or stop the wind-up).</summary>
         public const float ArmorDamageMultiplier = 0.5f;
 
-        /// <summary>Changing style: at most once per this long (T6's hotbar adds its own 4 s cooldown and the flourish).</summary>
-        public const float SwitchCooldown = 1f;
+        /// <summary>Changing style from the hotbar (overhaul T6): at most once per this long (owner and server), with a stance flourish.</summary>
+        public const float SwitchCooldown = 4f;
 
         public static readonly StyleData Freestyle = new()
         {

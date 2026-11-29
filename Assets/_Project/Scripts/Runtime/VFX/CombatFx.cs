@@ -96,9 +96,30 @@ namespace LightMMORPG.VFX
         /// <summary>A fighter changed style: a short flash of aura round them, and their name of it for the player.</summary>
         private static void OnStyleChanged(PlayerStats who, FightingStyle prev, FightingStyle next)
         {
-            if (Headless || who == null) return;
+            if (who == null) return;
+            // the stance flourish (overhaul T6): the owner played it when it pressed the key; everyone else sees it now
+            if (!who.IsOwner && who.TryGetComponent(out PlayerProceduralAnimator anim)) anim.PlayStrike(Characters.TechniquePoses.Get("flourish"));
+            if (Headless) return;
             SpawnFlash(who.transform.position + Vector3.up * 1.2f, 2.2f, GameConfig.Load().auraMaterial, 0.25f);
             if (who.IsOwner) AnimeScreenFx.Callout(FightingStyles.Get(next).Name, new Color(1f, 0.85f, 0.5f));
+        }
+
+        private static readonly Color DraughtGlow = new(0.45f, 1f, 0.75f);
+
+        /// <summary>A battle item took effect (overhaul T6; the Stamina Draught): a green flash round the drinker, a callout for the player.</summary>
+        public static void OnItemUsed(PlayerStats who, Core.GearData item)
+        {
+            if (Headless || who == null || item == null) return;
+            SpawnFlash(who.transform.position + Vector3.up * 1.4f, 2.4f, GameConfig.Load().auraMaterial, 0.3f);
+            if (who.IsOwner)
+                AnimeScreenFx.Callout(item.StaminaRestore > 0f ? "+" + Mathf.RoundToInt(item.StaminaRestore) + " Stamina" : item.Name, DraughtGlow);
+        }
+
+        /// <summary>Struck before the swallow: the item is spilled (the charge is lost).</summary>
+        public static void OnItemSpilled(PlayerStats who)
+        {
+            if (Headless || who == null || !who.IsOwner) return;
+            AnimeScreenFx.Callout("Spilled", new Color(0.7f, 0.7f, 0.7f));
         }
 
         /// <summary>

@@ -17,12 +17,17 @@ namespace LightMMORPG.Input
         Beam,          // 2 (hold + release) / RB
         Surge,         // 3 / D-pad right
         LockOn,        // Tab / R3
-        Sword,         // X / Select: the loadout's other weapon (overhaul T5; a blade = sword stance: Heavy becomes sword skills)
-        Style,         // V: the loadout's other fighting style (overhaul T4; temporary until T6's hotbar). No gamepad button yet.
+        Sword,         // X: the loadout's other weapon (overhaul T5/T6 hotbar; a blade = sword stance: Heavy becomes sword skills)
+        Style,         // V: the loadout's other fighting style (overhaul T6 hotbar; gamepad: the Select radial)
+        Item1,         // 4: the loadout's first battle item (overhaul T6)
+        Item2,         // 5
+        Item3,         // 6
+        NextWeapon,    // mouse wheel (either way): the other weapon (overhaul T6)
+        QuickMenu,     // gamepad Select: tap = the other weapon, hold = the radial (right stick) for styles and items (overhaul T6)
     }
 
     public static class GameActions
     {
-        public const int Count = (int)GameAction.Style + 1;
+        public const int Count = (int)GameAction.QuickMenu + 1;
     }
 }

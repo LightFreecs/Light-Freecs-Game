@@ -28,7 +28,10 @@ namespace LightMMORPG.Menu
             (GameAction.Charge, "Charge energy"), (GameAction.Blast, "Energy Blast"), (GameAction.Beam, "Charged Beam"),
             (GameAction.Surge, "Power Surge"), (GameAction.Jump, "Jump / fly up"), (GameAction.FlyDown, "Fly down"),
             (GameAction.ToggleFlight, "Toggle flight"), (GameAction.Sprint, "Run (hold)"), (GameAction.Dash, "Dash"),
-            (GameAction.FlashStep, "Flash step"), (GameAction.LockOn, "Lock-on"), (GameAction.Style, "Next fighting style"),
+            (GameAction.FlashStep, "Flash step"), (GameAction.LockOn, "Lock-on"),
+            // the hotbar (overhaul T6); the gamepad's Select (tap / hold radial) isn't rebindable
+            (GameAction.Sword, "Other weapon"), (GameAction.NextWeapon, "Other weapon (wheel)"), (GameAction.Style, "Other fighting style"),
+            (GameAction.Item1, "Battle item 1"), (GameAction.Item2, "Battle item 2"), (GameAction.Item3, "Battle item 3"),
         };
 
         /// <summary>Settings rows under the sky picker. Returns the y below the last row.</summary>

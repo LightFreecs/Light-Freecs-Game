@@ -132,6 +132,8 @@ namespace LightMMORPG.Player
         public float KnockbackDeceleration => _knockbackDeceleration;
         /// <summary>Owner: no moving, jumping or dashing until this time (a sword skill and its post-motion delay).</summary>
         public float OwnerFrozenUntil { get; set; }
+        /// <summary>Owner: no guard and no powering up until this time (overhaul T6: a weapon draw, an item in use: you're open).</summary>
+        public float OwnerOpenUntil { get; set; }
 
         // ---- stamina (overhaul T1): carried in the predicted state, so the owner and the server agree on every gate ----
         public float Stamina => _stamina.Current;
@@ -377,6 +379,7 @@ namespace LightMMORPG.Player
                 rd.Sprint = rd.Jump = rd.Dash = rd.FlashStep = false;
                 if (rd.Rush) { rd.Rush = false; rd.Lunge = Vector3.zero; }   // a sword skill's own dash still goes
             }
+            if (Time.time < OwnerOpenUntil) rd.Block = rd.Charge = false;   // drawing a weapon or using an item: open
             _lungeQueued = _rushQueued = Vector3.zero;
             _jumpQueued = _dashQueued = _flashQueued = _toggleFlightQueued = _connectedQueued = false;
             _spendQueued = _commitQueued = _commitHitQueued = 0f;
@@ -881,6 +884,10 @@ namespace LightMMORPG.Player
         /// <summary>Server: give stamina back (a perfect dodge); the reconcile tells the owner.</summary>
         [Server]
         public void ServerRefundStamina(float amount) => _stamina.Refund(amount);
+
+        /// <summary>Server: a Stamina Draught (overhaul T6): stamina back and no longer winded; the reconcile tells the owner.</summary>
+        [Server]
+        public void ServerRestoreStamina(float amount) => _stamina.Restore(amount);
 
         /// <summary>Server: full stamina, not winded (respawn, the dummy recovering).</summary>
         [Server]
