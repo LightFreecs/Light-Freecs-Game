@@ -79,6 +79,11 @@ namespace LightMMORPG.Player
             public float RecoverTimer;
             public float ImpactTimer;
             public bool Connected;
+            public bool Launched;
+            public Vector3 LaunchDir;
+            public float TechBuffer;
+            public float DownTimer;
+            public byte DownKind;
 
             private uint _tick;
             public void Dispose() { }
@@ -185,7 +190,13 @@ namespace LightMMORPG.Player
         private const float GroundAccel = 90f, GroundDecel = 70f, AirAccel = 40f, AirDecel = 22f, FlyAccel = 50f, FlyDecel = 34f;
         private float _lungeTimer, _lungeDuration;
         private Vector3 _lungeVelocity, _lungeQueued, _rushQueued;
-        public bool IsStunned => _stunTimer > 0f;
+        public bool IsStunned => _stunTimer > 0f || _downTimer > 0f;
+        /// <summary>
+        /// Knockdown (overhaul T2): 0 = on their feet, 1 = landed on the back from a launch (<see cref="CombatConstants.KnockdownTime"/>
+        /// then the get-up), 2 = teched (Dash on landing: the flip back onto the feet). Can't act and can't be hit while not 0.
+        /// </summary>
+        public byte DownKind => _downKind;
+        public bool IsDowned => _downKind != 0;
         public bool IsGrounded => _cc != null && _cc.isGrounded;
         public float StunRemaining => _stunTimer;
         /// <summary>Actual CharacterController velocity of the last simulated tick (m/s), including knockback.</summary>
@@ -226,6 +237,11 @@ namespace LightMMORPG.Player
         /// <summary>Committed recovery of the blow in progress, time to its impact frame, and whether it landed.</summary>
         private float _recoverTimer, _impactTimer;
         private bool _connected;
+        /// <summary>Knockdown: in the air from a launch, its push direction, Dash buffered for the tech, the down / tech in progress.</summary>
+        private bool _launched;
+        private Vector3 _launchDir;
+        private float _techBuffer, _downTimer;
+        private byte _downKind;
 
         // owner input accumulation
         private bool _jumpQueued, _dashQueued, _flashQueued, _toggleFlightQueued, _connectedQueued;
@@ -393,6 +409,11 @@ namespace LightMMORPG.Player
                 RecoverTimer = _recoverTimer,
                 ImpactTimer = _impactTimer,
                 Connected = _connected,
+                Launched = _launched,
+                LaunchDir = _launchDir,
+                TechBuffer = _techBuffer,
+                DownTimer = _downTimer,
+                DownKind = _downKind,
             };
             PerformReconcile(rd);
         }
@@ -449,6 +470,14 @@ namespace LightMMORPG.Player
             if (_evadeTimer > 0f) _evadeTimer = Mathf.Max(0f, _evadeTimer - dt);
             if (_recoverTimer > 0f) _recoverTimer = Mathf.Max(0f, _recoverTimer - dt);
             if (_impactTimer > 0f) _impactTimer = Mathf.Max(0f, _impactTimer - dt);
+            if (_techBuffer > 0f) _techBuffer = Mathf.Max(0f, _techBuffer - dt);
+            if (_downTimer > 0f)
+            {
+                _downTimer = Mathf.Max(0f, _downTimer - dt);
+                if (_downTimer <= 0f) _downKind = 0;
+            }
+            // launched: Dash pressed shortly before landing techs (read before the stun swallows the press)
+            if (_launched && rd.Dash) _techBuffer = CombatConstants.TechWindow;
             // what the attacks started this tick cost (PlayerCombat decided; short = a tired swing, spent down to 0)
             if (rd.Spend > 0f) _stamina.Spend(rd.Spend);
 
@@ -460,7 +489,7 @@ namespace LightMMORPG.Player
                 return;
             }
 
-            bool canAct = _stunTimer <= 0f;
+            bool canAct = _stunTimer <= 0f && _downTimer <= 0f;
             if (!canAct)
             {
                 rd.Move = Vector2.zero;
@@ -600,6 +629,7 @@ namespace LightMMORPG.Player
             if (flashOffset != Vector3.zero) _cc.Move(flashOffset); // swept, so it stops at walls
             _cc.Move(velocity * dt);
             Velocity = _cc.velocity;
+            if (_launched && (_flying || (_cc.isGrounded && _verticalVelocity < 0f))) Land();
 
             // ---- stamina comes back after a moment without spending: fastest standing still, slower running / flying,
             //      slowest guarding or charging ----
@@ -608,13 +638,41 @@ namespace LightMMORPG.Player
 
             // ---- facing ----
             float targetYaw = _yaw;
-            if (_lungeTimer > 0f && _lungeVelocity.x * _lungeVelocity.x + _lungeVelocity.z * _lungeVelocity.z > 1e-4f)
+            if (_downKind != 0) { }   // on the floor / mid-tech: the body keeps the facing it landed with
+            else if (_lungeTimer > 0f &&_lungeVelocity.x * _lungeVelocity.x + _lungeVelocity.z * _lungeVelocity.z > 1e-4f)
                 targetYaw = Mathf.Atan2(_lungeVelocity.x, _lungeVelocity.z) * Mathf.Rad2Deg;
             else if (rd.FaceAim) targetYaw = rd.CameraYaw;
             else if (_dashTimer > 0f) targetYaw = Mathf.Atan2(_dashDirection.x, _dashDirection.z) * Mathf.Rad2Deg;
             else if (wish.sqrMagnitude > 0.01f) targetYaw = Mathf.Atan2(wish.x, wish.z) * Mathf.Rad2Deg;
             _yaw = Mathf.MoveTowardsAngle(_yaw, targetYaw, _turnSpeed * dt);
             transform.rotation = Quaternion.Euler(0f, _yaw, 0f);
+        }
+
+        /// <summary>
+        /// A launch came down: on the back (<see cref="CombatConstants.KnockdownTime"/> + <see cref="CombatConstants.GetUpTime"/>), or, with
+        /// Dash buffered and the stamina for it, the tech: a flip back onto the feet, pushed on along the launch.
+        /// </summary>
+        private void Land()
+        {
+            _launched = false;
+            if (_flying) return;
+            _stunTimer = 0f;
+            // lands facing the attacker (back along the launch): the keyed fall lies along it and the tech flips away along it
+            _yaw = Mathf.Atan2(-_launchDir.x, -_launchDir.z) * Mathf.Rad2Deg;
+            if (_techBuffer > 0f && CanAfford(CombatConstants.StaminaTech))
+            {
+                _stamina.Spend(CombatConstants.StaminaTech);
+                _downKind = 2;
+                _downTimer = CombatConstants.TechTime;
+                _knockback = _launchDir * CombatConstants.TechSpeed;
+            }
+            else
+            {
+                _downKind = 1;
+                _downTimer = CombatConstants.KnockdownTime + CombatConstants.GetUpTime;
+            }
+            _techBuffer = 0f;
+            _moveVelocity = Vector3.zero;
         }
 
         /// <summary>
@@ -668,6 +726,11 @@ namespace LightMMORPG.Player
             _recoverTimer = rd.RecoverTimer;
             _impactTimer = rd.ImpactTimer;
             _connected = rd.Connected;
+            _launched = rd.Launched;
+            _launchDir = rd.LaunchDir;
+            _techBuffer = rd.TechBuffer;
+            _downTimer = rd.DownTimer;
+            _downKind = rd.DownKind;
 
             // Disable the CharacterController before moving it, otherwise its physics position lags a tick.
             _cc.enabled = false;
@@ -685,6 +748,13 @@ namespace LightMMORPG.Player
         [Server]
         public void ServerApplyKnockback(Vector3 velocity, float stunSeconds, float freezeSeconds = 0f)
         {
+            if (!_flying && velocity.y >= CombatConstants.KnockdownMinLift)
+            {
+                // launched: lands on the back (or techs), see Land()
+                _launched = true;
+                Vector3 flat = new Vector3(velocity.x, 0f, velocity.z);
+                _launchDir = flat.sqrMagnitude > 1e-4f ? flat.normalized : -Forward;
+            }
             if (!_flying && velocity.y > 0f)
             {
                 _verticalVelocity = Mathf.Max(_verticalVelocity, velocity.y);
@@ -725,6 +795,9 @@ namespace LightMMORPG.Player
             _freezeTimer = 0f;
             _evadeTimer = 0f;
             _flying = false;
+            _launched = false;
+            _techBuffer = _downTimer = 0f;
+            _downKind = 0;
             _cc.enabled = false;
             transform.position = position;
             _cc.enabled = true;

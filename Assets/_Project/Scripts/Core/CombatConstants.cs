@@ -53,6 +53,21 @@ namespace LightMMORPG.Core
         /// <summary>Hitstun of a fully charged heavy: covers the flight, so the victim can't act until it has landed.</summary>
         public const float HeavyMaxHitstun = 1.3f;
 
+        // Knockdown (overhaul T2): a launch (a charged heavy's lift, not a finisher's hop) lands the fighter on their back, then they
+        // get up; no blow lands on a fighter on the floor or mid-tech. Dash pressed just before (or as) they land = the tech: a
+        // flip back onto the feet for stamina, out of the knockdown in a fraction of the time. Winded (or short): no tech.
+        /// <summary>Upward knockback speed (m/s) from which a landing is a knockdown (<c>CombatMath.FinisherLift</c> 5 hops, <c>HeavyLift</c> 8 launches).</summary>
+        public const float KnockdownMinLift = 7f;
+        /// <summary>On the back after landing (the keyed fall, then still), before the get-up.</summary>
+        public const float KnockdownTime = 0.8f;
+        public const float GetUpTime = 0.6f;
+        /// <summary>Dash pressed this long before landing (or while landing) techs.</summary>
+        public const float TechWindow = 0.25f;
+        public const float TechTime = 0.5f;
+        /// <summary>The tech flip's push back along the launch (m/s, it slows like a knockback): ~0.8 m.</summary>
+        public const float TechSpeed = 6f;
+        public const float StaminaTech = 20f;
+
         // Stamina (overhaul T1, StaminaPool): an exchange is a short burst, then a breather. A full light string plus a dash
         // costs about half the bar (4 x 6 + 14 = 38), so mashing runs dry. Tuned from the clips' rhythm (docs/COMBAT_PLAN.md).
         public const float MaxStamina = 100f;

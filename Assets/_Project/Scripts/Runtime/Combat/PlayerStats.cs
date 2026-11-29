@@ -314,6 +314,7 @@ namespace LightMMORPG.Combat
         {
             impact = Mathf.Clamp01(impact);
             if (_health.IsKnockedOut) return false;
+            if (Motor != null && Motor.IsDowned) return false;   // on the floor or mid-tech (overhaul T2): nothing lands
             if (attacker != this && ServerIsEvading)
             {
                 double now = Time.timeAsDouble;

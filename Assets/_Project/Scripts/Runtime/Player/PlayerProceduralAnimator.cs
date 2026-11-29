@@ -108,6 +108,12 @@ namespace LightMMORPG.Player
         private const float ReactOut = 0.12f, ReactCut = 0.08f, ReactLight = 0.45f, ReactBig = 0.75f, ReactMaxTurn = 45f;
         // the stagger lasts the guard break's stun plus its hit-stop
         private const float ReactStagger = CombatConstants.GuardBreakStun + 0.15f;
+        // knockdown (PlayerMotor.DownKind, predicted, so every client sees the landing on its tick): the fall onto the back for
+        // CombatConstants.KnockdownTime, then the get-up chained straight on (no fade between them); or the tech flip. The motor
+        // turns the fighter to face the attacker as they land, so these play unturned.
+        private AttackMove _reactNext;
+        private float _reactNextRate;
+        private byte _downSeen;
 
         /// <summary>The basic-attack moveset this fighter plays (default <see cref="BasicMovesets.DefaultId"/>; later picked from an inventory).</summary>
         public BasicMoveset Moveset => BasicMovesets.Get(_movesetId);
@@ -660,14 +666,48 @@ namespace LightMMORPG.Player
         /// <summary>A keyed reaction (<see cref="PlayHitReaction"/>) over the base pose, legs and all (in the air the legs keep flying).</summary>
         private void ApplyReaction(CharacterRig rig, float hs)
         {
-            if (_react == null) return;
+            if (_react == null) { _reactNext = null; return; }
+            if (_reactNext != null && _reactT >= _react.Length && _reactW > 0f)
+            {
+                // knockdown → get-up: the next keys start on the last one's pose
+                _reactT = (_reactT - _react.Length) / _reactRate * _reactNextRate;
+                _react = _reactNext; _reactRate = _reactNextRate; _reactNext = null;
+            }
             float len = _react.Length;
-            if (_reactT >= len || _reactW <= 0f) { _react = null; return; }
-            float w = (1f - Smooth01(len - ReactOut * _reactRate, len, _reactT)) * _reactW;
+            if (_reactT >= len || _reactW <= 0f) { _react = null; _reactNext = null; return; }
+            float fade = _reactNext != null ? 1f : 1f - Smooth01(len - ReactOut * _reactRate, len, _reactT);
+            float w = fade * _reactW;
             if (w <= 0.001f) return;
             _react.Sample(_reactT, _reactPose);
             TurnPose(_reactPose, _reactYaw);
             BlendOverBase(rig, hs, _reactPose, w, w * (1f - _flightBlend));
+        }
+
+        /// <summary>
+        /// Follows the motor's down state: landing from a launch plays the knockdown then the get-up, a tech plays the flip. Getting
+        /// up early (a misprediction put right) lets the keys play out; a knockdown corrected to a tech (or back) switches.
+        /// </summary>
+        private void UpdateDown()
+        {
+            byte k = _motor != null ? _motor.DownKind : (byte)0;
+            if (k == _downSeen) return;
+            _downSeen = k;
+            if (k == 0) return;
+            var m = HitPoses.Get(k == 2 ? "tech" : "knockdown");
+            if (m == null) return;
+            _react = m;
+            _reactT = 0f;
+            _reactW = 1f;
+            _reactYaw = 0f;
+            _reactRate = m.Length / (k == 2 ? CombatConstants.TechTime : CombatConstants.KnockdownTime);
+            _reactSnap = false;
+            var up = k == 1 ? HitPoses.Get("getUp") : null;
+            _reactNext = up;
+            _reactNextRate = up != null ? up.Length / CombatConstants.GetUpTime : 1f;
+            _launchT = Mathf.Max(_launchT, _launchDur + LaunchOut);   // the landing takes over from the launched pose
+            _hrT = 9f;
+            if (_heavy != HeavyPhase.None) { _heavy = HeavyPhase.None; SetHeavyFace(false); }
+            _move = null; _fromMove = null; _fadeFromHeld = false; _moveWeight = 0f;
         }
 
         /// <summary>The keyed move for a reaction (null = none keyed yet: the procedural recoil plays). <paramref name="side"/> = where it landed, + right.</summary>
@@ -926,6 +966,7 @@ namespace LightMMORPG.Player
                 _reactW = 1f;
                 _reactRate = keyed.Length / (reaction == HitReaction.Stagger ? ReactStagger : big ? ReactBig : ReactLight);
                 _reactSnap = true;
+                _reactNext = null;
                 _hrT = 9f;
                 if (_heavy != HeavyPhase.None) { _heavy = HeavyPhase.None; SetHeavyFace(false); }
                 _move = null; _fromMove = null; _fadeFromHeld = false; _moveWeight = 0f;
@@ -1066,6 +1107,7 @@ namespace LightMMORPG.Player
             _hrT += dt;
             _launchT += dt;
             _reactT += dt * _reactRate;
+            UpdateDown();
             if (_react != null && !stunned && (_move != null || _heavy != HeavyPhase.None || _blockingNow || _dashingNow || _powerUp))
                 _reactW = Mathf.MoveTowards(_reactW, 0f, dt / ReactCut);
 
@@ -1092,7 +1134,7 @@ namespace LightMMORPG.Player
 
             Vector3 offset = new Vector3(0f, bob + crouch, _lunge * 0.35f);
             if (charging) offset += new Vector3(Mathf.Sin(Time.time * 61f), 0f, Mathf.Cos(Time.time * 53f)) * 0.025f;
-            if (stunned) roll += Mathf.Sin(Time.time * 18f) * 8f;
+            if (stunned && !_motor.IsDowned) roll += Mathf.Sin(Time.time * 18f) * 8f;   // dazed wobble, not while lying down
 
             // Dash stretch: longer along travel, thinner across. Block squashes slightly.
             float s = _stretch;
