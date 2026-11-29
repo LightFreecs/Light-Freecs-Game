@@ -114,6 +114,12 @@ namespace LightMMORPG.Player
         private AttackMove _reactNext;
         private float _reactNextRate;
         private byte _downSeen;
+        // spin-out (a sweep, T3): ends on the knockdown's first key and holds it until the fighter comes down (the knockdown follows)
+        private bool _reactHoldAir;
+        // winded (PlayerStats.Winded): bent over, breathing hard, looped while standing still with nothing else going on
+        private float _windW, _windT;
+        private readonly AttackPose _windPose = new();
+        private const float WindIn = 0.3f, WindOut = 0.12f;
 
         /// <summary>The basic-attack moveset this fighter plays (default <see cref="BasicMovesets.DefaultId"/>; later picked from an inventory).</summary>
         public BasicMoveset Moveset => BasicMovesets.Get(_movesetId);
@@ -516,6 +522,7 @@ namespace LightMMORPG.Player
                 AttackPoseSolver.ArmTo(rig, -1, l * hs, wl, hs);
                 AttackPoseSolver.ArmTo(rig, 1, r * hs, wr, hs);
             }
+            ApplyWinded(rig, hs);
             ApplyLaunch(rig, hs);
             ApplyReaction(rig, hs);
             ApplyHitReaction(rig, hs);
@@ -674,8 +681,10 @@ namespace LightMMORPG.Player
                 _react = _reactNext; _reactRate = _reactNextRate; _reactNext = null;
             }
             float len = _react.Length;
+            bool hold = _reactHoldAir && _motor != null && !_motor.IsGrounded && !_motor.IsFlying;
+            if (hold) _reactT = Mathf.Min(_reactT, len - 1e-4f);
             if (_reactT >= len || _reactW <= 0f) { _react = null; _reactNext = null; return; }
-            float fade = _reactNext != null ? 1f : 1f - Smooth01(len - ReactOut * _reactRate, len, _reactT);
+            float fade = _reactNext != null || hold ? 1f : 1f - Smooth01(len - ReactOut * _reactRate, len, _reactT);
             float w = fade * _reactW;
             if (w <= 0.001f) return;
             _react.Sample(_reactT, _reactPose);
@@ -701,6 +710,7 @@ namespace LightMMORPG.Player
             _reactYaw = 0f;
             _reactRate = m.Length / (k == 2 ? CombatConstants.TechTime : CombatConstants.KnockdownTime);
             _reactSnap = false;
+            _reactHoldAir = false;
             var up = k == 1 ? HitPoses.Get("getUp") : null;
             _reactNext = up;
             _reactNextRate = up != null ? up.Length / CombatConstants.GetUpTime : 1f;
@@ -716,8 +726,19 @@ namespace LightMMORPG.Player
             HitReaction.FlinchHigh => HitPoses.Get(side > 0f ? "flinchHighR" : "flinchHigh"),
             HitReaction.FlinchBody => HitPoses.Get("flinchBody"),
             HitReaction.Stagger => HitPoses.Get("stagger"),
+            HitReaction.SpinOut => HitPoses.Get("spinOut"),
             _ => null,
         };
+
+        /// <summary>Winded (<see cref="_windW"/>): the breathing loop over the base pose, legs and all.</summary>
+        private void ApplyWinded(CharacterRig rig, float hs)
+        {
+            if (_windW <= 0.001f) return;
+            var m = HitPoses.Get("winded");
+            if (m == null) return;
+            m.Sample(Mathf.Repeat(_windT, m.Length), _windPose);
+            BlendOverBase(rig, hs, _windPose, _windW, _windW);
+        }
 
         /// <summary>Turns a whole attack-space pose about the vertical through its root: limb targets, feet, head and root together.</summary>
         private static void TurnPose(AttackPose p, float yaw)
@@ -964,9 +985,11 @@ namespace LightMMORPG.Player
                 _react = keyed;
                 _reactT = 0f;
                 _reactW = 1f;
-                _reactRate = keyed.Length / (reaction == HitReaction.Stagger ? ReactStagger : big ? ReactBig : ReactLight);
+                _reactRate = reaction == HitReaction.SpinOut ? 1f
+                    : keyed.Length / (reaction == HitReaction.Stagger ? ReactStagger : big ? ReactBig : ReactLight);
                 _reactSnap = true;
                 _reactNext = null;
+                _reactHoldAir = reaction == HitReaction.SpinOut;
                 _hrT = 9f;
                 if (_heavy != HeavyPhase.None) { _heavy = HeavyPhase.None; SetHeavyFace(false); }
                 _move = null; _fromMove = null; _fadeFromHeld = false; _moveWeight = 0f;
@@ -1108,6 +1131,12 @@ namespace LightMMORPG.Player
             _launchT += dt;
             _reactT += dt * _reactRate;
             UpdateDown();
+            // winded: bent over breathing while standing still; anything the fighter does (or a blow) straightens them up at once
+            bool winded = (_motor != null && _motor.Winded) || (_stats != null && _stats.Winded.Value);
+            bool idle = winded && !flying && !_movingNow && !dashing && !blocking && !charging && !stunned && !_powerUp
+                        && _move == null && _heavy == HeavyPhase.None && _react == null && (_motor == null || _motor.IsGrounded);
+            _windW = Mathf.MoveTowards(_windW, idle ? 1f : 0f, dt / (idle ? WindIn : WindOut));
+            _windT = _windW > 0f ? _windT + dt : 0f;
             if (_react != null && !stunned && (_move != null || _heavy != HeavyPhase.None || _blockingNow || _dashingNow || _powerUp))
                 _reactW = Mathf.MoveTowards(_reactW, 0f, dt / ReactCut);
 
