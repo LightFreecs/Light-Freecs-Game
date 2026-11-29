@@ -1450,3 +1450,8 @@ Owner: "lets work on adding liner art to the character model" — all three kind
   game (the Blender preview shows the strokes, not the in-game outline / inner lines). Anatomy strokes are symmetric (one side draws
   both) and on the BaseMesh body only (not the old SDF body, not outfits); the trunks cover the hips' lower V. Inner-line thresholds are
   first guesses: watch for speckle on the hair and lines on the ground contact of the feet. Mobile pays for a DepthNormals prepass.
+- 2026-11-29 Close combat camera (owner: "get the camera closer ... make the characters feel bigger and more solid"; compile-checked, not
+  played). `ThirdPersonCamera`: free camera 3.6 m back (was 6), pivot at shoulder height 1.55 (was 1.9), shoulder 0.6, base FOV 50 set by
+  the camera itself (was the scene camera's 60). Locked on: 3.4 m + 0.18 m per metre between the fighters, at most +4 (was 6 + 0.25 / m up
+  to +6), the framing centre a quarter of the way to the opponent (was 0.15), looking down 6 degrees (was 10). Knobs: the fields under
+  "Orbit" and "Lock-on framing" (the scene's `Arena_01` keeps distance / pivotHeight / shoulderOffset; the new fields use the code defaults).

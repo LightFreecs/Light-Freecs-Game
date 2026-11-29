@@ -18,12 +18,27 @@ namespace LightMMORPG.Cameras
     {
         public static ThirdPersonCamera Instance { get; private set; }
 
+        // Close framing (owner, 2026-11-29: "get the camera closer ... make the characters feel bigger and more solid"):
+        // near and at shoulder height with a longer lens, so the fighters fill the frame like the close shots of a DBZ exchange.
         [Header("Orbit")]
-        public float distance = 6f;
-        public float pivotHeight = 1.9f;
-        public float shoulderOffset = 0.55f;
+        public float distance = 3.6f;
+        public float pivotHeight = 1.55f;
+        public float shoulderOffset = 0.6f;
         public float minPitch = -35f, maxPitch = 70f;
         public float followSharpness = 18f;
+        /// <summary>Base field of view (degrees) before the speed widening and impact punches.</summary>
+        public float fieldOfView = 50f;
+        [Header("Lock-on framing")]
+        /// <summary>Camera distance while locked on with the opponent right in front (an exchange).</summary>
+        public float lockOnDistance = 3.4f;
+        /// <summary>Extra distance per metre between the two fighters, so a far opponent stays in view ...</summary>
+        public float lockOnDistancePerMetre = 0.18f;
+        /// <summary>... up to this much.</summary>
+        public float lockOnMaxExtra = 4f;
+        /// <summary>How far the framing centre moves from you towards the opponent (0 = you, 1 = them).</summary>
+        public float lockOnPivotShare = 0.25f;
+        /// <summary>Degrees the camera looks down on the pair (low = the fighters loom bigger).</summary>
+        public float lockOnPitch = 6f;
         [Header("Collision")]
         public float collisionRadius = 0.3f;
         public float minDistance = 0.8f;
@@ -141,10 +156,10 @@ namespace LightMMORPG.Cameras
                 }
                 // Look slightly down at the pair, a bit more when the target is above/below.
                 float sep = to.magnitude;
-                float wantPitch = Mathf.Clamp(10f + Mathf.Atan2(-to.y, Mathf.Max(flat.magnitude, 1f)) * Mathf.Rad2Deg * 0.5f, minPitch, maxPitch);
+                float wantPitch = Mathf.Clamp(lockOnPitch + Mathf.Atan2(-to.y, Mathf.Max(flat.magnitude, 1f)) * Mathf.Rad2Deg * 0.5f, minPitch, maxPitch);
                 _pitch = Mathf.Lerp(_pitch, wantPitch + look.y * -0.5f, 1f - Mathf.Exp(-6f * dt));
-                desiredDistance = distance + Mathf.Clamp(sep * 0.25f, 0f, 6f);
-                desiredPivot = Vector3.Lerp(desiredPivot, tp, 0.15f);
+                desiredDistance = lockOnDistance + Mathf.Clamp(sep * lockOnDistancePerMetre, 0f, lockOnMaxExtra);
+                desiredPivot = Vector3.Lerp(desiredPivot, tp, lockOnPivotShare);
             }
             else
             {
@@ -173,9 +188,10 @@ namespace LightMMORPG.Cameras
             SetMarker(CurrentTarget);
 
             // field of view: widens with speed (dash, lunge, being sent flying) and punches in on big impacts
-            if (_cam == null && TryGetComponent(out _cam)) _baseFov = _cam.fieldOfView;
+            if (_cam == null) TryGetComponent(out _cam);
             if (_cam != null)
             {
+                _baseFov = fieldOfView;
                 float fast = _player.IsDashing || _player.IsLunging ? 1f : Mathf.InverseLerp(10f, 26f, _player.Velocity.magnitude);
                 _speedFov = Mathf.Lerp(_speedFov, fast * 8f, 1f - Mathf.Exp(-8f * dt));
                 float p = Mathf.Clamp01((_punchUntil - Time.time) / _punchDuration);

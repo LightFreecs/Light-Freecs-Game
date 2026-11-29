@@ -2596,9 +2596,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c1f18c3df0f6d0b45a2b2bce75848c72, type: 3}
   m_Name: 
   m_EditorClassIdentifier: LightMMORPG::LightMMORPG.Cameras.ThirdPersonCamera
-  distance: 6
-  pivotHeight: 1.9
-  shoulderOffset: 0.55
+  distance: 3.6
+  pivotHeight: 1.55
+  shoulderOffset: 0.6
   minPitch: -35
   maxPitch: 70
   followSharpness: 18
