@@ -402,7 +402,9 @@ def read_hits(path=MOVESETS):
 # techniques (TechniquePoses.BuildTechs, overhaul T3): the sweep (guard breaker) and the air spike, fists and sword
 TECH_MOVES = ("tech.sweep", "tech.swordSweep", "tech.spike", "tech.swordSpike",
               # overhaul T4, the style signatures: Rushdown's barrage loop and its palm push, Counter's parry
-              "tech.barrage", "tech.barragePush", "tech.parry")
+              "tech.barrage", "tech.barragePush", "tech.parry",
+              # overhaul T6, the quick inventory: the Stamina Draught's drink and the style swap's flourish
+              "tech.drink", "tech.flourish")
 
 
 def read_techs(path=MOVESETS):

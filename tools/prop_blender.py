@@ -90,12 +90,12 @@ def build_draught(scene):
     lathe(bm, PROFILE)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     me = bpy.data.meshes.get("StaminaDraught") or bpy.data.meshes.new("StaminaDraught")
+    me.materials.clear()                 # before to_mesh: clearing the slots afterwards would reset the faces' material indices
+    for name, rgb in MATERIALS:
+        me.materials.append(mat(name, rgb))
     bm.normal_update()
     bm.to_mesh(me)
     bm.free()
-    me.materials.clear()
-    for name, rgb in MATERIALS:
-        me.materials.append(mat(name, rgb))
     for p in me.polygons:
         p.use_smooth = True
     ob = bpy.data.objects.get("StaminaDraught") or bpy.data.objects.new("StaminaDraught", me)

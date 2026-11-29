@@ -112,6 +112,8 @@ play a style so the owner can practise reads in training.
   unlocks everything, so the owner can test all gear.
 
 ### T6. In-match quick inventory + battle items (code + Blender props and use animations)
+*Same scope as T5 (owner, 2026-11-29): the features in full, but only ONE battle item to test them with (the Stamina Draught);
+not the other four items below.*
 - Hotbar on the HUD: weapons 1 / 2, styles 1 / 2, items 1-3, with cooldown sweeps and charges. PC: X = the other weapon
   (replaces the sword toggle), V = the other style, 4 / 5 / 6 = items, mouse wheel = next weapon. Gamepad: Select tap = the other
   weapon, Select hold = a radial on the right stick for styles and items. Touch: hotbar buttons. All rebindable in Settings.
@@ -175,7 +177,20 @@ whatever the owner reports as clunky after playing T1-T6.
   `MainMenuUI.Loadout.cs` layout constants. **For T6:** the hotbar reads `PlayerStats.Loadout` (synced `LoadoutCode`); replace
   `PlayerCombat`'s X handling and `UpdateStyleKey` with it; `ServerAllows` is the loadout check. Details: `ARCHITECTURE.md` Status
   2026-11-29 (T5).
-- T6 Quick inventory + battle items: not started
+- [x] T6 Quick inventory + battle items: done 2026-11-29 (compile-checked, not played). **Scope narrowed like T5**: the hotbar, inputs and
+  server rules in full, but only ONE battle item, the **Stamina Draught** (+60 stamina and Winded ends at the swallow; 2 per life, 15 s
+  apart; planted and open while drinking, struck before the swallow = spilled). Its flask is modelled in Blender (`tools/prop_blender.py`,
+  `ArtSource/Props/props.blend` -> `Resources/Props/StaminaDraught.bytes`), the drink and the style-swap flourish keyed on `PlayerRig`
+  (`Technique.drink` / `Technique.flourish`), bench `docs/bench/item-bench.html`. Healing Salve, Smoke Bomb, Blink Charm, Iron Tonic not made.
+  Hotbar on the HUD (weapons 1 / 2, styles 1 / 2, items 1-3; draw / cooldown sweeps, charges); X / mouse wheel = the other weapon, V = the
+  other style, 4 / 5 / 6 = items (rebindable in Settings -> Key bindings); gamepad Select tap = the other weapon, Select held = the radial
+  (right stick, let go to use); touch WEAPON / STYLE / ITEM 1-3 buttons. Server: a 0.3 s weapon draw (no attacks, no guard; not mid-attack
+  or stunned), a 4 s style cooldown + the flourish (attacks held 0.35 s), item charges per life + cooldowns.
+  **To try it**: main menu -> LOADOUT -> an Items slot -> Stamina Draught (level 1, so guests have it too) -> start a match (or Training);
+  it's on the hotbar as item 1 ("x2"): dash / attack until WINDED, press 4 (gamepad: hold Select, push the right stick down-right, let go;
+  touch: ITEM 1). Knobs: `Core/Gear.cs` (the Draught's Charges / Cooldown / StaminaRestore / UseTime / EffectAt / PropFrom / PropTo),
+  `Core/ItemBelt.cs` `Hotbar` (DrawTime, FlourishLock, RadialHold, RadialDeadzone), `FightingStyles.SwitchCooldown`. Details:
+  `ARCHITECTURE.md` Status 2026-11-29 (T6).
 - T7 Outfits: not started
 - T8 Weapons: not started
 - T9 Movement polish: not started

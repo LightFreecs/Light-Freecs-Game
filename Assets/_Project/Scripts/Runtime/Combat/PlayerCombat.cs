@@ -153,6 +153,7 @@ namespace LightMMORPG.Combat
         public override void OnStartClient()
         {
             if (IsOwner) Local = this;
+            StartHotbarClient();   // the item charges already synced (PlayerCombat.Items.cs)
         }
 
         public override void OnStopClient()

@@ -45,6 +45,9 @@ namespace LightMMORPG.Combat
 
         private void InitHotbar() => _itemCharges.OnChange += OnItemChargesChanged;
 
+        /// <summary>Owner, at client start: the charges the server already set.</summary>
+        private void StartHotbarClient() => SyncBelt(_itemCharges.Value);
+
         // ---------------- HUD queries (owner) ----------------
 
         /// <summary>The weapon in hand as the HUD shows it (the owner's prediction).</summary>
@@ -213,13 +216,18 @@ namespace LightMMORPG.Combat
         }
 
         /// <summary>Owner: the server's item charges changed: a respawn refills them (cooldowns cleared); otherwise take its word.</summary>
-        private void OnItemChargesChanged(int prev, int next, bool asServer)
+        private void OnItemChargesChanged(int prev, int next, bool asServer) => SyncBelt(next);
+
+        /// <summary>
+        /// Owner: take the server's charges (idempotent, so it may run on both the host's server and client callbacks, and at client
+        /// start for a value that was already synced).
+        /// </summary>
+        private void SyncBelt(int packed)
         {
-            if (asServer && IsClientStarted) return;   // the host handles it on its client side
             if (!IsOwner) return;
             for (int i = 0; i < ItemBelt.Slots; i++)
             {
-                int server = ItemBelt.Unpack(next, i), mine = _beltLocal.Charges(i);
+                int server = ItemBelt.Unpack(packed, i), mine = _beltLocal.Charges(i);
                 if (server != mine) _beltLocal.Set(i, server, clearCooldown: server > mine);
             }
         }

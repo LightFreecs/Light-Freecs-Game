@@ -131,7 +131,9 @@ Later sessions add to `ProjectBuilder` rather than writing a second builder.
 - Built in code (no .inputactions asset needed): `InputAction`s with keyboard/mouse + gamepad bindings.
   PC: WASD move (walk), mouse look, Shift run (hold), Space jump/fly up, Ctrl fly down, F toggle flight, Q dash, E flash step,
   LMB light, RMB heavy (hold+release), R block (hold), C charge (hold), 1 Energy Blast, 2 Charged Beam (hold+release), 3 Power Surge, Tab lock-on,
-  X sword stance (gamepad Select; in sword stance RMB hold+release = sword skills, see `docs/COMBAT_PLAN.md`).
+  X sword stance (in sword stance RMB hold+release = sword skills, see `docs/COMBAT_PLAN.md`).
+  The hotbar (overhaul T6): X / mouse wheel the other loadout weapon, V the other style, 4 / 5 / 6 battle items 1-3; gamepad Select
+  tap = the other weapon, Select held = the radial (right stick picks, let go to use; the stick doesn't look meanwhile).
 - Mobile: runtime-built uGUI overlay (virtual joystick left, drag-to-look right half, action buttons) writes into a static
   `TouchInputState`; the player input reader merges it with Input System values. Shown when `Application.isMobilePlatform`
   or `Touchscreen.current != null`.
@@ -1352,3 +1354,65 @@ weapons or outfits from the plan's starting table.
   build; an owner's weapon swap the server refused isn't rolled back (both sides use the same synced loadout, so they agree); the screen
   wasn't seen running (compile check only); a menu fighter holding a blade keeps its idle pose (the blade points forward from the
   hanging fist).
+
+### 2026-11-29 — Overhaul T6: in-match quick inventory + the Stamina Draught
+Task T6 of `docs/OVERHAUL_PLAN.md`, narrowed like T5: every T6 feature, but ONE battle item (the Stamina Draught), not the other four.
+- **Data**: `GearData` item fields (`Charges`, `Cooldown`, `UseMove`, `UseTime`, `EffectAt`, `Prop`, `PropFrom` / `PropTo`,
+  `StaminaRestore`); `Gear.StaminaDraught` ("stamina_draught", Lv 1, not a default: pick it in LOADOUT). `Core/ItemBelt.cs`: `Hotbar`
+  (the shared numbers) and `ItemBelt` (charges per slot per life, cooldowns, `Pack` for the wire), pure so the owner predicts with the
+  server's rules. `StaminaPool.Restore` (adds and ends Winded whatever the fill), `PlayerMotor.ServerRestoreStamina` (the reconcile
+  tells the owner). `FightingStyles.SwitchCooldown` 1 -> 4 s.
+- **Input** (`GameAction` + `GameInputBindings`): `Sword` (X, keyboard only now), `Style` (V), `Item1-3` (4 / 5 / 6), `NextWeapon`
+  (`<Mouse>/scroll/up` + `/scroll/down`), `QuickMenu` (`<Gamepad>/select` only; `Button` takes a null keyboard path). All but QuickMenu
+  are in Settings -> Key bindings (binding 0; the wheel can be rebound to a key, Reset brings it back). `PlayerInputReader.StickLookBlocked`
+  while the radial is open.
+- **Owner** (`PlayerCombat.Items.cs`, `UpdateHotbar` replaces T5's X block and T4's `UpdateStyleKey`): `HotbarFree` = can act, nothing
+  wound up / barraging / busy / planted / in use, no light or heavy of ours still on its way. Weapon: the next loadout weapon at once
+  (`ShowWeapon`), 0.3 s busy + `PlayerMotor.OwnerOpenUntil` (Block and Charge zeroed in the replicate: open). Style: 4 s local cooldown,
+  `Technique.flourish` played at once (`PlayStrike`), attacks held `FlourishLock`. Item: `ItemBelt.TryUse` locally, planted
+  (`OwnerFrozenUntil`) and open for UseTime, `PlayTechnique(drink)` + `PropVisual.Show` for PropFrom..PropTo; struck (can't act) = the
+  prop goes and control comes back. Gamepad: let go of Select before `RadialHold` 0.25 s = the weapon swap; held past it = `RadialOpen`;
+  the right stick past `RadialDeadzone` 0.5 picks one of 5 entries (72 deg apart clockwise from the top: style 1, style 2, item 1, 2, 3);
+  let go uses it (none picked = nothing).
+- **Server**: `ServerSetWeapon` (not forced) refuses a weapon outside the loadout or when `!ServerCanDraw` (stunned, a strike on its way,
+  winding up, a beam charging, busy, an item in use) and tells the owner (`TargetWeaponRefused`: back to the synced weapon); accepted =
+  `_serverBusyUntil` 0.24 s. `CmdSetStyle` -> `ServerSetStyle` (cooldown 4 s - 0.15 slack, `ServerHotbarFree`) -> `ServerStyleSwapped`
+  (attacks held 0.28 s) or `TargetStyleRefused` (the owner's cooldown cleared). `CmdUseItem(slot)` -> `ServerUseItem`: the loadout's item,
+  `ServerCanAct`, `ServerHotbarFree`, `ItemBelt.TryUse` (0.2 s cooldown slack); the `_itemCharges` SyncVar (packed) and `RpcUseItem`
+  (others play the drink + flask); `ServerItemTick` at EffectAt: `ServerRestoreStamina(60)` + `RpcItemTookEffect` (`CombatFx.OnItemUsed`:
+  a green flash, "+60 STAMINA" for the drinker); stunned first = `RpcItemSpilled` ("SPILLED"). Refused = `TargetItemRefused` (the
+  server's charges, the use undone). `ServerResetItems` at `ServerApplyLoadout` and every `ServerRespawn` (charges per life). The owner's
+  belt takes the server's charges idempotently (`SyncBelt`, also at client start: a rise = a refill, cooldowns cleared).
+- **HUD** (`UI/HotbarHud.cs`, built by `GameHud` above the ability icons; hidden in touch mode): 7 slots from `PlayerStats.Loadout`: the
+  weapon in hand / the style in use lit, the draw / the style cooldown / each item's cooldown as a sweep, "xN" charges (an empty item
+  dimmed), green while in use, the key from the player's bindings, a Select hint when a gamepad is there. The radial: a dark ring in the
+  middle of the screen with the 5 entries, the picked one lit. The style tag lost its "[V]". **Touch** (`TouchControls`): WEAPON (the
+  weapon's name, the draw sweep), STYLE (the style, its cooldown), new ITEM 1-3 buttons (name, "xN", cooldown; dimmed without a charge)
+  under the top-right row (`TouchActionButton.LabelFn / CooldownFn / ReadyFn`).
+- **Flask** (Blender, `tools/prop_blender.py`: a lathed vial, tonic-green body with a paper band, clear neck, cork; 0.198 m tall, 5.7 cm
+  wide; `live()` builds a "Props" scene in the open Blender, writes `ArtSource/Props/props.blend`, exports
+  `Resources/Props/StaminaDraught.bytes` through weapon_blender.py's 'LMW1' exporter; `cleanup()` removes the scene, player.blend
+  untouched). `VFX/BakedMesh.cs` (the 'LMW1' loader, now shared with `SwordVisual`) and `VFX/PropVisual.cs`: the left fist's frame like
+  the sword's blade (25 % of the forearm past the wrist, z out of the thumb side tipped 0.35 along the forearm), scaled by the forearm,
+  shown between two times.
+- **Keys** (Blender, `PlayerRig`: `Technique.drink` 0.95 s and `Technique.flourish` 0.45 s in `TechniquePoses.BuildTechs`; `tech.drink` /
+  `tech.flourish` in `attack_keys_blender.py`; side-session notes `t6-items/item_design.py`). Drink, a design (no clip drinks): the flask
+  pulled from the left hip (0.14), brought to the lips neck first and level (0.30), tipped up past level with the head thrown back and the
+  elbow raised out to the side, the free fist on the hip (0.40), the last of it tipped further (0.62), the arm swung down open (the flask
+  tossed, 0.74, Snap), the guard (0.95). The fist, its roll, the wrist and the elbow aim were solved on the game's solver so the flask's lip
+  sits on the Toon Head's mouth (head bone + (0, 0.020, 0.096)) at 0.30 / 0.40 / 0.62, the neck within 4.6 / 4.1 / 6.9 deg of the aimed
+  tilt. Flourish, a design: the right fist driven into the open left palm in front of the chest with a small bow and a sink, held, the
+  guard (the new style's stance takes over). Measured every 1/600 s: drink arm twist 58 deg, elbow pop 1.1 cm (the throw-down), torso
+  room 22 cm; flourish 18 deg / 0.15 cm / 20 cm. Every Technique.* action round-trips exactly (`check tech`). Bench:
+  `docs/bench/item-bench.html` + `.json` (`tools/item_bench.py` from `check tech / hit --dump`): the drink with the flask in the fist, the
+  drink struck at 0.3 s (spilled, into the flinch), the flourish.
+- Tuning knobs: `Core/Gear.cs` (the Stamina Draught: Charges 2, Cooldown 15, StaminaRestore 60, UseTime 0.95, EffectAt 0.55, PropFrom
+  0.08 / PropTo 0.8), `Core/ItemBelt.cs` `Hotbar` (DrawTime 0.3, FlourishLock 0.35, RadialHold 0.25, RadialDeadzone 0.5),
+  `FightingStyles.SwitchCooldown` 4, the server slacks (`PlayerCombat.Items.cs`: 0.2 s item cooldown, x0.8 busy; `PlayerStats.ServerSetStyle`:
+  0.15 s), the layout constants at the top of `UI/HotbarHud.cs`, the flask's shape / colours in `tools/prop_blender.py` (PROFILE, TONIC /
+  GLASS / LABEL / CORK, then re-run `live()`), the poses in `player.blend` (`t6-items/item_design.py`).
+- Not done / known limits: one item only (Healing Salve, Smoke Bomb, Blink Charm, Iron Tonic not made); the weapon draw has no draw
+  animation (the weapon just appears; the 0.3 s is the rule, not a pose); gamepad buttons aren't rebindable (as before); in Training X
+  cycles all three weapons but the hotbar shows the loadout's two (a weapon outside it lights neither slot); a refused drink the owner
+  already started plays its animation out; the sparring dummy doesn't use items; the bench page wasn't opened in a browser here (its
+  script syntax-checks). Headless compile only; nothing played, not seen with the Toon Head and hair.
