@@ -33,7 +33,9 @@ Timestamps are the clip's own (m:ss.ss); "f" = frames at the clip's rate. T2 / T
 - 0:34.30-0:35.47 **Trade**: Vegeta's rising kick from below into Goku's gut (0:34.30-0:34.43; Goku folds, mouth open, 0:34.57), a fist
   in his stomach (0:34.90), Goku's punch into Vegeta's face (white streak 0:35.10, the fist held 3 f), Vegeta knocked back (0:35.23).
   Impacts at 0:34.80 / 0:34.90 / 0:35.10 / 0:35.23: **3-6 f (0.10-0.20 s) apart**.
-- 0:49.48 **Driven into the ground**: the clip's brightest flash (2 f), then 20+ f (0.7 s) of near stillness, dust (knockdown).
+- 0:49.48 the clip's brightest flash (2 f), then 20+ f (0.7 s) of near stillness. **Correction (T3, frames 0:48.6-0:54.6):** not a
+  knockdown but a **mid-air collision**: both dash in, leap at each other (0:48.6-0:49.4), the flash as they meet, then locked together in
+  the air ~1 s, pushed apart (0:50.9), Vegeta lands on one hand and springs back up (0:51.6, a tech).
 - Rhythm: bursts of 2-4 blows inside 0.3-1 s, ended by a separation (knockback, launch, clash, a cut to the wide shot), then
   1-2 s of repositioning (flying, circling) before the next burst. The camera cuts every 0.3 s.
 

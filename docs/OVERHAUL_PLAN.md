@@ -146,7 +146,14 @@ whatever the owner reports as clunky after playing T1-T6.
   StaminaTech, FlinchHighFrom), `PlayerProceduralAnimator` (React*, WindIn / WindOut). **For T3:** the server doesn't send SpinOut yet;
   the sweep picks it in `PlayerStats.PickReaction` and must lift at least `KnockdownMinLift` so the knockdown follows.
   Details: `ARCHITECTURE.md` Status 2026-11-26 (T2) and 2026-11-29 (T2, part 3).
-- T3 Techniques from the clips: not started
+- [x] T3 Techniques from the clips: done 2026-11-29 (compile-checked, not played). Adjusted to the clips: DBZ 0:49.48 is a mid-air collision
+  (a clash), not a spike, so the clash is traced from four clips and the spike is a design. Keyed in Blender (`Technique.*` + `Hit.clash`
+  in `player.blend`, `TechniquePoses.BuildTechs`): sweep kick (fists, a design) and sweeping slash (sword, SAO 0:21.5-0:26.6) on Heavy while
+  holding Block; the air chase (pursuit rush climbs to a launched victim, then hangs); the air spike on Heavy in the air (axe-handle /
+  downward cleave: one ground bounce, then the knockdown or tech); the clash (blows landing within 0.1 s, facing each other: both bounce
+  off, heavy on heavy = big); the feint (Block during a wind-up, 8 stamina). Bench: `docs/bench/tech-bench.html`. Knobs: `CombatConstants`
+  (Sweep*, Spike*, AirChaseHang, Clash*, StaminaFeint), `PlayerMotor.AirChaseMinClimb`, `PlayerCombat.FeintLockout`,
+  `PlayerProceduralAnimator.ClashBig`. Details: `ARCHITECTURE.md` Status 2026-11-29 (T3).
 - T4 Fighting styles: not started
 - T5 Gear, loadout, unlocks, LOADOUT screen: not started
 - T6 Quick inventory + battle items: not started

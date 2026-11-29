@@ -1192,3 +1192,50 @@ big root turns at 0 so the fade-out never spins. Left for T2: knockdown + get-up
   it lands in is 82°), elbow pops at most 1.5 cm (tech), elbows / wrists at least 22 cm from the torso's axis. All nine `Hit.*` actions
   round-trip exactly (`attack_keys_blender.py check hit`).
 - Headless compile only (exit 0); nothing played, not seen with the Toon Head and hair.
+
+### 2026-11-29 — Overhaul T3: techniques from the clips (sweep, air chase + spike, clash, feint)
+Task T3 of `docs/OVERHAUL_PLAN.md`. The starting list changed with the clips: DBZ 0:49.48 ("driven into the ground" in the breakdown) is a
+mid-air collision on a second look (frames 0:48.6-0:54.6; corrected in `COMBAT_PLAN.md`), so the clash has four clips and the spike none.
+- **Keys** (Blender, `PlayerRig`, actions `Technique.sweep / swordSweep / spike / swordSpike` and `Hit.clash` in `player.blend`): generated
+  into `TechniquePoses.BuildTechs` (between `// <tech keys>` markers in `BasicMovesets.cs`) and `HitPoses.BuildHits`; `BasicMoveset.Sweep /
+  Spike` point at them (Rush: sweep, spike; Sword: swordSweep, swordSpike). `tools/attack_keys_blender.py` knows `tech.*` (`TECH_MOVES`,
+  `read_techs`) and `hit.clash`; round trip exact on all 14 keyed moves. Posing script (side-session notes `t3-techniques/`) reuses the
+  sword kit (blade aim + edge search) and the T2 helpers.
+  - Sweeping slash (sword), traced from SAO 0:21.5-0:24.0 (the Gleam Eyes bent forward, the blade drawn back low, one flat arc at knee height
+    across the front) and 0:24-0:26.6 (the players under it laid out, spinning): a forehand from the right, wind-up 0.26 s, the hit at 0.38 s
+    with the blade tip 0.36 m off the floor, follow-through to the left, 0.86 s.
+  - Sweep kick (fists, a design; no clip has one): a squat on the front foot, hands down, the back leg swung round flat along the floor
+    (foot 12 cm up at the hit, 0.38 s), 0.84 s.
+  - Air spike (a design): fists = a double axe-handle (clasped overhead, knees tucked, hammered down, legs kicked back); sword = a downward
+    cleave beside the head. Hit at 0.18 s, 0.56 s.
+  - Clash recoil (`Hit.clash`, DBZ 0:03.50-0:05.07, SAO 1:41.47, Naruto 0:30): the striking arm knocked up and out, leaning back onto the
+    back foot, 0.42 s (0.65 s after a big clash).
+- **Sweep** (Heavy while holding Block, on the ground, not winded; 16 stamina, the heavy's cooldown): the guard drops for the whole move
+  (it commits like a blow), the hit lands at the move's Hit. `HitKind.Sweep`: x3 guard damage and it goes under the guard; standing or
+  blocking, the victim gets `HitReaction.SpinOut` and a knockback lifting 7.5 m/s (>= `KnockdownMinLift`), so the spin-out holds in the air
+  and the motor's knockdown (or tech) follows the landing. Only grounded fighters are swept (a jump beats it); a dash's dodge slips it.
+- **Air chase**: the pursuit rush (after your finisher / heavy / beam / launch) at a victim above you climbs with them (`PlayerMotor`: a rush
+  climbing > `AirChaseMinClimb` keeps its height, no gravity on the way, `AirChaseHang` 3.5 m/s up at the end).
+- **Air spike** (Heavy in the air, not flying; 14 stamina, heavy cooldown): `HitKind.Spike`, hit capsule reaching 1.6 m below. An airborne
+  victim: `PlayerMotor.ServerSpike` (out of flight, driven down at 26 m/s, `_bounce` in the predicted / reconciled state): the first landing
+  bounces (`SpikeBounce` 5 m/s), the second is the knockdown, or the tech with Dash (T2's buffer). Reaction `SpinOut` (held while
+  `PlayerMotor.IsLaunched`, so the bounce doesn't stand them up). A grounded victim takes it as a plain big blow.
+- **Clash** (`PlayerCombat.ServerTryClash`, in `MeleeHits`): a fist / foot / blade blow (Light, Finisher, Heavy; not sweeps or spikes)
+  resolving on someone whose own pending blow lands within `ClashWindow` 0.1 s and faces us (`ClashFacing` cos 0.4): every pending blow of
+  both is spent, both pushed apart (7 m/s, 0.25 s stun, 0.1 s hit-stop; heavy on heavy or a skill strike = big: 12 m/s, 0.4 s, 0.25 s).
+  `RpcClash` -> `CombatFx.PlayClash`: both freeze and play `Hit.clash` (new `HitReaction.Clash`) turned away from each other, sparks + flash
+  at the meeting point, impact frame / punch-in / shake for the fighters in it.
+- **Feint**: Block during a heavy's wind-up calls it off for `StaminaFeint` 8 (short: it still cancels, spending what's left) and the next
+  heavy waits `FeintLockout` 0.25 s. Holding Charge still cancels for free.
+- Animator: `PlayTechnique(move)` plays a technique whose keyed legs own the legs even while moving or airborne.
+- Bench: `docs/bench/tech-bench.html` + `tech-bench.json` (`tools/tech_bench.py` from `check tech / hit --dump`; the hit bench's rig and
+  solver plus the sword bench's blade): every technique and the victim's chains (swept -> spin-out -> knockdown, spiked -> tech), measured
+  every 1/600 s: arm twist <= 61 deg, elbow pops <= 2.0 cm, torso room >= 20 cm, strike heights at the hit (sword sweep tip 36 cm, sweep
+  foot 12 cm).
+- Tuning knobs: `CombatConstants` (SweepDamage, SweepGuardMultiplier, SweepLift, SweepPush, SweepHitstun, StaminaSweep, SweepLunge,
+  SpikeDamage, SpikeSpeed, SpikePush, SpikeBounce, SpikeHitstun, StaminaSpike, SpikeLunge, AirChaseHang, ClashWindow, ClashPush / Big,
+  ClashStop / Big, ClashStun / Big, ClashFacing, StaminaFeint), `PlayerMotor.AirChaseMinClimb`, `PlayerCombat.FeintLockout`,
+  `PlayerProceduralAnimator.ClashBig`; the poses in `player.blend` (`Technique.*`, `Hit.clash`).
+- Not done / known limits: the sparring dummy doesn't sweep, spike, feint or clash on purpose (it can clash by accident); no spike while
+  flying (a flying Heavy is still the charged heavy); no ground-slam dust on the bounce; a clash is decided on the server only (the owner's
+  own blow plays on until the clash message arrives). Headless compile only (exit 0); nothing played.
