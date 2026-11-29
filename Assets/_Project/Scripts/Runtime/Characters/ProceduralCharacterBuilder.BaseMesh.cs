@@ -18,6 +18,9 @@ namespace LightMMORPG.Characters
             private BaseBody.Data _bb;
             private Vector3[] _segA, _segB;
             private float _shoulderDx;
+            /// <summary>Line-art coordinates of the body's vertices (from <see cref="_bodyLineStart"/>), see <see cref="MeshBody"/>.</summary>
+            private Vector4[] _bodyLine;
+            private int _bodyLineStart = -1;
 
             private const float ShoulderShift = 0.22f, NeckFitStart = 1.795f, NeckFitFull = 1.815f;
             /// <summary>The body's neck tube sits this much outside the head's collar, so it hides the collar's bottom edge.</summary>
@@ -209,7 +212,23 @@ namespace LightMMORPG.Characters
                 for (int i = 0; i < tri.Length; i++) list.Add(start + tri[i]);
             }
 
-            private void MeshBody() => EmitBasePart(_bb.Body, Slot("skin", _r.skinTone, SlotKind.Skin), true);
+            private void MeshBody()
+            {
+                _bodyLineStart = _buf.Positions.Count;
+                EmitBasePart(_bb.Body, Slot("skin", _r.skinTone, SlotKind.Skin), true);
+                // line art (ToonLit's line map): each body vertex keeps where it is on the base mesh as modelled, so the
+                // anatomy strokes stay on the same skin whatever the body sliders do; w = how much the arms move it
+                var part = _bb.Body;
+                _bodyLine = new Vector4[part.VertexCount];
+                for (int v = 0; v < part.VertexCount; v++)
+                {
+                    float arm = 0f;
+                    for (int k = 0; k < 4; k++)
+                        if (part.Weights[v * 4 + k] > 0f && IsArm(part.BoneIndex[v * 4 + k])) arm += part.Weights[v * 4 + k];
+                    Vector3 p = part.Positions[v];
+                    _bodyLine[v] = new Vector4(p.x, p.y, p.z, Mathf.Clamp01(arm));
+                }
+            }
 
             /// <summary>Trunks (never come off) + waistband in the player slot colour.</summary>
             private void Trunks()

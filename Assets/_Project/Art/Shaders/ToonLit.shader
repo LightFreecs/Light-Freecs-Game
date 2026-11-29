@@ -1,6 +1,8 @@
 // LightMMORPG/ToonLit — cel-shaded URP 17 shader.
 // 3 bands from the main light (lit / shade / deep shade) with shadows, additional lights folded into the bands,
-// SH ambient, rim light, emission, inverted-hull outline (clip-space extrusion = stable pixel width).
+// SH ambient, rim light, emission, inverted-hull outline (clip-space extrusion = stable pixel width; optional ink taper
+// and distance falloff), and for fighters line art: anatomy strokes from a baked line map + inner contour lines from the
+// camera depth / normals (renderer feature VFX/FighterLineInputs).
 // SRP-batcher compatible: every pass shares the same UnityPerMaterial CBUFFER.
 Shader "LightMMORPG/ToonLit"
 {
@@ -20,6 +22,18 @@ Shader "LightMMORPG/ToonLit"
         [HDR] _EmissionColor ("Emission Color", Color) = (0,0,0,1)
         _OutlineColor ("Outline Color", Color) = (0.08,0.06,0.1,1)
         _OutlineWidth ("Outline Width (1/1000 screen height)", Range(0,10)) = 2.2
+        _OutlineTaper ("Outline Taper (thin on the lit side, thick in shade)", Range(0,1)) = 0
+        _OutlineDistance ("Outline Distance Falloff (0 = constant pixel width)", Range(0,1)) = 0
+        _OutlineRefDistance ("Outline Reference Distance (m)", Float) = 6
+        [NoScaleOffset] _LineMap ("Line Art Map (SDF: R front, G back, B side)", 2D) = "white" {}
+        _LineMapRect ("Line Map Rect (1/width, 1/height, side z offset, SDF range)", Vector) = (1,1,0,0.01)
+        _LineColor ("Line Art Color", Color) = (0.2,0.09,0.08,1)
+        _LineStrength ("Line Art Strength", Range(0,1)) = 0
+        _LineWidthBias ("Line Art Extra Width (m)", Range(-0.002,0.003)) = 0
+        _LineMinPixels ("Line Art Minimum Width (px)", Range(0,3)) = 1.2
+        _InnerLineStrength ("Inner Contour Lines", Range(0,1)) = 0
+        _InnerLineWidth ("Inner Line Width (px at 1080p)", Range(0.5,4)) = 1.3
+        _InnerLineFar ("Inner Lines Fade Distance (m)", Float) = 30
     }
 
     SubShader
@@ -52,10 +66,24 @@ Shader "LightMMORPG/ToonLit"
             float4 _BruiseN[16];
             float4 _BruiseParams;
             float4 _BruiseScatter;
+            half _OutlineTaper;
+            half _OutlineDistance;
+            float _OutlineRefDistance;
+            float4 _LineMapRect;
+            half4 _LineColor;
+            half _LineStrength;
+            float _LineWidthBias;
+            float _LineMinPixels;
+            half _InnerLineStrength;
+            float _InnerLineWidth;
+            float _InnerLineFar;
         CBUFFER_END
 
         TEXTURE2D(_BaseMap);
         SAMPLER(sampler_BaseMap);
+        TEXTURE2D(_LineMap);
+        SAMPLER(sampler_LineMap);
+        float _FighterLineInputs;   // global: 1 while the FighterLineInputs renderer feature provides depth + normals
         ENDHLSL
 
         // ---------------------------------------------------------------- Forward
@@ -80,6 +108,8 @@ Shader "LightMMORPG/ToonLit"
             #pragma multi_compile_instancing
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareNormalsTexture.hlsl"
 
             struct Attributes
             {
@@ -88,6 +118,7 @@ Shader "LightMMORPG/ToonLit"
                 float2 uv         : TEXCOORD0;
                 float3 bindPos    : TEXCOORD2;   // fighters: the vertex in the bind pose (bruises stick to the skin)
                 float3 bindNrm    : TEXCOORD3;   // fighters: its normal in the bind pose
+                float4 linePos    : TEXCOORD4;   // fighter body: xyz = the base mesh as modelled (line art), w = arm weight; w < 0 elsewhere
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -100,6 +131,7 @@ Shader "LightMMORPG/ToonLit"
                 half   fogFactor  : TEXCOORD3;
                 float3 bindPos    : TEXCOORD4;
                 float3 bindNrm    : TEXCOORD5;
+                float4 linePos    : TEXCOORD6;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
                 UNITY_VERTEX_OUTPUT_STEREO
             };
@@ -118,7 +150,59 @@ Shader "LightMMORPG/ToonLit"
                 o.fogFactor = ComputeFogFactor(pos.positionCS.z);
                 o.bindPos = input.bindPos;
                 o.bindNrm = input.bindNrm;
+                o.linePos = input.linePos;
                 return o;
+            }
+
+            // One line-art channel: ink coverage from its signed distance (metres in the projection plane, < 0 = inside a
+            // stroke), anti-aliased over one pixel; a stroke thinner than a pixel fades instead of breaking up.
+            // Far away a stroke grows to stay about _LineMinPixels wide (the map's distances reach _LineMapRect.w), then
+            // lightens, so the body keeps its lines at the game camera's distance without turning dark.
+            half LineInk(half code, float2 planePos)
+            {
+                float px = max(length(fwidth(planePos)), 1e-6);
+                float grow = max(0.0, _LineMinPixels * 0.5 * px - 0.0012);
+                float sd = (code - 0.5) * 2.0 * _LineMapRect.w - _LineWidthBias - grow;
+                return saturate(0.5 - sd / px) * lerp(1.0, 0.55, smoothstep(0.004, 0.016, px));
+            }
+
+            // Anatomy line art (collarbones, pecs, abs, knees, spine...): drawn in Blender on the base mesh, baked to
+            // signed distances in three projections of it (front, back, side; the body is symmetric, so |x|). Each
+            // projection counts where the skin faces it; the side one is torso only (the arms would pick up rib lines).
+            half AnatomyLines(float4 lp, float3 bindNrm)
+            {
+                float3 bn = normalize(bindNrm + float3(0, 0, 1e-5));
+                float2 front = float2(abs(lp.x), lp.y), side = float2(lp.z + _LineMapRect.z, lp.y);
+                half3 f = SAMPLE_TEXTURE2D(_LineMap, sampler_LineMap, front * _LineMapRect.xy).rgb;
+                half s = SAMPLE_TEXTURE2D(_LineMap, sampler_LineMap, side * _LineMapRect.xy).b;
+                half wf = smoothstep(0.1, 0.45, bn.z), wb = smoothstep(0.1, 0.45, -bn.z);
+                half ws = smoothstep(0.35, 0.75, abs(bn.x)) * saturate(1.0 - lp.w);
+                half ink = max(LineInk(f.r, front) * wf, LineInk(f.g, front) * wb);
+                return max(ink, LineInk(s, side) * ws);
+            }
+
+            // Inner contour lines from the camera depth + normals (FighterLineInputs): where a neighbouring pixel's surface
+            // turns sharply away at about the same depth (a crease, a fold, an arm pressed to the side, overlapping hair)
+            // or lies a little in front (a contact the inverted hull misses). Silhouettes against the background are the
+            // outline's job (the depth gap is too big here).
+            half InnerLines(float2 suv)
+            {
+                float2 offs = _InnerLineWidth * (_ScreenParams.y / 1080.0) / _ScreenParams.xy;
+                float d0 = LinearEyeDepth(SampleSceneDepth(suv), _ZBufferParams);
+                float3 n0 = SampleSceneNormals(suv);
+                static const float2 dirs[4] = { float2(1, 0), float2(-1, 0), float2(0, 1), float2(0, -1) };
+                half e = 0;
+                [unroll] for (int i = 0; i < 4; i++)
+                {
+                    float2 uv = suv + dirs[i] * offs;
+                    float di = LinearEyeDepth(SampleSceneDepth(uv), _ZBufferParams);
+                    float3 ni = SampleSceneNormals(uv);
+                    float gap = d0 - di;   // > 0: the neighbour is in front
+                    half turn = smoothstep(0.2, 0.45, 1.0 - dot(n0, ni));
+                    half near = (1.0 - smoothstep(0.08, 0.14, abs(gap))) * step(-0.004, gap);
+                    e = max(e, turn * near);
+                }
+                return e * (1.0 - smoothstep(_InnerLineFar * 0.6, _InnerLineFar, d0));
             }
 
             float HatchHash(float n) { return frac(sin(n * 12.9898 + 4.1414) * 43758.5453); }
@@ -262,6 +346,16 @@ Shader "LightMMORPG/ToonLit"
                 color += _RimColor.rgb * rim * mainLight.color;
 
                 color += _EmissionColor.rgb;
+
+                // --- line art: anatomy strokes on the body, then inner contours (both in ink, unlit like the outline)
+                if (_LineStrength > 0.001)
+                {
+                    half ink = AnatomyLines(input.linePos, input.bindNrm) * step(0.0, input.linePos.w);   // body only
+                    color = lerp(color, _LineColor.rgb, ink * _LineStrength);
+                }
+                if (_InnerLineStrength * _FighterLineInputs > 0.001)
+                    color = lerp(color, _OutlineColor.rgb, InnerLines(inputData.normalizedScreenSpaceUV) * _InnerLineStrength);
+
                 color = MixFog(color, input.fogFactor);
                 return half4(color, 1);
             }
@@ -287,6 +381,7 @@ Shader "LightMMORPG/ToonLit"
             {
                 float4 positionOS : POSITION;
                 float3 normalOS   : NORMAL;
+                float4 tangentOS  : TANGENT;   // fighters: w > 1.5 → xyz = normal welded across split vertices, w - 2 = width factor
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -303,13 +398,27 @@ Shader "LightMMORPG/ToonLit"
                 UNITY_SETUP_INSTANCE_ID(input);
                 UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
                 float4 posCS = TransformObjectToHClip(input.positionOS.xyz);
-                float3 nWS = TransformObjectToWorldNormal(input.normalOS);
+                float3 nOS = input.normalOS;
+                float width = _OutlineWidth;
+                if (input.tangentOS.w > 1.5)
+                {
+                    // the welded normal pushes both sides of a hard edge the same way, so the hull does not crack there;
+                    // fingers / hands / toes carry a thinner line
+                    nOS = input.tangentOS.xyz;
+                    width *= input.tangentOS.w - 2.0;
+                }
+                float3 nWS = normalize(TransformObjectToWorldNormal(nOS));
+                // ink taper: thin where the main light hits, heavier in shade
+                half lit = saturate(dot(nWS, _MainLightPosition.xyz) * 0.5 + 0.5);
+                width *= lerp(1.0, lerp(1.3, 0.6, lit), _OutlineTaper);
+                // thinner far away, a little heavier in close-ups (posCS.w = distance along the view)
+                width *= lerp(1.0, clamp(sqrt(_OutlineRefDistance / max(posCS.w, 0.05)), 0.45, 1.3), _OutlineDistance);
                 float2 nCS = mul((float3x3)UNITY_MATRIX_VP, nWS).xy;
                 float len = length(nCS);
                 nCS = len > 1e-5 ? nCS / len : float2(0, 0);
                 // width in 1/1000 of screen height; x corrected for aspect; * w = constant pixel width at any distance
                 float aspect = _ScreenParams.y / _ScreenParams.x;
-                float2 offset = nCS * (_OutlineWidth * 0.002);
+                float2 offset = nCS * (width * 0.002);
                 offset.x *= aspect;
                 posCS.xy += offset * posCS.w;
                 o.positionCS = posCS;

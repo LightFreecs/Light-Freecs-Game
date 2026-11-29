@@ -30,6 +30,9 @@ Shader "LightMMORPG/ToonFace"
         _OutlineColor ("Outline Color", Color) = (0.61,0.33,0.27,1)
         _OutlineWidth ("Outline Width (1/1000 screen height)", Range(0,10)) = 3
         _FaceOutlineScale ("Outline Width Across the Face", Range(0,1)) = 0.45
+        _OutlineTaper ("Outline Taper (thin on the lit side, thick in shade)", Range(0,1)) = 0
+        _OutlineDistance ("Outline Distance Falloff (0 = constant pixel width)", Range(0,1)) = 0
+        _OutlineRefDistance ("Outline Reference Distance (m)", Float) = 6
 
         [Header(Moving face)]
         _EyeLive ("Live Eyes (0 = painted)", Float) = 0
@@ -76,6 +79,9 @@ Shader "LightMMORPG/ToonFace"
             half4 _OutlineColor;
             float _OutlineWidth;
             half _FaceOutlineScale;
+            half _OutlineTaper;
+            half _OutlineDistance;
+            float _OutlineRefDistance;
             float _EyeLive;
             float _BrowLive;
             float4 _EyeGeo;
@@ -512,6 +518,10 @@ Shader "LightMMORPG/ToonFace"
                 float len = length(nCS);
                 nCS = len > 1e-5 ? nCS / len : float2(0, 0);
                 float width = _OutlineWidth * lerp(1.0, _FaceOutlineScale, saturate(input.face.z));
+                // same ink taper / distance falloff as ToonLit's outline, so head and body lines match
+                half lit = saturate(dot(normalize(nWS), _MainLightPosition.xyz) * 0.5 + 0.5);
+                width *= lerp(1.0, lerp(1.3, 0.6, lit), _OutlineTaper);
+                width *= lerp(1.0, clamp(sqrt(_OutlineRefDistance / max(posCS.w, 0.05)), 0.45, 1.3), _OutlineDistance);
                 float aspect = _ScreenParams.y / _ScreenParams.x;
                 float2 offset = nCS * (width * 0.002);
                 offset.x *= aspect;

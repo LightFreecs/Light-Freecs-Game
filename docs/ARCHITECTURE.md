@@ -1416,3 +1416,37 @@ Task T6 of `docs/OVERHAUL_PLAN.md`, narrowed like T5: every T6 feature, but ONE 
   cycles all three weapons but the hotbar shows the loadout's two (a weapon outside it lights neither slot); a refused drink the owner
   already started plays its animation out; the sparring dummy doesn't use items; the bench page wasn't opened in a browser here (its
   script syntax-checks). Headless compile only; nothing played, not seen with the Toon Head and hair.
+
+### 2026-11-29 — Line art on the fighter (outline, inner contours, anatomy strokes)
+Owner: "lets work on adding liner art to the character model" — all three kinds, no reference ("your call").
+- **Outline** (`ToonLit` / `ToonFace` Outline passes): new `_OutlineTaper` (thin on the lit side x0.6, heavy in shade x1.3, by the main
+  light) and `_OutlineDistance` (width x sqrt(6 m / distance), clamped 0.45..1.3: thinner far away, a little heavier in close-ups).
+  Fighters: taper 0.35 (head 0.25), distance 0.5; scenery keeps 0 (unchanged). Fighter meshes carry the hull's data in the **tangent**
+  (skinned, so it turns with the bones): xyz = the normal averaged over every vertex at the same spot (0.2 mm grid; split vertices and
+  part seams no longer crack the hull; opposite blade sides that cancel keep their own), w = 2 + a width factor from the bone weights
+  (fingers 0.55, hands 0.75, toes 0.8). `ToonLit` uses it when w > 1.5; the head keeps tangent = +X for ToonFace
+  (`Ctx.OutlineTangents`).
+- **Inner contour lines** (`ToonLit.InnerLines`, `_InnerLineStrength` 0.85, hair 0.7, `_InnerLineWidth` 1.2 px at 1080p, fade by 30 m):
+  4 neighbours in the camera depth + normals; ink where a neighbour's surface turns away sharply (normal difference 0.2..0.45) at about
+  the same depth (within 8-14 cm) or a little in front - creases, folds, an arm pressed to the side, overlapping hair blades, the
+  contacts the inverted hull misses. Silhouettes against the background stay the outline's job. The textures come from the new
+  renderer feature `VFX/FighterLineInputs` (on PC_Renderer and Mobile_Renderer: asks for Depth + Normal, i.e. a DepthNormals prepass;
+  on mobile that is a new extra pass) which sets the global `_FighterLineInputs` = 1; without it the shader draws none.
+- **Anatomy strokes** (Blender, `tools/body_lines_blender.py`, strokes in `ArtSource/Player/body_lines.json`): traced on the base mesh
+  from orthographic matcap views of its sculpt - front: collarbones, the notch, neck tendons, pec undersides, sternum, deltoid groove,
+  abs (centre line + two pairs of ticks), navel, hip V-lines, kneecaps, the knee's inner / outer marks, elbow creases; back: spine
+  (upper / lower), shoulder blades, lat edges, back of the knees; side: three serratus ticks. Baked to signed distances in three flat
+  projections (R front, G back over |x|, y; B side over z, y; 512 x 1600, +-10 mm) -> `Resources/Bodies/BodyLines.bytes` ('LBL1' +
+  rect + PNG, `Characters/BodyLineArt.cs`). The body's vertices keep their base-mesh position (+ arm weight) in **uv4**
+  (`GeneratedCharacter.LineCoords`, `MeshBody`), so the strokes stay on the same skin whatever the sliders, the height and the pose;
+  each projection counts where the bind normal faces it (the side one off the arms). Far away a stroke grows to ~1.2 px
+  (`_LineMinPixels`) and lightens to 55 %, so the body keeps its lines at the 6 m camera. Skin only, colour (0.4, 0.19, 0.16) at 0.9.
+  In the live Blender `live()` bakes and shows them on a linked copy of PlayerBody with the same projections (pose the rig: they bend
+  with it); `curves()` / `save()` lay the strokes out as editable curves and write them back; `cleanup()`. player.blend is not saved.
+- Tuning knobs: `SetLineArt` / `GetFaceMaterial` in `ProceduralCharacterBuilder.cs` (taper, distance, inner strength / width, line colour,
+  strength, min pixels), `LineWidthFactor`, the thresholds in `ToonLit.InnerLines`, the strokes in `body_lines.json` (then `live()` or
+  `blender --background --python tools/body_lines_blender.py -- bake`).
+- Not done / known limits: headless compile + every ToonLit / ToonFace pass compiled for D3D and Metal; nothing played or seen in the
+  game (the Blender preview shows the strokes, not the in-game outline / inner lines). Anatomy strokes are symmetric (one side draws
+  both) and on the BaseMesh body only (not the old SDF body, not outfits); the trunks cover the hips' lower V. Inner-line thresholds are
+  first guesses: watch for speckle on the hair and lines on the ground contact of the feet. Mobile pays for a DepthNormals prepass.

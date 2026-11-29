@@ -41,8 +41,11 @@ namespace LightMMORPG.Characters
             public BoneWeight[] Weights;
             /// <summary>uv1: (sin θ around the head, head height, face mask, face-front weight) on the head, 0 elsewhere.</summary>
             public Vector4[] FaceCoords;
-            /// <summary>Model +X everywhere (the head's right for the ToonFace shader; skinned with the head).</summary>
+            /// <summary>Head: model +X (its right, for the ToonFace shader; skinned with the head). Elsewhere: the outline's
+            /// welded normal + width factor (see <c>Ctx.OutlineTangents</c>).</summary>
             public Vector4[] Tangents;
+            /// <summary>uv4: body = (base-mesh position as modelled, arm weight) for the line art; (0, 0, 0, -1) elsewhere.</summary>
+            public Vector4[] LineCoords;
             public byte[] ShadowPixels;
             public Texture2D ShadowMap;
             public List<int>[] Triangles;
@@ -234,6 +237,7 @@ namespace LightMMORPG.Characters
             mesh.SetUVs(1, g.FaceCoords);
             mesh.SetUVs(2, g.Positions);   // the bind pose again, so skin effects (bruises) stick to the body as it moves
             mesh.SetUVs(3, g.Normals);     // and its normals (battle damage strokes lie flat on the skin)
+            if (g.LineCoords != null) mesh.SetUVs(4, g.LineCoords);   // line art: where each body vertex is on the base mesh
             mesh.SetTangents(g.Tangents);
             mesh.boneWeights = g.Weights;
             mesh.subMeshCount = g.Triangles.Length;
@@ -310,8 +314,33 @@ namespace LightMMORPG.Characters
             m.SetColor("_EmissionColor", Color.black);
             m.SetColor("_OutlineColor", outlineC);
             m.SetFloat("_OutlineWidth", outline);
+            SetLineArt(m, slot.Kind);
             MaterialCache[key] = m;
             return m;
+        }
+
+        /// <summary>
+        /// The fighter's line art: an ink-tapered outline that thins with distance, inner contour lines (creases, folds,
+        /// overlapping hair) and, on the skin, the anatomy strokes from the baked line map (<see cref="BodyLineArt"/>).
+        /// </summary>
+        private static void SetLineArt(Material m, SlotKind kind)
+        {
+            m.SetFloat("_OutlineTaper", 0.35f);
+            m.SetFloat("_OutlineDistance", 0.5f);
+            m.SetFloat("_OutlineRefDistance", 6f);
+            m.SetFloat("_InnerLineStrength", kind == SlotKind.Hair ? 0.7f : 0.85f);
+            m.SetFloat("_InnerLineWidth", 1.2f);
+            m.SetFloat("_InnerLineFar", 30f);
+            if (kind == SlotKind.Skin && BodyLineArt.TryGet(out var map, out var rect))
+            {
+                m.SetTexture("_LineMap", map);
+                m.SetVector("_LineMapRect", rect);
+                m.SetColor("_LineColor", new Color(0.4f, 0.19f, 0.16f));   // a softer brown than the skin's outline
+                m.SetFloat("_LineStrength", 0.9f);
+                m.SetFloat("_LineWidthBias", 0f);
+                m.SetFloat("_LineMinPixels", 1.2f);
+            }
+            else m.SetFloat("_LineStrength", 0f);
         }
 
         /// <summary>The Toon Head's skin (<c>LightMMORPG/ToonFace</c>): same lit/shade colours as the body skin so the neck joins cleanly.</summary>
@@ -345,6 +374,9 @@ namespace LightMMORPG.Characters
             m.SetColor("_OutlineColor", new Color(0.61f, 0.33f, 0.27f));   // reddish brown, like the bench (#9c5446)
             m.SetFloat("_OutlineWidth", 3f);
             m.SetFloat("_FaceOutlineScale", 0.45f);
+            m.SetFloat("_OutlineTaper", 0.25f);      // same line behaviour as the body (SetLineArt), a lighter taper on the face
+            m.SetFloat("_OutlineDistance", 0.5f);
+            m.SetFloat("_OutlineRefDistance", 6f);
             if (gen?.FaceRig != null) gen.FaceRig.ApplyTo(m, gen.FaceEyeMask, gen.FaceBrowMap);
             MaterialCache[key] = m;
             return m;
@@ -1256,6 +1288,51 @@ namespace LightMMORPG.Characters
             }
 
             // ---------------------------------------------------------- finish
+
+            /// <summary>
+            /// Tangents: the head keeps model +X (its right, for ToonFace). Everything else carries the outline's data for
+            /// ToonLit: xyz = the normal averaged over every vertex at the same spot (split vertices at hard edges and part
+            /// seams), so the inverted hull does not crack; w = 2 + a width factor (thinner on fingers, hands and toes).
+            /// The tangent is skinned with the mesh, so this turns with the bones.
+            /// </summary>
+            private static Vector4[] OutlineTangents(List<Vector3> pos, List<Vector3> nrm, List<BoneWeight> weights, List<List<int>> tris, List<SlotDef> slots)
+            {
+                int n = pos.Count;
+                var head = new bool[n];
+                for (int s = 0; s < slots.Count && s < tris.Count; s++)
+                    if (slots[s].Kind == SlotKind.Face) foreach (int v in tris[s]) head[v] = true;
+                var spot = new Dictionary<(int, int, int), Vector3>(n);
+                (int, int, int) Key(Vector3 p) => (Mathf.RoundToInt(p.x * 5000f), Mathf.RoundToInt(p.y * 5000f), Mathf.RoundToInt(p.z * 5000f));
+                for (int v = 0; v < n; v++)
+                {
+                    if (head[v]) continue;
+                    var k = Key(pos[v]);
+                    spot[k] = spot.TryGetValue(k, out var a) ? a + nrm[v] : nrm[v];
+                }
+                var t = new Vector4[n];
+                for (int v = 0; v < n; v++)
+                {
+                    if (head[v]) { t[v] = new Vector4(1f, 0f, 0f, 1f); continue; }
+                    Vector3 s = spot[Key(pos[v])];
+                    s = s.sqrMagnitude > 0.0625f ? s.normalized : nrm[v];   // opposite sides of a thin blade cancel: keep its own
+                    var w = weights[v];
+                    float f = w.weight0 * LineWidthFactor(w.boneIndex0) + w.weight1 * LineWidthFactor(w.boneIndex1)
+                            + w.weight2 * LineWidthFactor(w.boneIndex2) + w.weight3 * LineWidthFactor(w.boneIndex3);
+                    float sum = w.weight0 + w.weight1 + w.weight2 + w.weight3;
+                    t[v] = new Vector4(s.x, s.y, s.z, 2f + (sum > 1e-4f ? f / sum : 1f));
+                }
+                return t;
+            }
+
+            /// <summary>Outline width per bone: fingers carry a fine line, hands and toes a lighter one.</summary>
+            private static float LineWidthFactor(int bone)
+            {
+                if (bone >= (int)B.LeftThumbProximal) return 0.55f;
+                if (bone == (int)B.LeftHand || bone == (int)B.RightHand) return 0.75f;
+                if (bone == (int)B.LeftToes || bone == (int)B.RightToes) return 0.8f;
+                return 1f;
+            }
+
             public GeneratedCharacter Finish()
             {
                 float s = _r.height / RefHeight;
@@ -1267,11 +1344,13 @@ namespace LightMMORPG.Characters
                 while (_buf.Triangles.Count < _slots.Count) _buf.Triangles.Add(new List<int>());
                 var faceCoords = new Vector4[pos.Count];
                 if (_faceStart >= 0) for (int i = 0; i < _faceData.Count; i++) faceCoords[_faceStart + i] = _faceData[i];
-                var tangents = new Vector4[pos.Count];
-                for (int i = 0; i < tangents.Length; i++) tangents[i] = new Vector4(1f, 0f, 0f, 1f);
+                var tangents = OutlineTangents(pos, _buf.Normals, _buf.Weights, _buf.Triangles, _slots);
+                var lineCoords = new Vector4[pos.Count];
+                for (int i = 0; i < lineCoords.Length; i++) lineCoords[i] = new Vector4(0f, 0f, 0f, -1f);
+                if (_bodyLine != null) Array.Copy(_bodyLine, 0, lineCoords, _bodyLineStart, _bodyLine.Length);
                 return new GeneratedCharacter
                 {
-                    FaceCoords = faceCoords, Tangents = tangents, HeadShape = _toon,
+                    FaceCoords = faceCoords, Tangents = tangents, LineCoords = lineCoords, HeadShape = _toon,
                     HeadUnitOrigin = new Vector3(0f, ChinHL, AxisZ) * (_hs * s), HeadUnitScale = HeadUnit * _hs * s,
                     Name = _r.displayName,
                     Positions = pos.ToArray(), Normals = _buf.Normals.ToArray(), Uvs = _buf.Uvs.ToArray(), Weights = _buf.Weights.ToArray(),
