@@ -151,6 +151,8 @@ def page():
     sub('aria-label="Play the chosen reaction again from the start"', 'aria-label="Play the chosen move again from the start"')
     cut('<p class="lede">', "</p>", '<p class="lede">The overhaul T6 quick inventory\'s moves on the game\'s own body and solver, keyed in Blender and played at the game\'s timing: the Stamina Draught\'s drink with its flask in the fist, the drink struck before the swallow, and the style swap\'s flourish')
     sub("<h2>Reaction</h2>", "<h2>Move</h2>")
+    sub("3D view of the fighter playing a hit reaction.", "3D view of the fighter playing the chosen move.")
+    sub('<button data-v="v-front" aria-pressed="false">Attacker\'s view</button>', '<button data-v="v-front" aria-pressed="false">Front</button>')
     sub('aria-label="Which reaction plays"', 'aria-label="Which move plays"')
     sub("<h2>When the game plays them</h2>", "<h2>How they work in the game</h2>")
     cut('<p class="status" style="margin-top:8px">Every 1/600 s', "</p>",

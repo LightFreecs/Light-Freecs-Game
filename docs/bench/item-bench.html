@@ -92,7 +92,7 @@ kbd{font-family:var(--f-mono);font-size:12px;border:1px solid var(--line);border
 <div class="app">
   <div class="top">
     <div class="stage" id="stage">
-      <canvas id="c" aria-label="3D view of the fighter playing a hit reaction. Drag to turn the camera, pinch or scroll to zoom."></canvas>
+      <canvas id="c" aria-label="3D view of the fighter playing the chosen move. Drag to turn the camera, pinch or scroll to zoom."></canvas>
       <div class="loading" id="loading">Loading the fighter…</div>
       <div class="hud t">
         <span class="pill phase" id="phase" role="status">Guard</span>
@@ -101,7 +101,7 @@ kbd{font-family:var(--f-mono);font-size:12px;border:1px solid var(--line);border
         <div class="views" role="group" aria-label="Camera view" id="views">
           <button data-v="v-three" aria-pressed="true">¾ front</button>
           <button data-v="v-side" aria-pressed="false">Side</button>
-          <button data-v="v-front" aria-pressed="false">Attacker's view</button>
+          <button data-v="v-front" aria-pressed="false">Front</button>
           <button data-v="v-top" aria-pressed="false">Top</button>
         </div>
       </div>
