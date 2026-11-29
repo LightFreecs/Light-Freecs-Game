@@ -62,6 +62,14 @@ namespace LightMMORPG.Combat
         public static event Action<PlayerStats, PlayerStats> OnKnockout;
         /// <summary>Client side, every machine: (dodger, attacker or null, where the blow / blast would have landed).</summary>
         public static event Action<PlayerStats, PlayerStats, Vector3> OnDodge;
+        /// <summary>Client side, every machine (overhaul T4): (parrier, the parried attacker or null, where the blow met the guard).</summary>
+        public static event Action<PlayerStats, PlayerStats, Vector3> OnParry;
+        /// <summary>Client side, every machine: (victim, attacker or null, point): the blow was a counter hit (x1.5 after a parry).</summary>
+        public static event Action<PlayerStats, PlayerStats, Vector3> OnCounterHit;
+        /// <summary>Client side, every machine: (armored fighter, attacker or null, point): a Breaker's wind-up soaked a light blow.</summary>
+        public static event Action<PlayerStats, PlayerStats, Vector3> OnArmor;
+        /// <summary>Client side, every machine: (fighter, previous style, new style).</summary>
+        public static event Action<PlayerStats, FightingStyle, FightingStyle> OnStyleChanged;
 
         public readonly SyncVar<float> Health = new(CombatConstants.MaxHealth, new SyncTypeSettings(0f));
         public readonly SyncVar<float> Energy = new(CombatConstants.MaxEnergy, new SyncTypeSettings(0.1f));
@@ -86,6 +94,8 @@ namespace LightMMORPG.Combat
         public readonly SyncVar<int> Level = new(0);
         /// <summary>The fighter's validated stat points (<see cref="StatAllocation.Pack"/>); everyone derives <see cref="Numbers"/> from it.</summary>
         public readonly SyncVar<int> Build = new(0);
+        /// <summary>The fighting style (<see cref="FightingStyle"/>, overhaul T4), validated by the server (<see cref="ServerSetStyle"/>).</summary>
+        public readonly SyncVar<byte> Style = new((byte)FightingStyles.Default, new SyncTypeSettings(0f));
 
         public static PlayerStats Local { get; private set; }
 
@@ -95,9 +105,12 @@ namespace LightMMORPG.Combat
         public bool SurgeActive => SurgeRemaining.Value > 0f;
         /// <summary>Combat numbers from the stat build (all 1 for an unallocated fighter). Same on server and clients.</summary>
         public FighterNumbers Numbers { get; private set; } = FighterNumbers.Base;
-        public float MaxHealth => Numbers.MaxHealth(_config.maxHealth);
+        public float MaxHealth => Numbers.MaxHealth(_config.maxHealth) * StyleInfo.MaxHealth;
         public float MaxEnergy => Numbers.MaxEnergy(_config.maxEnergy);
-        public float MaxGuard => Numbers.MaxGuard(_config.maxGuard);
+        public float MaxGuard => Numbers.MaxGuard(_config.maxGuard) * StyleInfo.MaxGuard;
+        /// <summary>The fighting style's data (synced, same everywhere).</summary>
+        public StyleData StyleInfo => FightingStyles.Get(Style.Value);
+        public FightingStyle FightingStyle => (FightingStyle)Style.Value;
         public float MaxAura => Numbers.MaxAura();
         /// <summary>Damage dealt multiplier from the power level and exhaustion (synced values, same everywhere).</summary>
         public float Strength => AuraReserve.Strength(Power.Value, Exhaustion.Value);
@@ -118,6 +131,9 @@ namespace LightMMORPG.Combat
         private int _lastSpawn = -1;
         private bool _buildReceived;
         private double _lastDodgeFx = -10.0;
+        // overhaul T4 (server): Counter's parry window (opened by a Block press) and the counter hit it earns, the last style change
+        private bool _blockWasHeld;
+        private double _parryOpenAt = -10.0, _lastBlockPress = -10.0, _counterUntil = -10.0, _styleChangedAt = -10.0;
         private static bool _verbose;
 
         private void Awake()
@@ -131,6 +147,11 @@ namespace LightMMORPG.Combat
             _verbose = Array.IndexOf(Environment.GetCommandLineArgs(), "-netlog") >= 0;
             Health.OnChange += OnHealthChanged;
             Build.OnChange += (_, next, _) => Numbers = FighterStats.Compute(StatAllocation.Unpack(next));
+            Style.OnChange += (prev, next, asServer) =>
+            {
+                if (asServer && !IsClientStarted) return;
+                if (prev != next) OnStyleChanged?.Invoke(this, (FightingStyle)prev, (FightingStyle)next);
+            };
         }
 
         public override void OnStartNetwork()
@@ -170,6 +191,47 @@ namespace LightMMORPG.Combat
             if (build != claimed) Debug.Log("[Stats] " + DisplayName + " sent an invalid build (" + claimed + ") for level " + level + ": using base stats");
             Level.Value = level;
             ServerApplyBuild(build);
+        }
+
+        /// <summary>
+        /// Owner -> server: switch to this fighting style (the temporary cycle key until T6's hotbar). The server checks it's a real
+        /// style, the fighter can act and isn't mid-blow, and the last switch was <see cref="FightingStyles.SwitchCooldown"/> ago.
+        /// T5 will also check it's in the loadout.
+        /// </summary>
+        [ServerRpc]
+        public void CmdSetStyle(byte style) => ServerSetStyle((FightingStyle)style);
+
+        /// <summary>
+        /// Server: change fighting style. False (nothing changed) when refused. Max health and guard keep their fill, the motor gets
+        /// the movement / stamina modifiers (predicted through its reconcile), the guard its recovery speed.
+        /// <paramref name="force"/> skips the checks (the training dummy's style picked in the pause menu).
+        /// </summary>
+        [Server]
+        public bool ServerSetStyle(FightingStyle style, bool force = false)
+        {
+            if (!FightingStyles.IsValid((byte)style) || (byte)style == Style.Value) return false;
+            if (!force)
+            {
+                var combat = GetComponent<PlayerCombat>();
+                if (!ServerCanAct() || Time.timeAsDouble - _styleChangedAt < FightingStyles.SwitchCooldown
+                    || (combat != null && (combat.ServerStrikeIncoming || combat.ServerHeavyCharging || combat.ServerBarraging))) return false;
+            }
+            _styleChangedAt = Time.timeAsDouble;
+            Style.Value = (byte)style;
+            ApplyStyle();
+            Debug.Log("[Stats] " + DisplayName + " style " + style);
+            return true;
+        }
+
+        /// <summary>Server: the style's max health / guard and guard recovery; the motor's modifiers.</summary>
+        private void ApplyStyle()
+        {
+            _health.SetMax(MaxHealth);
+            _guard.SetMax(MaxGuard);
+            _guard.SetRecoverRate(CombatConstants.GuardRecoverPerSecond * StyleInfo.GuardRecovery);
+            if (Motor != null) Motor.ServerSetStyle(FightingStyle);
+            _counterUntil = -10.0;
+            PushAll();
         }
 
         /// <summary>Server: use this stat build (max health / energy / guard keep their current fill, speed goes to the motor).</summary>
@@ -224,6 +286,7 @@ namespace LightMMORPG.Combat
             }
 
             if (_surge.Tick(dt)) EndSurge();
+            TrackParry();
             _energy.RegenPaused = _surge.IsActive && _surgePausesRegen;
             _energy.Tick(dt, Motor != null && Motor.IsCharging);
             _aura.Tick(dt, Motor != null && Motor.IsCharging, CombatConstants.PowerChargePerSecond * Numbers.EnergyRegenMultiplier);
@@ -305,6 +368,57 @@ namespace LightMMORPG.Combat
             SurgeRemaining.Value = 0f;
         }
 
+        // ---------------- fighting styles (overhaul T4): parry, counter hit, armor ----------------
+
+        /// <summary>
+        /// Server tick: a fresh Block press (not one within <see cref="FightingStyles.ParryRearm"/> of the last) opens the parry window.
+        /// Only a Counter fighter parries (<see cref="TryParry"/>), but every press is tracked so a style switch doesn't open one.
+        /// </summary>
+        private void TrackParry()
+        {
+            bool held = Motor != null && Motor.IsBlocking;
+            if (held && !_blockWasHeld)
+            {
+                double now = Time.timeAsDouble;
+                if (now - _lastBlockPress >= FightingStyles.ParryRearm) _parryOpenAt = now;
+                _lastBlockPress = now;
+            }
+            _blockWasHeld = held;
+        }
+
+        /// <summary>Server: a parry (counter hit) earned and not spent yet.</summary>
+        public bool ServerCounterReady => Time.timeAsDouble < _counterUntil;
+
+        /// <summary>
+        /// Server, a blow about to land on this fighter: Counter's parry. Block pressed at most <see cref="FightingStyles.ParryWindow"/>
+        /// ago, still held, guard not broken, and a fist / foot / blade blow (a sweep goes under the guard; a Breaker's armored heavy
+        /// can't be parried). The blow does nothing, the attacker is staggered and loses every blow still on its way, and this
+        /// fighter's next blow is a counter hit.
+        /// </summary>
+        private bool TryParry(PlayerStats attacker, HitKind kind, Vector3 point)
+        {
+            if (attacker == null || attacker == this || !StyleInfo.Parry || Motor == null || !Motor.IsBlocking || _guard.IsBroken) return false;
+            if (kind != HitKind.Light && kind != HitKind.Finisher && kind != HitKind.Heavy) return false;
+            if (kind == HitKind.Heavy && attacker.StyleInfo.ArmoredHeavy) return false;   // Breaker beats Counter: armor through the parry
+            double now = Time.timeAsDouble;
+            if (now - _parryOpenAt > FightingStyles.ParryWindow) return false;
+            _parryOpenAt = -10.0;
+            _counterUntil = now + FightingStyles.CounterHitWindow;
+            var theirCombat = attacker.GetComponent<PlayerCombat>();
+            if (theirCombat != null) theirCombat.ServerCancelStrikes();
+            if (attacker.Motor != null)
+            {
+                Vector3 dir = attacker.transform.position - transform.position;
+                dir.y = 0f;
+                dir = dir.sqrMagnitude > 1e-4f ? dir.normalized : -Motor.Forward;
+                attacker.Motor.ServerApplyKnockback(dir * FightingStyles.ParryPush, FightingStyles.ParryStagger, CombatMath.HitStopLight);
+            }
+            Motor.ServerApplyKnockback(Vector3.zero, 0f, CombatMath.HitStopLight);   // the parrier holds the deflection for the freeze
+            Debug.Log("[Combat] " + DisplayName + " PARRIED " + attacker.DisplayName + "'s " + kind);
+            RpcParry(attacker.NetworkObject, point);
+            return true;
+        }
+
         /// <summary>Server: in the dodge window of a dash or a rush (blows and blasts slip past, see <see cref="ServerApplyHit"/>).</summary>
         public bool ServerIsEvading => Motor != null && Motor.IsEvading && !_health.IsKnockedOut;
 
@@ -334,6 +448,7 @@ namespace LightMMORPG.Combat
                 Debug.Log("[Combat] " + DisplayName + " dodged " + (attacker != null ? attacker.DisplayName : "?") + "'s " + kind);
                 return false;
             }
+            if (TryParry(attacker, kind, point)) return false;   // Counter (overhaul T4): nothing lands, the attacker is staggered
             bool surging = attacker != null && attacker._surge.IsActive;
             float dmgBase = surging ? baseDamage * attacker._surgeDamageMultiplier / CombatConstants.SurgeDamageMultiplier : baseDamage;
             // stat builds: attacker's Power, this player's Defense (both exactly 1 without points)
@@ -342,23 +457,45 @@ namespace LightMMORPG.Combat
             // power level (10 % at the start of a battle, charge to raise it) and exhaustion once the aura is spent
             if (attacker != null) dmgBase *= attacker._aura.StrengthMultiplier;
             dmgBase *= _aura.DamageTakenMultiplier;
+            // a counter hit (the attacker parried a moment ago): the next fist / foot / blade blow hits x1.5
+            bool counterHit = attacker != null && attacker != this && HitKinds.IsMelee(kind) && attacker.ServerCounterReady;
+            if (counterHit) { dmgBase *= FightingStyles.CounterHitMultiplier; attacker._counterUntil = -10.0; }
             bool blocking = Motor != null && Motor.IsBlocking && !_guard.IsBroken;
+            // Breaker's armored wind-up (overhaul T4): one light blow soaked at half damage, no flinch, the wind-up goes on
+            var myCombat = GetComponent<PlayerCombat>();
+            bool armored = !blocking && attacker != this && (kind == HitKind.Light || kind == HitKind.Finisher)
+                           && myCombat != null && myCombat.ServerTryArmor();
+            if (armored)
+            {
+                float soaked = DamageCalculator.Calculate(dmgBase * FightingStyles.ArmorDamageMultiplier, surging, false).HealthDamage;
+                if (attacker != null && attacker != this) _lastAttacker = attacker;
+                bool koA = _health.ApplyDamage(soaked);
+                PushAll();
+                Debug.Log("[Combat] " + DisplayName + " ARMOR soaked " + (attacker != null ? attacker.DisplayName : "?") + "'s " + kind
+                          + " dmg=" + soaked.ToString("F0", CultureInfo.InvariantCulture));
+                RpcHitFeedback(attacker != null ? attacker.NetworkObject : null, point, soaked, (byte)(1 << 7), (byte)kind, 0);
+                if (koA) ServerKnockout();
+                return true;
+            }
             DamageResult r = DamageCalculator.Calculate(dmgBase, surging, blocking);
 
             bool guardBroke = false;
             Vector3 flat = new Vector3(knockback.x, 0f, knockback.z);
             // the spike (T3) drives an airborne fighter down into a ground bounce and the knockdown; on the ground it's a plain blow
             bool spiked = kind == HitKind.Spike && Motor != null && !Motor.IsGrounded;
+            // a sweep on a guard: x3 guard damage; only a Breaker's (overhaul T4) knocks the blocker down through it
+            bool sweptThrough = kind == HitKind.Sweep && blocking && attacker != null && attacker.StyleInfo.SweepThroughBlock;
             if (blocking)
             {
-                // winded: the guard gives way faster; a sweep (T3) takes x3 and goes under the guard anyway
+                // winded: the guard gives way faster; a sweep (T3) takes x3; a Breaker's blows x2 (overhaul T4)
                 bool sweep = kind == HitKind.Sweep;
                 guardBroke = _guard.Drain(r.GuardDamage * (Motor.Winded ? CombatConstants.WindedGuardDamageMultiplier : 1f)
-                                          * (sweep ? CombatConstants.SweepGuardMultiplier : 1f));
-                float push = CombatMath.BlockedPushSpeed * (1f + 2f * impact);   // a charged heavy shoves the guard back up to 3x
+                                          * (sweep ? CombatConstants.SweepGuardMultiplier : 1f)
+                                          * (attacker != null ? attacker.StyleInfo.GuardDamageDealt : 1f));
+                float push = CombatMath.BlockedPushSpeed * (1f + 2f * (sweep ? 1f : impact));   // a charged heavy or a sweep shoves the guard back up to 3x
                 float freeze = HitKinds.HitStop(kind, impact, guardBroke);       // block-stop: held for the impact, then pushed back
                 if (spiked) Motor.ServerSpike(knockback, hitstun, freeze);
-                else if (sweep) Motor.ServerApplyKnockback(knockback, hitstun, freeze);   // swept off the feet through the block
+                else if (sweptThrough) Motor.ServerApplyKnockback(knockback, hitstun, freeze);   // swept off the feet through the block
                 else if (guardBroke) Motor.ServerApplyKnockback(flat.normalized * push * 1.5f, _guard.BreakStunDuration, freeze);
                 else Motor.ServerApplyKnockback(flat.normalized * push, 0f, freeze);
             }
@@ -378,7 +515,8 @@ namespace LightMMORPG.Combat
                       " dmg=" + r.HealthDamage.ToString("F0", CultureInfo.InvariantCulture) + (blocking ? " (blocked)" : "") +
                       (guardBroke ? " GUARD BREAK" : "") + " hp=" + _health.Current.ToString("F0", CultureInfo.InvariantCulture));
 
-            byte flags = (byte)((blocking ? 1 : 0) | (guardBroke ? 2 : 0) | ((int)PickReaction(kind, point, blocking, guardBroke, spiked) << 2));
+            byte flags = (byte)((blocking ? 1 : 0) | (guardBroke ? 2 : 0) | ((int)PickReaction(kind, point, blocking, guardBroke, spiked, sweptThrough) << 2)
+                                | (counterHit ? 1 << 6 : 0));
             RpcHitFeedback(attacker != null ? attacker.NetworkObject : null, point, r.HealthDamage, flags, (byte)kind, (byte)Mathf.RoundToInt(impact * 255f));
             if (ko) ServerKnockout();
             return true;
@@ -388,11 +526,12 @@ namespace LightMMORPG.Combat
         /// Server: the body's reaction to a blow (sent in the hit message's flags, bits 2-5). A charged heavy launches, a broken guard
         /// staggers, a blocked blow is only the guard's recoil; anything else flinches by how high it landed on the body (the head and
         /// chest from <see cref="CombatConstants.FlinchHighFrom"/> of the body's height up, the gut and legs below). A sweep spins the
-        /// victim out (blocked or not; the knockdown follows the landing), so does a spike that slams an airborne fighter down.
+        /// victim out (blocked only by a Breaker's, overhaul T4; the knockdown follows the landing), so does a spike that slams an airborne
+        /// fighter down.
         /// </summary>
-        private HitReaction PickReaction(HitKind kind, Vector3 point, bool blocked, bool guardBroke, bool spiked)
+        private HitReaction PickReaction(HitKind kind, Vector3 point, bool blocked, bool guardBroke, bool spiked, bool sweptThrough)
         {
-            if (kind == HitKind.Sweep || spiked) return HitReaction.SpinOut;
+            if ((kind == HitKind.Sweep && (!blocked || sweptThrough)) || spiked) return HitReaction.SpinOut;
             if (guardBroke) return HitReaction.Stagger;
             if (blocked) return HitReaction.None;
             if (kind == HitKind.Heavy) return HitReaction.Launched;
@@ -444,7 +583,16 @@ namespace LightMMORPG.Combat
         private void RpcHitFeedback(NetworkObject attacker, Vector3 point, float damage, byte flags, byte kind, byte impact)
         {
             PlayerStats a = attacker != null ? attacker.GetComponent<PlayerStats>() : null;
+            if ((flags & (1 << 7)) != 0) { OnArmor?.Invoke(this, a, point); return; }   // soaked by a Breaker's armor: no reaction
             OnHitFeedback?.Invoke(this, a, point, damage, (flags & 1) != 0, (flags & 2) != 0, (HitKind)kind, impact / 255f, (HitReaction)((flags >> 2) & 15));
+            if ((flags & (1 << 6)) != 0) OnCounterHit?.Invoke(this, a, point);
+        }
+
+        [ObserversRpc]
+        private void RpcParry(NetworkObject attacker, Vector3 point)
+        {
+            PlayerStats a = attacker != null ? attacker.GetComponent<PlayerStats>() : null;
+            OnParry?.Invoke(this, a, point);
         }
 
         [ObserversRpc]

@@ -58,6 +58,7 @@ namespace LightMMORPG.Input
             Button(GameAction.Surge, "<Keyboard>/3", "<Gamepad>/dpad/right");
             Button(GameAction.LockOn, "<Keyboard>/tab", "<Gamepad>/rightStickPress");
             Button(GameAction.Sword, "<Keyboard>/x", "<Gamepad>/select");
+            Button(GameAction.Style, "<Keyboard>/v", null);   // temporary style cycle (overhaul T4) until T6's hotbar
             // Extra keyboard aliases.
             _buttons[(int)GameAction.Sprint].AddBinding("<Keyboard>/rightShift");
             _buttons[(int)GameAction.FlyDown].AddBinding("<Keyboard>/rightCtrl");
@@ -70,7 +71,7 @@ namespace LightMMORPG.Input
         {
             var action = Map.AddAction(a.ToString(), InputActionType.Button);
             action.AddBinding(kb);
-            action.AddBinding(pad);
+            if (pad != null) action.AddBinding(pad);
             _buttons[(int)a] = action;
         }
     }

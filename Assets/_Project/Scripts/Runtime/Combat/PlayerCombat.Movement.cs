@@ -47,7 +47,7 @@ namespace LightMMORPG.Combat
         private float _pursuitUntil;
 
         /// <summary>Server: a blow of this fighter is on its way and hasn't landed yet (a light, a heavy or a sword skill strike).</summary>
-        public bool ServerStrikeIncoming => _lightHits.Count > 0 || _heavyPending || _skillHits.Count > 0 || _techPending;
+        public bool ServerStrikeIncoming => _lightHits.Count > 0 || _heavyPending || _skillHits.Count > 0 || _techPending || ServerBarraging;
 
         /// <summary>Server: a heavy or a sword skill of this fighter is on its way.</summary>
         public bool ServerBigStrikeIncoming => _heavyPending || _skillHits.Count > 0 || _techPending;
@@ -75,8 +75,8 @@ namespace LightMMORPG.Combat
                 From = ServerChest,
                 Sweep = sweep,
                 Index = hit.Index,
-                // a tired swing (thrown without the stamina for it): weaker, and a finisher doesn't send anyone flying
-                Damage = hit.Damage * (_sword.Value ? SwordDamageMul : 1f) * (tired ? CombatConstants.TiredDamageMultiplier : 1f),
+                // a tired swing (thrown without the stamina for it): weaker, and a finisher doesn't send anyone flying; the style's share
+                Damage = hit.Damage * (_sword.Value ? SwordDamageMul : 1f) * (tired ? CombatConstants.TiredDamageMultiplier : 1f) * Style.LightDamage,
                 Finisher = hit.Knockback && !tired,
             });
         }
@@ -127,7 +127,7 @@ namespace LightMMORPG.Combat
             if (_stats == null || _input == null || _motor == null || _stats.IsDown.Value || _motor.IsStunned || !_motor.DashReady
                 || _motor.IsCharging || _motor.RecoveryLocked) return false;
             // stamina: no rush when short or winded (the press falls back to the plain dash, which the motor gates on its own cost)
-            if (!_motor.CanAfford(CombatConstants.StaminaRush + (_motor.InRecovery ? CombatConstants.StaminaDashCancel : 0f))) return false;
+            if (!_motor.CanAfford(_motor.RushCost(_motor.InRecovery))) return false;
             float now = Time.time;
             if (now < _busyUntilLocal || now < _motor.OwnerFrozenUntil) return false;
             bool pursuit = _pursuit != null && now < _pursuitUntil && _pursuit.isActiveAndEnabled && !_pursuit.IsDown.Value;

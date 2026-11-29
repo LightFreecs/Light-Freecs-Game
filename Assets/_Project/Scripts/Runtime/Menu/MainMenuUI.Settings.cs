@@ -28,7 +28,7 @@ namespace LightMMORPG.Menu
             (GameAction.Charge, "Charge energy"), (GameAction.Blast, "Energy Blast"), (GameAction.Beam, "Charged Beam"),
             (GameAction.Surge, "Power Surge"), (GameAction.Jump, "Jump / fly up"), (GameAction.FlyDown, "Fly down"),
             (GameAction.ToggleFlight, "Toggle flight"), (GameAction.Sprint, "Run (hold)"), (GameAction.Dash, "Dash"),
-            (GameAction.FlashStep, "Flash step"), (GameAction.LockOn, "Lock-on"),
+            (GameAction.FlashStep, "Flash step"), (GameAction.LockOn, "Lock-on"), (GameAction.Style, "Next fighting style"),
         };
 
         /// <summary>Settings rows under the sky picker. Returns the y below the last row.</summary>

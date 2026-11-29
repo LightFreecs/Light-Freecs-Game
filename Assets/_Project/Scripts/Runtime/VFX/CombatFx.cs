@@ -1,6 +1,7 @@
 using LightMMORPG.Cameras;
 using LightMMORPG.Combat;
 using LightMMORPG.Config;
+using LightMMORPG.Core;
 using LightMMORPG.Player;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -24,6 +25,80 @@ namespace LightMMORPG.VFX
             _hooked = true;
             PlayerStats.OnHitFeedback += OnHit;
             PlayerStats.OnDodge += OnDodge;
+            PlayerStats.OnParry += OnParry;
+            PlayerStats.OnCounterHit += OnCounterHit;
+            PlayerStats.OnArmor += OnArmor;
+            PlayerStats.OnStyleChanged += OnStyleChanged;
+        }
+
+        // ---------------- fighting styles (overhaul T4) ----------------
+
+        private static readonly Color ParryGlow = new(0.55f, 0.9f, 1f), CounterGlow = new(1f, 0.85f, 0.3f), ArmorGlow = new(1f, 0.5f, 0.25f);
+
+        /// <summary>
+        /// Counter's parry: the parrier deflects (the keyed <c>Technique.parry</c>), the attacker is thrown open (<c>Hit.stagger</c>), both
+        /// freeze for a light hit-stop; a bright ring where the blow met the guard; for the fighters in it a callout and a punch-in.
+        /// </summary>
+        private static void OnParry(PlayerStats parrier, PlayerStats attacker, Vector3 point)
+        {
+            float stop = CombatMath.HitStopLight;
+            var pa = parrier != null ? parrier.GetComponent<PlayerProceduralAnimator>() : null;
+            var aa = attacker != null ? attacker.GetComponent<PlayerProceduralAnimator>() : null;
+            if (pa != null)
+            {
+                pa.HitStop(stop);
+                pa.PlayTechnique(Characters.TechniquePoses.Get("parry"));
+            }
+            if (aa != null && attacker != null)
+            {
+                Vector3 dir = parrier != null ? attacker.transform.position - parrier.transform.position : -attacker.transform.forward;
+                aa.HitStop(stop);
+                aa.PlayHitReaction(point, dir, 1.2f, true, HitReaction.Stagger);
+            }
+            if (Headless) return;
+            var cfg = GameConfig.Load();
+            AttackFx.SpawnSpark(point, true);
+            SpawnFlash(point, 1.5f, cfg.auraMaterial, 0.2f);
+            bool mine = parrier != null && parrier.IsOwner, theirs = attacker != null && attacker.IsOwner;
+            if (mine || theirs)
+            {
+                AnimeScreenFx.ImpactFrame(0.2f);
+                ThirdPersonCamera.Punch(-3f, 0.15f);
+                ThirdPersonCamera.Shake(0.15f, 0.15f);
+            }
+            if (mine) AnimeScreenFx.Callout("Parry", ParryGlow);
+            else if (theirs) AnimeScreenFx.Callout("Parried", ParryGlow);
+        }
+
+        /// <summary>A counter hit (the blow after a parry, x1.5): a second, golden flash and a callout for the fighters in it.</summary>
+        private static void OnCounterHit(PlayerStats victim, PlayerStats attacker, Vector3 point)
+        {
+            if (Headless) return;
+            SpawnFlash(point, 2f, GameConfig.Load().impactMaterial, 0.22f);
+            if ((attacker != null && attacker.IsOwner) || (victim != null && victim.IsOwner))
+            {
+                AnimeScreenFx.Callout("Counter", CounterGlow);
+                AnimeScreenFx.ImpactFrame(0.25f);
+            }
+        }
+
+        /// <summary>Breaker's armor soaked a light blow: no reaction, a dull orange flash on the body and a small shake.</summary>
+        private static void OnArmor(PlayerStats armored, PlayerStats attacker, Vector3 point)
+        {
+            var anim = armored != null ? armored.GetComponent<PlayerProceduralAnimator>() : null;
+            if (anim != null) anim.PlayRecoil(attacker != null ? armored.transform.position - attacker.transform.position : -armored.transform.forward, 0.25f);
+            if (Headless) return;
+            SpawnFlash(point, 1.1f, GameConfig.Load().auraMaterial, 0.18f);
+            if (armored != null && armored.IsOwner) { ThirdPersonCamera.Shake(0.08f, 0.1f); AnimeScreenFx.Callout("Armor", ArmorGlow); }
+            else if (attacker != null && attacker.IsOwner) { ThirdPersonCamera.Shake(0.05f, 0.08f); AnimeScreenFx.Callout("Armored", ArmorGlow); }
+        }
+
+        /// <summary>A fighter changed style: a short flash of aura round them, and their name of it for the player.</summary>
+        private static void OnStyleChanged(PlayerStats who, FightingStyle prev, FightingStyle next)
+        {
+            if (Headless || who == null) return;
+            SpawnFlash(who.transform.position + Vector3.up * 1.2f, 2.2f, GameConfig.Load().auraMaterial, 0.25f);
+            if (who.IsOwner) AnimeScreenFx.Callout(FightingStyles.Get(next).Name, new Color(1f, 0.85f, 0.5f));
         }
 
         /// <summary>

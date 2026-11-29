@@ -85,6 +85,8 @@ namespace LightMMORPG.Player
             public float DownTimer;
             public byte DownKind;
             public bool Bounce;
+            /// <summary>The fighting style (<see cref="FightingStyle"/>, set by the server): its movement and stamina modifiers.</summary>
+            public byte Style;
 
             private uint _tick;
             public void Dispose() { }
@@ -164,6 +166,18 @@ namespace LightMMORPG.Player
         /// <summary>Enough stamina for this and not winded (dash, rush, flash step, skills).</summary>
         public bool CanAfford(float stamina) => !_stamina.Winded && _stamina.CanSpend(stamina);
 
+        // ---- fighting style (overhaul T4): set by the server, carried in the reconcile, so the owner predicts with the same numbers ----
+        public FightingStyle Style => (FightingStyle)_style;
+        public StyleData StyleInfo => FightingStyles.Get(_style);
+        /// <summary>A plain dash's stamina for this style (<paramref name="cancelling"/> = cutting a blow's recovery).</summary>
+        public float DashCost(bool cancelling = false) =>
+            (CombatConstants.StaminaDash + (cancelling ? CombatConstants.StaminaDashCancel : 0f)) * StyleInfo.DashStamina;
+        /// <summary>A rush's stamina for this style.</summary>
+        public float RushCost(bool cancelling = false) =>
+            (CombatConstants.StaminaRush + (cancelling ? CombatConstants.StaminaDashCancel : 0f)) * StyleInfo.RushStamina;
+        /// <summary>How far a rush reaches for this style (metres).</summary>
+        public float RushReach => MaxRush * StyleInfo.RushRange;
+
         /// <summary>
         /// Owner: the next tick dashes this far (metres) — an attack closing the gap to its target, the way anime fighters
         /// cross the distance with every blow. Bursts out (~34 m/s on average) and eases into the arrival, faces the dash,
@@ -232,7 +246,9 @@ namespace LightMMORPG.Player
         private float _speedMultiplier = 1f;
         /// <summary>From the fighter's Speed stat (set once by the server, carried in the reconcile).</summary>
         private float _statSpeed = 1f;
-        private float SpeedScale => _speedMultiplier * _statSpeed;
+        private float SpeedScale => _speedMultiplier * _statSpeed * FightingStyles.Get(_style).Speed;
+        /// <summary>The fighting style (<see cref="FightingStyle"/>), set by the server (<see cref="ServerSetStyle"/>).</summary>
+        private byte _style;
         /// <summary>Walking / running / flying velocity (horizontal), eased towards what the input asks for.</summary>
         private Vector3 _moveVelocity;
         /// <summary>Hit-stop: no movement at all while above 0 (set by the server with a blow's knockback).</summary>
@@ -304,7 +320,7 @@ namespace LightMMORPG.Player
             if (_input.Pressed(GameAction.Dash) && !(OwnerDashOverride != null && OwnerDashOverride()))
             {
                 _dashQueued = true;
-                if (DashReady && !CanAfford(CombatConstants.StaminaDash)) StaminaRefusedAt = Time.time;
+                if (DashReady && !CanAfford(DashCost())) StaminaRefusedAt = Time.time;
             }
             if (_input.Pressed(GameAction.FlashStep))
             {
@@ -424,6 +440,7 @@ namespace LightMMORPG.Player
                 DownTimer = _downTimer,
                 DownKind = _downKind,
                 Bounce = _bounce,
+                Style = _style,
             };
             PerformReconcile(rd);
         }
@@ -534,7 +551,7 @@ namespace LightMMORPG.Player
             // ---- attack lunge / rush ----
             if (rd.Lunge.sqrMagnitude > 1e-4f)
             {
-                float rushCost = CombatConstants.StaminaRush + (cancelling ? CombatConstants.StaminaDashCancel : 0f);
+                float rushCost = RushCost(cancelling);
                 bool start = rd.Rush
                     ? _lungeTimer <= 0f && _dashCooldown <= 0f && !(rd.Charge && !rd.Block) && CanAfford(rushCost)
                     : _lungeTimer <= 0f || (_lungeTimer > 0f && _dashTimer > 0f);   // a blow cuts a rush short
@@ -570,15 +587,15 @@ namespace LightMMORPG.Player
             Vector3 moveDir = wish.sqrMagnitude > 0.0001f ? wish.normalized : Forward;
 
             // ---- dash / flash step (stamina: refused when short or winded; a dash cutting a recovery costs more) ----
-            float dashCost = CombatConstants.StaminaDash + (cancelling ? CombatConstants.StaminaDashCancel : 0f);
+            float dashCost = DashCost(cancelling);
             if (rd.Dash && !rd.Rush && !IsCharging && _dashCooldown <= 0f && CanAfford(dashCost))
             {
                 _stamina.Spend(dashCost);
                 _recoverTimer = 0f;
-                _dashTimer = _config.dashDuration;
+                _dashTimer = _config.dashDuration * StyleInfo.DashDistance;   // Breaker: a shorter burst
                 _dashCooldown = _config.dashCooldown;
                 _dashDirection = moveDir;
-                _evadeTimer = CombatMath.DashEvadeTime;
+                _evadeTimer = StyleInfo.EvadeTime;   // Counter: a wider perfect-dodge window
                 _lungeTimer = 0f;   // dashing out of an attack's dash: the dash wins
                 dashEnds = false;
             }
@@ -649,7 +666,8 @@ namespace LightMMORPG.Player
             // ---- stamina comes back after a moment without spending: fastest standing still, slower running / flying,
             //      slowest guarding or charging ----
             bool still = _moveVelocity.sqrMagnitude < 0.04f && _dashTimer <= 0f && _lungeTimer <= 0f;
-            _stamina.Tick(dt, StaminaPool.RegenMultiplier(still, IsSprinting || _flying, IsBlocking || IsCharging || IsChargingHeavy));
+            _stamina.Tick(dt, StaminaPool.RegenMultiplier(still, IsSprinting || _flying, IsBlocking || IsCharging || IsChargingHeavy)
+                              * StyleInfo.StaminaRegen);
 
             // ---- facing ----
             float targetYaw = _yaw;
@@ -708,7 +726,7 @@ namespace LightMMORPG.Player
         {
             // the air chase (overhaul T3): a rush at someone launched above keeps its climb (see the vertical step)
             bool climb = _flying || (rush && lunge.y > AirChaseMinClimb);
-            Vector3 l = Vector3.ClampMagnitude(climb ? lunge : new Vector3(lunge.x, 0f, lunge.z), rush ? MaxRush : MaxLunge);
+            Vector3 l = Vector3.ClampMagnitude(climb ? lunge : new Vector3(lunge.x, 0f, lunge.z), rush ? RushReach : MaxLunge);
             if (l.sqrMagnitude < 1e-4f) return;
             float ticks = Mathf.Max(1f, Mathf.Round(Mathf.Clamp(l.magnitude / (rush ? RushSpeed : LungeSpeed), 0.06f, rush ? 0.36f : 0.24f) / dt));
             _lungeTimer = _lungeDuration = ticks * dt;
@@ -719,7 +737,7 @@ namespace LightMMORPG.Player
                 _dashTimer = _lungeTimer;
                 _dashCooldown = _config.dashCooldown;
                 _dashDirection = flat.sqrMagnitude > 1e-4f ? flat.normalized : Forward;
-                _evadeTimer = CombatMath.DashEvadeTime;
+                _evadeTimer = StyleInfo.EvadeTime;
             }
             else
             {
@@ -759,6 +777,7 @@ namespace LightMMORPG.Player
             _downTimer = rd.DownTimer;
             _downKind = rd.DownKind;
             _bounce = rd.Bounce;
+            _style = rd.Style;
 
             // Disable the CharacterController before moving it, otherwise its physics position lags a tick.
             _cc.enabled = false;
@@ -866,6 +885,10 @@ namespace LightMMORPG.Player
         /// <summary>Server: full stamina, not winded (respawn, the dummy recovering).</summary>
         [Server]
         public void ServerRefillStamina() => _stamina.Refill();
+
+        /// <summary>Server: the fighting style (validated by <c>PlayerStats.ServerSetStyle</c>); the reconcile tells the owner.</summary>
+        [Server]
+        public void ServerSetStyle(FightingStyle style) => _style = FightingStyles.IsValid((byte)style) ? (byte)style : (byte)0;
 
         /// <summary>Server: movement speed multiplier (Power Surge +20% = 1.2). 1 = normal.</summary>
         [Server]

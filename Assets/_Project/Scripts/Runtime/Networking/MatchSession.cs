@@ -23,9 +23,9 @@ namespace LightMMORPG.Networking
         private MenuTheme _t;
         private SkyPreset _p;
         private CanvasGroup _connecting, _pause, _serverCard, _trainingBanner;
-        private RectTransform _pauseCard, _pauseTitle, _leaveRect, _dummyRect;
-        private Selectable _dummyButton, _leave;
-        private Text _dummyLabel, _leaveLabel;
+        private RectTransform _pauseCard, _pauseTitle, _leaveRect, _dummyRect, _dummyStyleRect;
+        private Selectable _dummyButton, _dummyStyleButton, _leave;
+        private Text _dummyLabel, _dummyStyleLabel, _leaveLabel;
         private bool _laidOut;
         private Text _connectingText, _serverText;
         private GameObject _pauseButton;
@@ -102,6 +102,11 @@ namespace LightMMORPG.Networking
             _dummyRect = (RectTransform)_dummyButton.transform;
             _dummyLabel = _dummyButton.GetComponentInChildren<Text>();
             _dummyButton.gameObject.SetActive(false);
+            // the dummy's fighting style (overhaul T4), so the owner can practise reading each one
+            _dummyStyleButton = Button(pc.transform, "Dummy style: Freestyle", new Vector2(0f, -110f), ToggleDummyStyle);
+            _dummyStyleRect = (RectTransform)_dummyStyleButton.transform;
+            _dummyStyleLabel = _dummyStyleButton.GetComponentInChildren<Text>();
+            _dummyStyleButton.gameObject.SetActive(false);
             Link(_resume, _leave);
             _pause.alpha = 0f;
 
@@ -186,15 +191,18 @@ namespace LightMMORPG.Networking
         {
             _laidOut = true;
             if (!training) return;
-            _pauseCard.sizeDelta = new Vector2(620f, 520f);
-            _pauseTitle.anchoredPosition = new Vector2(0f, 180f);
-            ((RectTransform)_resume.transform).anchoredPosition = new Vector2(0f, 70f);
+            _pauseCard.sizeDelta = new Vector2(620f, 630f);
+            _pauseTitle.anchoredPosition = new Vector2(0f, 235f);
+            ((RectTransform)_resume.transform).anchoredPosition = new Vector2(0f, 125f);
             _dummyButton.gameObject.SetActive(true);
-            _dummyRect.anchoredPosition = new Vector2(0f, -40f);
-            _leaveRect.anchoredPosition = new Vector2(0f, -150f);
+            _dummyRect.anchoredPosition = new Vector2(0f, 15f);
+            _dummyStyleButton.gameObject.SetActive(true);
+            _dummyStyleRect.anchoredPosition = new Vector2(0f, -95f);
+            _leaveRect.anchoredPosition = new Vector2(0f, -205f);
             _leaveLabel.text = "Leave training";
             Link(_resume, _dummyButton);
-            Link(_dummyButton, _leave);
+            Link(_dummyButton, _dummyStyleButton);
+            Link(_dummyStyleButton, _leave);
         }
 
         private void ToggleDummy()
@@ -202,6 +210,13 @@ namespace LightMMORPG.Networking
             var d = TrainingDummy.Instance;
             if (d == null) return;
             d.CycleMode();
+        }
+
+        private void ToggleDummyStyle()
+        {
+            var d = TrainingDummy.Instance;
+            if (d == null) return;
+            d.CycleStyle();
         }
 
         private void SetPause(bool open)
@@ -242,7 +257,10 @@ namespace LightMMORPG.Networking
             bool serverOnly = b.StartedMode == NetMode.Server;
             if (connecting) _connectingText.text = training ? "Starting training…" : b.StartedMode == NetMode.Host ? "Starting match…" : "Connecting to " + b.Address + "…";
             if (training && TrainingDummy.Instance != null)
+            {
                 _dummyLabel.text = TrainingDummy.Instance.ModeLabel;
+                _dummyStyleLabel.text = TrainingDummy.Instance.StyleLabel;
+            }
             if (serverOnly) _serverText.text = "Server running · port " + b.Port + " · " + nm.ServerManager.Clients.Count + " connected";
 
             bool escape = Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame;

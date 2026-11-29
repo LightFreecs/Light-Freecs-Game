@@ -740,9 +740,30 @@ namespace LightMMORPG.Characters
     }
 
     /// <summary>
+    /// Fighting-style stance idles (overhaul T4; Blender actions <c>Stance.&lt;key&gt;</c> in <c>player.blend</c>, keyed on PlayerRig through
+    /// tools/attack_keys_blender.py): one breathing loop per style (<c>Core.FightingStyles</c>' StanceKey: freestyle, rushdown, counter,
+    /// breaker), played under everything else while standing (upper body while walking), so the opponent can read the style at a
+    /// glance. Each loop's last key equals its first; no root offset (the moves blend from the stance as their base pose).
+    /// </summary>
+    public static class StancePoses
+    {
+        public static AttackMove Get(string key) => key != null && Keyed.TryGetValue(key, out var m) ? m : null;
+
+        private static readonly Dictionary<string, AttackMove> Keyed = BuildStances();
+
+        // <stance keys> generated from the Blender actions Stance.* (player.blend; tools/attack_keys_blender.py reads it back)
+        private static Dictionary<string, AttackMove> BuildStances()
+        {
+            return new Dictionary<string, AttackMove>();
+        }
+        // </stance keys>
+    }
+
+    /// <summary>
     /// Techniques (overhaul T3; Blender actions <c>Technique.&lt;name&gt;</c> in <c>player.blend</c>): the sweep and the air spike for the
     /// fists (sweep, spike) and the sword (swordSweep, swordSpike). <see cref="BasicMoveset.Sweep"/> / <see cref="BasicMoveset.Spike"/>
-    /// point at them; the server times the blow by the move's <see cref="AttackMove.Hit"/>.
+    /// point at them; the server times the blow by the move's <see cref="AttackMove.Hit"/>. Overhaul T4 adds the style signatures:
+    /// Rushdown's barrage (a loop, <c>barrage</c>) and its closing palm push (<c>barragePush</c>), Counter's deflection (<c>parry</c>).
     /// </summary>
     public static class TechniquePoses
     {

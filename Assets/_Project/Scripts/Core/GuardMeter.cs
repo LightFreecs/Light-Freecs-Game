@@ -6,7 +6,7 @@ namespace LightMMORPG.Core
     public sealed class GuardMeter
     {
         public float Max { get; private set; }
-        public float RecoverPerSecond { get; }
+        public float RecoverPerSecond { get; private set; }
         public float BreakStunDuration { get; }
         public float Current { get; private set; }
         public float BreakStunRemaining { get; private set; }
@@ -54,6 +54,9 @@ namespace LightMMORPG.Core
             Max = max;
             Current = max * frac;
         }
+
+        /// <summary>Change the refill speed (a fighting style's guard recovery, overhaul T4).</summary>
+        public void SetRecoverRate(float perSecond) => RecoverPerSecond = Mathf.Max(0f, perSecond);
 
         public void Reset()
         {

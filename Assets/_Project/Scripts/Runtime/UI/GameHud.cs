@@ -50,6 +50,8 @@ namespace LightMMORPG.UI
         private RectTransform _safe, _plates;
         private HudBar _hp, _energy, _guard, _aura, _surge, _targetHp, _targetGuard, _stamina;
         private Text _staminaTag;
+        /// <summary>The fighting style in use (overhaul T4; V cycles it until T6's hotbar).</summary>
+        private Text _styleTag;
         private Text _targetName, _center, _feed, _score;
         // player cluster: power gauge (strength ring), name, numbers
         private RingShape _ring, _ringGlow, _surgeRing, _ember;
@@ -271,6 +273,8 @@ namespace LightMMORPG.UI
             _stamina.SetFillColors(StB, StA);
             _staminaTag = HudBar.Label(_safe, "Winded", tl, tl, new Vector2(640f, 184f), new Vector2(240f, 20f), 15, TextAnchor.MiddleLeft, FontStyle.Bold);
             _staminaTag.color = ExhaustText;
+            _styleTag = HudBar.Label(_safe, "Style", tl, tl, new Vector2(770f, 184f), new Vector2(360f, 20f), 15, TextAnchor.MiddleLeft, FontStyle.Bold);
+            _styleTag.color = new Color(1f, 0.85f, 0.5f);
             // power surge countdown
             _surgeRoot = UiKit.Rect("Surge", _safe, tl, tl, new Vector2(236f, -214f), new Vector2(320f, 20f));
             var sl = HudBar.Label(_surgeRoot, "Label", tl, tl, Vector2.zero, new Vector2(90f, 20f), 15, TextAnchor.MiddleLeft, FontStyle.Bold);
@@ -371,6 +375,7 @@ namespace LightMMORPG.UI
             _stamina.SetFillColors(Color.Lerp(sb, Color.white, flash), Color.Lerp(sa, Color.white, flash));
             _stamina.Back.color = Color.Lerp(HudBar.BackColor, new Color(1f, 0.3f, 0.25f, 0.85f), flash);
             _staminaTag.text = winded ? "WINDED" : flash > 0f ? "NO STAMINA" : "";
+            _styleTag.text = me.StyleInfo.Name.ToUpperInvariant() + (PlayerInputReader.TouchMode ? "" : "  [V]");
         }
 
         private void UpdateScoreboard()

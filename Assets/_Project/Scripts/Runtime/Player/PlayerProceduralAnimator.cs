@@ -164,6 +164,30 @@ namespace LightMMORPG.Player
         private AttackMove _legsMove;
 
         /// <summary>
+        /// A move played on a loop until <see cref="StopLoop"/> or something else takes over (Rushdown's barrage, overhaul T4): its last
+        /// key must equal its first. Upper body only while moving, like a strike.
+        /// </summary>
+        public void PlayLoop(AttackMove m)
+        {
+            if (_proc == null || m == null) return;
+            PlayStrike(m);
+            _loop = m;
+        }
+
+        /// <summary>The loop plays out its current cycle and ends (back to the guard).</summary>
+        public void StopLoop() => _loop = null;
+
+        private AttackMove _loop;
+
+        // ---- the fighting style's stance idle (overhaul T4): a keyed loop (StancePoses) under everything else while standing ----
+        private float _stanceW, _stanceT;
+        private string _stanceKey;
+        private AttackMove _stanceMove;
+        private readonly AttackPose _stancePose = new();
+        /// <summary>Stance fade in / out (s), and its weight while walking (upper body only; running drops it).</summary>
+        private const float StanceFade = 0.25f, StanceWalk = 0.6f;
+
+        /// <summary>
         /// How this fighter walks and runs (default <see cref="LocomotionStyles.DefaultId"/>). Several running styles are planned:
         /// a style is an entry in <see cref="LocomotionStyles.All"/>; set it on every client, like the moveset and the appearance.
         /// </summary>
@@ -234,6 +258,7 @@ namespace LightMMORPG.Player
             _move = m;
             _moveT = 0f;
             _attackT = 1f;
+            _loop = null;
         }
 
         /// <summary>The older procedural poses (blast, beam; every attack on a fighter without a rig).</summary>
@@ -517,6 +542,7 @@ namespace LightMMORPG.Player
                 rig.SetFingerCurl(side, 1f);
             }
             PoseLocomotion(rig, hs);
+            ApplyStance(rig, hs);
             // the guard, then the older attack targets on top. Hinge IK from the posed shoulder, the collarbone following, elbows
             // kept out of the torso (AttackPoseSolver.ArmTo); the plain two-bone IK from the bind shoulder used before twisted
             // forearms and missed the target once the body leant or turned.
@@ -574,7 +600,8 @@ namespace LightMMORPG.Player
                 _moveT += dt;
                 if (_fromMove != null) _fromT += dt;
                 _moveWeight = Mathf.Min(1f, _moveWeight + dt / 0.05f);
-                if (_moveT >= _move.Length) { _move = null; _fromMove = null; _guardHold = 0.35f; }
+                if (_moveT >= _move.Length && _move == _loop) { _moveT -= _move.Length; _fromMove = null; }   // the barrage goes round
+                else if (_moveT >= _move.Length) { _move = null; _fromMove = null; _guardHold = 0.35f; }
                 else if (_moveT > _move.Hit && RecoveryHandover(_move, _moveT)) { _move = null; _fromMove = null; HandOver(); }
             }
             else if (_moveWeight > 0f)
@@ -748,6 +775,45 @@ namespace LightMMORPG.Player
             HitReaction.Clash => HitPoses.Get("clash"),
             _ => null,
         };
+
+        /// <summary>
+        /// The style's stance idle (<see cref="_stanceW"/>) over the walk / stand, legs too while standing. It becomes the base pose the
+        /// moves blend from and back to (so a combo ends back in the stance, not in the plain stand). Stance keys have no root offset.
+        /// </summary>
+        private void ApplyStance(CharacterRig rig, float hs)
+        {
+            if (_stanceW <= 0.001f || _stanceMove == null) return;
+            _stanceMove.Sample(Mathf.Repeat(_stanceT, _stanceMove.Length), _stancePose);
+            float w = AttackMove.Ease(KeyEase.Smooth, _stanceW);
+            BlendOverBase(rig, hs, _stancePose, w, w * (1f - _locoW));
+            var bp = _basePose;
+            AttackPose.Lerp(_blend, _blend, 0f, bp);
+            bp.ArmL = rig.ModelPosition(CharacterBone.LeftHand) / hs; bp.ArmR = rig.ModelPosition(CharacterBone.RightHand) / hs;
+            bp.LegL = rig.ModelPosition(CharacterBone.LeftFoot) / hs; bp.LegR = rig.ModelPosition(CharacterBone.RightFoot) / hs;
+            bp.RootPos = Vector3.zero; bp.RootYaw = bp.RootPitch = bp.RootRoll = 0f;
+        }
+
+        /// <summary>
+        /// Every frame: the stance of this fighter's style, full while standing, upper body while walking, none running, in the air,
+        /// blocking, powering up, stunned or with the sword drawn (T9 gives the sword its own). A new style fades its stance in.
+        /// </summary>
+        private void UpdateStance(float dt, bool flying, bool dashing, bool blocking, bool charging, bool stunned)
+        {
+            string key = _stats != null ? _stats.StyleInfo.StanceKey : null;
+            if (key != _stanceKey)
+            {
+                _stanceKey = key;
+                _stanceMove = StancePoses.Get(key);
+                _stanceW = 0f;
+                _stanceT = 0f;
+            }
+            bool down = _stats != null && _stats.IsDown.Value;
+            bool standing = _stanceMove != null && MovesetId != BasicMovesets.SwordId && !flying && !dashing && !blocking && !charging
+                            && !stunned && !down && !_powerUp && (_motor == null || _motor.IsGrounded);
+            float want = !standing ? 0f : Mathf.Lerp(1f, StanceWalk * (1f - _runBlend), _locoW);
+            _stanceW = Mathf.MoveTowards(_stanceW, want, dt / StanceFade);
+            _stanceT += dt;
+        }
 
         /// <summary>Winded (<see cref="_windW"/>): the breathing loop over the base pose, legs and all.</summary>
         private void ApplyWinded(CharacterRig rig, float hs)
@@ -1157,6 +1223,7 @@ namespace LightMMORPG.Player
                         && _move == null && _heavy == HeavyPhase.None && _react == null && (_motor == null || _motor.IsGrounded);
             _windW = Mathf.MoveTowards(_windW, idle ? 1f : 0f, dt / (idle ? WindIn : WindOut));
             _windT = _windW > 0f ? _windT + dt : 0f;
+            UpdateStance(dt, flying, dashing, blocking, charging, stunned);
             if (_react != null && !stunned && (_move != null || _heavy != HeavyPhase.None || _blockingNow || _dashingNow || _powerUp))
                 _reactW = Mathf.MoveTowards(_reactW, 0f, dt / ReactCut);
 

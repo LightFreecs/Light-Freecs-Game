@@ -158,6 +158,7 @@ namespace LightMMORPG.Combat
             _heavyPending = false;
             _skillHits.Clear();
             _techPending = false;
+            CancelBarrage();
         }
 
         /// <summary>

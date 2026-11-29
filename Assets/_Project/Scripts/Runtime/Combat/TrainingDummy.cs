@@ -16,6 +16,9 @@ namespace LightMMORPG.Combat
     /// so it's beatable.</item>
     /// <item><b>Stand</b> / <b>Block</b>: the old punching bag (faces you, optionally holds block).</item>
     /// </list>
+    /// Its fighting style (overhaul T4, picked in the training pause menu) changes how it spars, so the owner can practise the reads:
+    /// Rushdown rushes in more and turns some strings into a barrage, Counter blocks just as your blows come in to parry them (then
+    /// punishes with the counter hit), Breaker throws more charged heavies (armored) and sweeps you when you turtle.
     /// It refills after a few calm seconds and walks back to its spot (teleport) after a knockout or when knocked far away.
     /// </summary>
     public sealed class TrainingDummy : MonoBehaviour
@@ -40,6 +43,20 @@ namespace LightMMORPG.Combat
             Behaviour.Block => "Dummy: Blocking",
             _ => "Dummy: Standing",
         };
+
+        /// <summary>The dummy's fighting style (its <see cref="PlayerStats.Style"/>).</summary>
+        public FightingStyle Style => _stats != null ? _stats.FightingStyle : FightingStyles.Default;
+
+        /// <summary>Label for the pause menu's style toggle.</summary>
+        public string StyleLabel => "Dummy style: " + FightingStyles.Get(Style).Name;
+
+        /// <summary>The next style for the pause menu toggle (Freestyle → Rushdown → Counter → Breaker → Freestyle). Server / host only.</summary>
+        public void CycleStyle()
+        {
+            if (_stats == null || !_stats.IsServerStarted) return;
+            ResetBrain();
+            _stats.ServerSetStyle(FightingStyles.Next(Style), force: true);
+        }
 
         /// <summary>Next mode for the pause menu toggle: Sparring → Standing → Blocking → Sparring.</summary>
         public void CycleMode() => Mode = Mode switch { Behaviour.Spar => Behaviour.Stand, Behaviour.Stand => Behaviour.Block, _ => Behaviour.Spar };
@@ -67,6 +84,9 @@ namespace LightMMORPG.Combat
         private bool _sawStrike;
         private PlayerStats _seenTarget;
         private PlayerCombat _targetCombat;
+        // styles (overhaul T4): the hit of the string in hand, a barrage planned / running, Counter's parry attempt
+        private int _comboHit;
+        private float _barrageAt = -1f, _barrageEnd = -1f;
 
         public static TrainingDummy Attach(GameObject fighter, Vector3 home)
         {
@@ -163,6 +183,8 @@ namespace LightMMORPG.Combat
         {
             _comboLeft = 0;
             _chargeUntil = _blockUntil = _backOffUntil = _dodgeUntil = 0f;
+            if (_barrageEnd > 0f && _combat != null) _combat.ServerBarrage(transform.forward, false);
+            _barrageAt = _barrageEnd = -1f;
             _dashLatch = false;
             _rushLatch = Vector3.zero;
             if (_combat != null && _combat.ServerBeamCharging) _combat.ServerBeamCharge(false);
@@ -200,12 +222,43 @@ namespace LightMMORPG.Combat
             bool incoming = theirs != null && theirs.ServerStrikeIncoming;
             bool freshStrike = incoming && !_sawStrike;
             _sawStrike = incoming;
-            if (!_stats.ServerCanAct()) { _comboLeft = 0; _dodgeUntil = 0f; CancelHeavy(); return; }
+            if (!_stats.ServerCanAct()) { _comboLeft = 0; _dodgeUntil = 0f; _barrageAt = _barrageEnd = -1f; CancelHeavy(); return; }
 
             Vector3 to = target.transform.position - transform.position;
             Vector3 flat = new Vector3(to.x, 0f, to.z);
             float dist = flat.magnitude;
             Vector3 aim = to.sqrMagnitude > 1e-4f ? to.normalized : transform.forward;
+            var style = _stats.StyleInfo;
+
+            // Rushdown: the barrage (Light held on the third hit), let go after a while (or the server ends it: max blows, no stamina)
+            if (_barrageAt > 0f && now >= _barrageAt)
+            {
+                _barrageAt = -1f;
+                if (_combat.ServerBarrage(aim, true)) _barrageEnd = now + Random.Range(0.45f, 1.1f);
+            }
+            if (_barrageEnd > 0f)
+            {
+                if (!_combat.ServerBarraging) _barrageEnd = -1f;
+                else if (now >= _barrageEnd) { _combat.ServerBarrage(aim, false); _barrageEnd = -1f; }
+                return;
+            }
+
+            // Counter: the player's blow coming in, the guard snaps up just before it lands (a parry, then the counter hit straight
+            // after); not every time, so it can be baited and beaten (a feint, a sweep, a Breaker's armored heavy)
+            if (style.Parry && freshStrike && dist < 4f && now >= _blockUntil && !_combat.ServerHeavyCharging && Random.value < 0.45f)
+            {
+                _blockUntil = now + 0.3f;
+                _rd.Block = true;
+                return;
+            }
+            if (style.Parry && _stats.ServerCounterReady && dist < 3f && _comboLeft == 0)
+            {
+                _blockUntil = 0f;
+                _comboLeft = Random.Range(2, 4);
+                _comboHit = 0;
+                _finishHeavy = false;
+                _nextSwing = now;
+            }
 
             // winding up a heavy: hold it (shuffling in while out of reach), let go once the planned charge is reached
             if (_combat.ServerHeavyCharging)
@@ -223,7 +276,7 @@ namespace LightMMORPG.Combat
             // dodging: now and then a dash aside as the player's opening blow comes in (a dash's first moments slip past blows)
             if (now < _dodgeUntil) { _rd.Move = _dodgeMove; return; }
             if (freshStrike && dist < 5f && _comboLeft == 0 && now >= _blockUntil && _motor.DashReady
-                && _motor.CanAfford(CombatConstants.StaminaDash) && Random.value < (theirs.ServerBigStrikeIncoming ? 0.4f : 0.2f))
+                && _motor.CanAfford(_motor.DashCost()) && Random.value < (theirs.ServerBigStrikeIncoming ? 0.4f : 0.2f) * (style.Parry ? 0.5f : 1f))
             {
                 _dodgeMove = new Vector2(_strafe, -0.35f);
                 _dodgeUntil = now + 0.2f;
@@ -277,7 +330,9 @@ namespace LightMMORPG.Combat
                     _nextBlast = now + Random.Range(1.4f, 3.2f);
                 }
                 // far off: now and then rush in (a dash that stops in reach), straight into a combo
-                if (dist > 6f && dist < 22f && _motor.DashReady && _motor.CanAfford(CombatConstants.StaminaRush) && Random.value < 0.3f)
+                // (Rushdown much more often, from further off)
+                if (dist > 6f && dist < 22f * style.RushRange && _motor.DashReady && _motor.CanAfford(_motor.RushCost())
+                    && Random.value < (style.Barrage ? 0.6f : 0.3f))
                 {
                     _rushLatch = flat / dist * (dist - 1.3f);
                     _nextCombo = Mathf.Min(_nextCombo, now + 0.2f);
@@ -293,11 +348,21 @@ namespace LightMMORPG.Combat
                 return;
             }
 
-            // in range: combos with gaps in between
+            // Breaker: you're turtling, so it sweeps you through the guard (its sweep knocks a blocker down)
+            if (style.SweepThroughBlock && _comboLeft == 0 && target.Motor != null && target.Motor.IsBlocking && target.Motor.IsGrounded
+                && !_motor.Winded && _motor.Stamina >= CombatConstants.StaminaSweep + 10f && Random.value < 0.02f)
+            {
+                if (_combat.ServerTechnique(aim, flat.normalized * Mathf.Max(0f, dist - 1.2f), PlayerCombat.TechSweep))
+                    _nextCombo = now + Random.Range(0.9f, 1.5f);
+                return;
+            }
+
+            // in range: combos with gaps in between (Breaker ends more of them in a charged heavy, Rushdown in a barrage)
             if (_comboLeft == 0 && now >= _nextCombo)
             {
-                _comboLeft = Random.Range(2, 5);
-                _finishHeavy = Random.value < 0.3f;
+                _comboLeft = style.Barrage ? Random.Range(3, 5) : Random.Range(2, 5);
+                _comboHit = 0;
+                _finishHeavy = Random.value < (style.ArmoredHeavy ? 0.6f : 0.3f);
                 _nextSwing = now + Random.Range(0.05f, 0.2f);
             }
             if (_comboLeft > 0)
@@ -308,8 +373,15 @@ namespace LightMMORPG.Combat
                     if (last && _finishHeavy) StartHeavy(now);
                     else _combat.ServerLight(aim);
                     _comboLeft--;
-                    _nextSwing = now + 0.32f;
-                    if (_comboLeft == 0) _nextCombo = now + Random.Range(0.7f, 1.5f);
+                    _comboHit++;
+                    _nextSwing = now + 0.32f * style.LightRecovery;
+                    // the third hit thrown: Rushdown holds Light on into the barrage now and then
+                    if (_comboHit == 3 && style.Barrage && Random.value < 0.5f && _motor.Stamina > 20f)
+                    {
+                        _barrageAt = now + FightingStyles.BarrageHold;
+                        _comboLeft = 0;
+                    }
+                    if (_comboLeft == 0) _nextCombo = now + Random.Range(0.7f, 1.5f) * (style.Barrage ? 0.7f : 1f);
                 }
                 return;
             }

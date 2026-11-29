@@ -18,10 +18,11 @@ namespace LightMMORPG.Input
         Surge,         // 3 / D-pad right
         LockOn,        // Tab / R3
         Sword,         // X / Select: draw or sheathe the sword (sword stance: Heavy becomes sword skills)
+        Style,         // V: the next fighting style (overhaul T4; temporary until T6's hotbar). No gamepad button yet.
     }
 
     public static class GameActions
     {
-        public const int Count = (int)GameAction.Sword + 1;
+        public const int Count = (int)GameAction.Style + 1;
     }
 }

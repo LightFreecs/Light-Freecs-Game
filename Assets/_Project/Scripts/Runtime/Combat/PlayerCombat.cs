@@ -214,6 +214,7 @@ namespace LightMMORPG.Combat
                 SwordVis.SetDrawn(_swordLocal);
                 CmdSetSword(_swordLocal);
             }
+            UpdateStyleKey(now);   // V: the next fighting style (overhaul T4, temporary until T6's hotbar)
             // buffered: a press a little before the next swing is allowed still lands, so strings flow
             if (_input.Pressed(GameAction.Light)) _lightBufferedAt = now;
             if (_input.Pressed(GameAction.Heavy)) _heavyBufferedAt = now;
@@ -225,6 +226,7 @@ namespace LightMMORPG.Combat
             if (_heavyCharging && (!canAct || PlayerInputReader.MenuOpen || _input.Held(GameAction.Charge)))
                 CancelHeavy();
 
+            if (UpdateBarrageOwner(now, canAct)) return;     // Rushdown's barrage: Light held through the third hit (overhaul T4)
             if (!canAct || now < _busyUntilLocal) return;   // a sword skill and its post-motion delay hold everything
 
             // a jab pressed during a rush waits for the arrival, so the blow comes out as you get there
@@ -232,7 +234,7 @@ namespace LightMMORPG.Combat
             if (!_heavyCharging && !_motor.IsRushing && now - _lightBufferedAt <= BufferTime && now >= _nextLightLocal)
             {
                 _lightBufferedAt = -10f;
-                _nextLightLocal = now + CombatMath.LightAttackInterval * _motor.RecoveryScale;   // winded: slower
+                _nextLightLocal = now + CombatMath.LightAttackInterval * _motor.RecoveryScale * LightRecoveryScale;   // winded: slower; Rushdown: faster
                 if (now - _localComboTime > _config.comboWindow) _localComboIndex = 0;
                 int idx = _localComboIndex;
                 _localComboIndex = (idx + 1) % Mathf.Max(1, _config.lightComboDamage.Length);
@@ -241,12 +243,13 @@ namespace LightMMORPG.Combat
                 bool tired = _motor.Stamina < CombatConstants.StaminaLight;
                 if (tired) _motor.StaminaRefusedAt = now;
                 _motor.QueueSpend(CombatConstants.StaminaLight);
-                CommitRecovery(Moveset.Move(idx));
+                CommitRecovery(Moveset.Move(idx), LightRecoveryScale);
                 Vector3 aim = MeleeAim(LightLunge, 0.35f, out Vector3 lunge, out bool assisted);
                 if (!assisted) _motor.FaceAimFor(0.6f);
                 _motor.QueueLunge(lunge);
                 if (_anim != null) _anim.PlayAttack(AttackKind.Light, idx);
                 CmdLight(aim, lunge, tired);
+                ArmBarrage(tired || _swordLocal ? -1 : idx, now);
             }
             else if (!_heavyCharging && !_beamCharging && now - _heavyBufferedAt <= BufferTime && now >= _heavyReadyLocal
                      && !_input.Held(GameAction.Charge) && TechniqueFor(out byte tech) != null)
@@ -343,10 +346,10 @@ namespace LightMMORPG.Combat
         /// Owner: the blow just started commits the fighter for its length (its recovery x1.3 winded): no Dash / Block / Jump /
         /// running until it lands, so a whiff can be punished (<see cref="PlayerMotor.RecoveryLocked"/>).
         /// </summary>
-        private void CommitRecovery(AttackMove m)
+        private void CommitRecovery(AttackMove m, float scale = 1f)
         {
             if (m == null || _motor == null) return;
-            _motor.QueueCommit(m.Hit + Mathf.Max(0f, m.Length - m.Hit) * _motor.RecoveryScale, m.Hit);
+            _motor.QueueCommit(m.Hit + Mathf.Max(0f, m.Length - m.Hit) * _motor.RecoveryScale * scale, m.Hit);
         }
 
         /// <summary>Owner: true (and the HUD's stamina bar flashes, the buffered press is dropped) when there isn't this much stamina.</summary>
@@ -572,9 +575,10 @@ namespace LightMMORPG.Combat
                 tired = _motor.Stamina < CombatConstants.StaminaLight;
                 _motor.ServerSpendStamina(CombatConstants.StaminaLight);
             }
-            _nextLightServer = Now + CombatMath.LightAttackInterval * 0.8 * _motor.RecoveryScale; // small slack for jitter
+            _nextLightServer = Now + CombatMath.LightAttackInterval * 0.8 * _motor.RecoveryScale * LightRecoveryScale; // small slack for jitter
             aim = SafeDir(aim, _motor.Forward);
             ComboHit hit = _combo.RegisterHit(Now);
+            NoteLight(_sword.Value ? -1 : hit.Index);
             QueueLightHit(aim, hit, ClampLunge(lunge, LightLunge), tired);
             RpcSwing((byte)AttackKind.Light, (byte)hit.Index);
             return true;
@@ -590,6 +594,7 @@ namespace LightMMORPG.Combat
             if (on && (!_stats.ServerCanAct() || Now < _serverBusyUntil
                        || (!Owner.IsValid && _motor.Stamina < CombatConstants.StaminaHeavy))) on = false;   // the dummy: no stamina, no heavy
             if (!on && !_serverHeavyCharging) return;
+            if (on) _armorUsed = false;   // Breaker (overhaul T4): every wind-up brings its armor back
             _serverHeavyCharging = on;
             _serverHeavyStart = Now;
             RpcHeavyCharge(on);
@@ -862,6 +867,7 @@ namespace LightMMORPG.Combat
             if (_lightHits.Count > 0) ServerLightHits();
             if (_heavyPending && Now >= _heavyHitAt) ServerHeavyHit();
             if (_techPending && Now >= _techAt) ServerTechniqueHit();
+            if (_barrageOn || _pushPending) ServerBarrageTick();
             while (_skillHits.Count > 0 && Now >= _skillHits[0].At)
             {
                 int strikeIndex = _skillHits[0].Index;
