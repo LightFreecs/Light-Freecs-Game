@@ -98,6 +98,7 @@ play a style so the owner can practise reads in training.
   block, max HP +10 %; stamina regen -15 %, dash distance -15 %.
 
 ### T5. Gear, loadout, unlocks and the main-menu LOADOUT screen (code + UI)
+*Owner, 2026-11-29: build the features in full, but only ONE new piece of gear to test them (the Bokken); not the table below.*
 - `Core/Gear.cs`: `GearKind { Weapon, Style, Item, Outfit }` and a catalog (id, kind, name, description, unlock level, stats /
   tags). Starting table: weapons Fists 1, Sword 1 (T8 adds more); styles Freestyle 1, Rushdown 3, Counter 5, Breaker 7; items
   Stamina Draught 1, Healing Salve 4, Smoke Bomb 6, Blink Charm 9, Iron Tonic 12 (effects in T6); outfits Default 1 (+ T7's).
@@ -162,7 +163,18 @@ whatever the owner reports as clunky after playing T1-T6.
   CounterHit* / ArmorDamageMultiplier / SwitchCooldown), `PlayerProceduralAnimator.StanceFade / StanceWalk`. **For T5/T6:** check the
   style is in the loadout in `PlayerStats.ServerSetStyle`; replace `GameAction.Style` / `PlayerCombat.UpdateStyleKey` with the hotbar.
   Details: `ARCHITECTURE.md` Status 2026-11-29 (T4).
-- T5 Gear, loadout, unlocks, LOADOUT screen: not started
+- [x] T5 Gear, loadout, unlocks, LOADOUT screen: done 2026-11-29 (compile-checked, not played). **Scope narrowed by the owner**: the
+  features in full, but only one new piece of gear to test them with ("just make 1 so i can test it"), so the catalog is Fists, Sword,
+  the four T4 styles, the default outfit and the test piece, the **Bokken** (a wooden sword, Lv 2, modelled in Blender:
+  `tools/weapon_blender.py`, `ArtSource/Weapons/weapons.blend`; the sword's moves, -15 % damage, +40 % guard damage). The starting
+  table's items, outfits and extra weapons are not made (T6-T8). Styles now unlock by level (Rushdown 3, Counter 5, Breaker 7).
+  **To see it**: main menu -> LOADOUT (the ribbon item where Abilities was) -> a weapon slot: as a guest / at level 1 the Bokken is
+  dimmed "Lv 2"; at level 2 it unlocks (listed on the results screen); pick it as weapon 1 (the menu fighter holds it) and start a match:
+  you spawn holding it, X swaps to the other loadout weapon. Training allows every weapon and style (X / V cycle all of them).
+  Knobs: `Core/Gear.cs` (UnlockLevel / Damage / GuardDamage / IsDefault per piece), `tools/weapon_blender.py` (the Bokken's shape),
+  `MainMenuUI.Loadout.cs` layout constants. **For T6:** the hotbar reads `PlayerStats.Loadout` (synced `LoadoutCode`); replace
+  `PlayerCombat`'s X handling and `UpdateStyleKey` with it; `ServerAllows` is the loadout check. Details: `ARCHITECTURE.md` Status
+  2026-11-29 (T5).
 - T6 Quick inventory + battle items: not started
 - T7 Outfits: not started
 - T8 Weapons: not started

@@ -85,7 +85,11 @@ Later sessions add to `ProjectBuilder` rather than writing a second builder.
 - Fighting styles (overhaul T4, `Core/FightingStyles`, `PlayerStats.Style`): Freestyle (no changes), Rushdown (speed +10 %, dash /
   rush stamina -30 %, light recovery -15 %, rush reach +25 %, max guard -25 %; Barrage), Counter (dodge window 0.22 s, guard refill
   +50 %, dash stamina +20 %, light damage -10 %; Parry), Breaker (guard damage dealt x2, max HP +10 %, stamina regen -15 %, dash
-  distance -15 %; armored heavy, the only sweep that knocks a blocker down). Each has a keyed stance idle. V cycles (temporary).
+  distance -15 %; armored heavy, the only sweep that knocks a blocker down). Each has a keyed stance idle. V switches to the
+  loadout's other style (temporary until T6's hotbar; training: cycles all four).
+- Loadout (overhaul T5, `Core/Gear.cs`): 2 weapons, 2 styles, 3 items, 1 outfit, picked on the menu's LOADOUT screen and saved on the
+  account; the server validates it against the level at spawn (training: everything unlocked). The fighter starts with weapon 1 and
+  style 1; X swaps to weapon 2 (training: every weapon). Unlocks: Bokken Lv 2, Rushdown Lv 3, Counter Lv 5, Breaker Lv 7.
 - Hitstun: 0.35 s light, 0.6 s heavy/knockback. Stunned players cannot act.
 - Powers (data-driven `AbilityDefinition` ScriptableObjects):
   1. **Energy Blast** — 10 energy, 0.35 s cd, 45 dmg, projectile 40 m/s, radius 0.4, life 2 s.
@@ -1299,3 +1303,52 @@ Task T4 of `docs/OVERHAUL_PLAN.md`. Rules: "Gameplay rules" above (Fighting styl
   is measured on the server, so latency narrows it for a remote client (exact on the host); no gamepad style button until T6; the sword
   stance has no style stance (T9 gives the sword its own); the bench page wasn't opened in a browser here (its script syntax-checks).
   Headless compile only (exit 0); nothing played, not seen with the Toon Head and hair.
+
+### 2026-11-29 — Overhaul T5: gear, loadout, unlocks, the LOADOUT screen
+Task T5 of `docs/OVERHAUL_PLAN.md`, narrowed by the owner to the features plus ONE test piece of gear (the Bokken): no other items,
+weapons or outfits from the plan's starting table.
+- **Catalog** (`Core/Gear.cs`): `GearKind { Weapon, Style, Item, Outfit }`, `GearData` (id, kind, name, description, unlock level,
+  default flag, tags; weapons: `WeaponCode` on the wire, `Blade`, `Damage`, `GuardDamage`, `Model`; styles: `Style`). Entries: Fists 1,
+  Sword 1 (x1.1 damage, the old `SwordDamageMul`), **Bokken 2** (the test piece), Freestyle 1, Rushdown 3, Counter 5, Breaker 7, the
+  default outfit 1. Ids are saved and sent: never rename one.
+- **Loadout** (`Core/Gear.cs`, `[Serializable]` so JsonUtility saves it): `Validated(l, level)` keeps per kind every real, unlocked,
+  not-yet-used id in its slot, empties the rest, then fills empty slots with the kind's defaults (Fists + Sword, Freestyle, the default
+  outfit; items have none, styles slot 2 stays empty until a second style is picked). `With(kind, slot, id)` swaps a piece that's already
+  in the other slot. `Encode` / `Decode` ("w=fists,sword;s=freestyle,;i=,,;o=outfit.default") for the network.
+- **Unlocks**: `Progression.Unlocks` = the face parts / titles + every gear piece above level 1 (`UnlockKind.Weapon / Style / Item /
+  Outfit`, appended), so the level-up / results screen lists "Weapon: Bokken" at level 2 and the styles at 3 / 5 / 7.
+- **Account**: `AccountRecord.loadout`, `AccountStore.FileVersion` 3. Version 2 files (and cloud profiles without one) load with the
+  default loadout; every load / `AttachOnline` validates it against the level. `AccountStore.Loadout` (a validated copy) and
+  `SetLoadout` (validates and saves: the device file, or cache + cloud upload for an online account; `SameProgress` compares it so a
+  loadout change is uploaded). Guests get a loadout for this run only (level 1). `Clone` deep-copies it.
+- **Spawn** (`PlayerStats`): the owner always sends `CmdSetBuild(level, stats, loadout)` now (guests: level 1, base stats);
+  `ServerApplyLoadout` validates at the level (`TrainingMatch` = `NetworkBootstrap.StartedMode == Training`: level 50), syncs
+  `LoadoutCode`, forces style 1 and weapon 1. `ServerAllows(gear)`: in the loadout (training or the ownerless dummy: anything);
+  `ServerSetStyle` checks it (T4's "for T5"), so does `PlayerCombat.ServerSetWeapon`.
+- **Weapons in the match** (`PlayerCombat`): the synced `_sword` bool became `_weapon` (a `WeaponCode`); `SwordDrawn` = the weapon is a
+  blade (sword moveset, reach, sword skills). X (`GameAction.Sword`, touch button now "WEAPON") swaps to `PlayerStats.NextWeapon`: the
+  other loadout weapon (training: the next of all three), predicted by the owner, `CmdSetWeapon` -> `ServerSetWeapon`. Light /
+  technique damage x `Weapon.Damage`, guard damage x `Weapon.GuardDamage` (in `PlayerStats.ServerApplyHit`, on top of the style's). V
+  likewise switches to `PlayerStats.NextStyle` (nothing with a single style).
+- **Bokken model** (Blender, `tools/weapon_blender.py`, `ArtSource/Weapons/weapons.blend` -> `Resources/Weapons/Bokken.bytes`, 'LMW1':
+  positions + normals + a colour per submesh): a curved oak blade (sori 2.2 cm, the edge side a wedge, slanted tip), oval grip, black
+  tsuba disc and stopper; built in the sword's blade frame and length (fist at 0, blade 0.11-1.06 m) so the glow, the trail and the hold
+  are the sword's. `SwordVisual.SetModel` swaps the cubes for it (rebuilt on a change; a missing / broken file falls back to the cubes;
+  a blade swap or a rebuilt rig no longer adds a second trail). `live()` builds it in a scene of its own in the open Blender and writes
+  weapons.blend without touching player.blend. Same moves as the sword (no new animation).
+- **LOADOUT screen** (`MainMenuUI.Loadout.cs`, ribbon item "Loadout" in place of the Abilities placeholder, in `MenuTheme.cs` and
+  `Resources/MenuTheme.asset`): frameless like Customize, the fighter stays in view holding the first weapon (`MenuFighter.SetWeapon`);
+  left the 8 slots by kind ("starts with" on slot 1), right the pool of the picked slot's kind as a 3-column grid (locked = 45 % alpha and
+  "Lv N"; "Slot 1 / 2" / "Equipped" on what's in), an "Empty" tile for styles and items, the focused piece's description panel (name,
+  tags, text, unlock line), Done. A tile fills the slot and saves at once; a locked one toasts its level. Keyboard / gamepad navigate the
+  slot column and the grid; Cancel closes.
+- How to see the test gear: as a guest (or a level-1 account) open LOADOUT -> a weapon slot: the Bokken is dimmed "Lv 2"; reach level 2
+  (about 3 KOs in a match) and it unlocks (the results screen lists it); pick it for weapon 1 (the menu fighter holds it), start a match:
+  you spawn with it in hand, X swaps to the other weapon. In Training it's always allowed (X cycles Fists / Sword / Bokken).
+- Tuning knobs: `Core/Gear.cs` (each `GearData`: `UnlockLevel`, `Damage`, `GuardDamage`, `IsDefault`; `Gear.Slots`), the Bokken's shape in
+  `tools/weapon_blender.py` (WOOD / TSUBA colours, SORI, `section()` thickness / width, BLADE_START / END), then re-run `live()`; the
+  screen's layout constants at the top of `MainMenuUI.Loadout.cs` (PoolColumns, LoTileW / LoTileH / LoTileGap).
+- Not done / known limits: items and outfits have nothing but their slots (T6 / T7); the level is the client's word, like the stat
+  build; an owner's weapon swap the server refused isn't rolled back (both sides use the same synced loadout, so they agree); the screen
+  wasn't seen running (compile check only); a menu fighter holding a blade keeps its idle pose (the blade points forward from the
+  hanging fist).
