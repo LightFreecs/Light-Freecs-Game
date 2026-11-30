@@ -1481,23 +1481,32 @@ clothes, "should have clothes effect". Only the headless compile was checked (ow
     (crumple above the cuffs, the crook of the elbow, waist blousing); the rolled collar is a loft whose rings are ray-cast onto the
     body's neck at each height (under the shirt's edge at the base, the inner wall, the roll over the top, the folded-down outer layer),
     each collar vertex above 1.79 m anchored to the body vertex under it so it follows the game's neck fit (`FitNeck`). Weights: the body's.
-  - **Kung Fu Pants** (white 0.93 / 0.94 / 0.97): two leg balloons (the body's legs pushed onto circles round each leg's centre line:
-    `LEG_R` 5 cm at the cuff to 13 cm at the thigh, narrower on the inside), a seat/waist loft (`hip_loft`: rings of the body's convex
-    outline, hollows bridged, `HIP_GAP` cloth gap), a dropped-crotch panel down to 0.86 m; each voxel-remeshed alone (the remesher counts
-    overlaps as outside), unioned with the MANIFOLD boolean (EXACT returns nothing here) and remeshed again (`VOXEL` 11.5 mm), cut at the
-    waist (1.156 m front, 1.2 m back) and the cuffs (lower at the heel), the cut edges kept on their planes while smoothing; folds pushed
-    along the normals (`pants_folds`: cuff pleats, the crumple above the cuffs, long slanted drape folds, the back of the knee, pleats under
-    the sash). Weights: the leg balloons carry the body's leg weights out, the seat takes the body's own, the middle of the crotch hangs
-    from the hips (0.6) and both thighs; smoothed 6 rounds so the loose cloth bends softly. The shirt is pushed under the pants where it
-    would poke out (`tuck`). **Sash** (black): a band ray-cast onto the pants (1.098-1.142 m), a knot left of centre, two ribbon tails
-    (27 / 23.5 cm) on three cloth bones each.
+  - **Kung Fu Pants** (white 0.93 / 0.94 / 0.97), reworked the same day (owner: "loose in the hip when it shouldnt be", the belt
+    "should also be straight and should have belt loops", "1:1", then "too inflated ... more straight"): snug over the hips and seat
+    (`HIP_GAP` 0.8-1.6 cm, no pleats), then two straight wide legs measured on references 2 and 3 as shares of the hip width (0.446 m
+    across the belt): `LEG_WIDTH` 0.62 at the crotch, ~0.67 from the knee down, `LEG_DEPTH` 13.5 cm half depth, flat inner walls
+    `LEG_INNER_X` 1.2 cm off the middle; at the ankle a gathered cuff band (hem up to `CUFF_TOP` 16.5 cm, pleated) with the leg's
+    cloth lapping over it, the hem's edge rolling in to `HEM_GAP` off the ankle. Pieces: the leg balloons (the body's legs pushed
+    onto that elliptical cross-section round each leg's centre line), a seat/waist loft (`hip_loft`: rings of the body's convex
+    outline, hollows bridged), a crotch panel down to `CROTCH_Y` 0.89; each voxel-remeshed alone (the remesher counts overlaps as
+    outside), unioned with the MANIFOLD boolean (EXACT returns nothing here), remeshed again (`VOXEL` 11.5 mm), cut level at the waist
+    (`WAIST_Y` 1.166) and at the hem (lower at the heel), the cut edges kept on their planes while smoothing; folds along the
+    normals (`pants_folds`: cuff pleats, the lap over the cuff, the crumple above it, long slanted drape folds, the back of the knee).
+    Weights: the leg balloons carry the body's leg weights out, the seat takes the body's own, the middle of the crotch hangs from the
+    hips (0.6) and both thighs; smoothed 6 rounds. The shirt is tucked tight under the waist (`shirt_offset`, `tuck`). **Belt**
+    (black, `SASH_Y0 / Y1` 1.118-1.158): a straight, level 4 cm strap (one radius per angle: the pants' widest within the strap,
+    smoothed round the waist; a closed flat band 4 mm thick), a compact square knot at the front centre, two tails (27 / 24 cm) hanging
+    straight down side by side (leaning out only as far as the cloth under them needs), on three cloth bones each. **Belt loops**
+    (white, pants material, `BELT_LOOPS` at +-62, +-118, 180 degrees): strips over the belt, their ends tucked onto the pants.
+  - The tool evaluates its remeshes in the Outfits scene's own depsgraph (`depsgraph()`; the window's scene used to decide what got
+    evaluated, so a run from another scene built different meshes).
   - **Kung Fu Shoes** (black, sole dark grey): the feet puffed out (more round the toes so they melt into one toe box), voxel-remeshed
     (7.5 mm), the opening cut along `shoe_edge` (heel 10.4 cm, down to 7.5 cm over the instep, the vamp covers the toes), the rim smoothed
     onto that curve and tucked onto the foot; flat sole 4 mm under the foot.
   - Cloth bones (`cloth_bones`, `CLOTH_PARAMS` = stiffness 1/s, damping 1/s, gravity, max angle): `Cloth.ThighL/R` (on the upper legs,
     weighted up to 0.34 on the loose thigh cloth), `Cloth.ShinL/R` (on the lower legs from the knee, up to 0.62 on the shin balloon: the cuff
     stays on the ankle), `Cloth.SashL0-2 / R0-2` (the tails). Checked in Blender: a high front kick, a back kick, arms overhead + a knee raise.
-  - Counts: Turtleneck 10.8k vertices, pants + sash 16.8k, shoes 4.4k; 36.6k of the body's 51.7k triangles are hidden under them.
+  - Counts: Turtleneck 10.8k vertices, pants + belt + loops 18.7k, shoes 4.4k; 36.6k of the body's 51.7k triangles are hidden under them.
 - **File** 'LOF1' (format in the tool's docstring): cloth bones, then pieces (name, slot top / bottom / feet, "covers the hips" flag, the
   body triangles hidden under it, its parts: material key, sRGB colour, kind cloth / dark, mesh with 4 bones + weights a vertex, anchors).
 - **Game**: `Characters/OutfitModels.cs` loads / parses it (`EnsureLoaded` on the main thread next to `BaseBody.EnsureLoaded`; a missing
@@ -1520,7 +1529,8 @@ clothes, "should have clothes effect". Only the headless compile was checked (ow
   the vertex budget at slider extremes, no trunks).
 - Tuning knobs: in `tools/outfit_blender.py` (then `live()`): the colours (NAVY / WHITE / SASH / SHOE / SOLE), `SHIRT_HEM`, `SLEEVE_END`,
   `shirt_offset`, the collar (`COLLAR_*`, `gap_at`, the profile in `build_collar`), `LEG_R`, `HIP_GAP`, `CROTCH_Y`, `WAIST_Y`,
-  `PANTS_BOTTOM`, `VOXEL`, `pants_folds`, `SASH_Y0 / Y1` and the tails in `build_sash`, `shoe_edge`, `CLOTH_PARAMS` and the cloth weights
+  `PANTS_BOTTOM`, `LEG_WIDTH`, `LEG_DEPTH`, `CUFF_TOP`, `HEM_GAP`, `VOXEL`, `pants_folds`, `SASH_Y0 / Y1`, the knot and tails in
+  `build_sash`, `BELT_LOOPS`, `shoe_edge`, `CLOTH_PARAMS` and the cloth weights
   (`shin` / `thigh` in `build_pants`). In the game: `ClothSway` (`Step`, `SnapDistance`, `Strength`).
 - Not done / known limits: no Customize "Clothes" tab (the loadout's Outfit slot is the one place to pick it); pieces can't be mixed
   across outfits yet (there is one outfit); the cloth bones don't collide with the legs (a cone limit instead), and the sash heads don't

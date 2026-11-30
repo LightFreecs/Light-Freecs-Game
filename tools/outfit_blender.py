@@ -274,6 +274,8 @@ def setup():
             m.object = rig
     sc.collection.objects.link(body)
     rig.matrix_world = DISPLAY
+    if bpy.context.window:
+        bpy.context.window.scene = sc
     return sc, rig, body
 
 
@@ -455,8 +457,9 @@ def shirt_offset(body, i):
         if part == "upper":
             return 0.0065 + 0.002 * t
         return 0.0085 + 0.002 * math.sin(math.pi * min(1.0, t / SLEEVE_END))
-    # torso: snug over the chest and shoulders, a little loose at the waist where it blouses into the pants
-    return 0.006 + 0.005 * smooth01(1.22, 1.06, p.y)
+    # torso: snug over the chest and shoulders, blousing a little just above the belt, tight where it's tucked into the pants
+    tucked = 1 - smooth01(1.15, 1.175, p.y)
+    return lerp(0.006 + 0.003 * smooth01(1.3, 1.19, p.y), 0.0028, tucked)
 
 
 def build_collar(body):
@@ -574,31 +577,48 @@ def build_turtleneck(sc, rig, body):
 
 # ---------------------------------------------------------------- Kung Fu Pants + sash
 PANTS_BOTTOM = 0.114
-CROTCH_Y = 0.86           # the dropped crotch of the baggy pants
+CROTCH_Y = 0.89           # the crotch (references: a fifth of the way from the belt to the floor)
 VOXEL = 0.0115
-WAIST_Y = 1.178            # the top edge at z = 0 (it rises towards the back: 1.156 at the front, 1.2 at the back)
-SASH_Y0, SASH_Y1 = 1.098, 1.142
-# the balloon: radius of the cloth around the leg's centre line, by height
-LEG_R = [(0.175, 0.052), (0.22, 0.086), (0.30, 0.112), (0.40, 0.124), (0.55, 0.127), (0.70, 0.126), (0.85, 0.128), (0.97, 0.13)]
-HIP_GAP = [(0.92, 0.036), (1.00, 0.032), (1.08, 0.021), (1.14, 0.016), (1.25, 0.015)]
+WAIST_Y = 1.166            # the top edge: level all round, the belt just under it
+SASH_Y0, SASH_Y1 = 1.118, 1.158   # the belt: a straight 4 cm strap at the top of the pants
+# The leg balloon, measured on the owner's references against the hip width (owner 2026-11-29: "1:1"): snug over the hips,
+# flaring from just under the crotch to about 1.8x the hips' width across both knees, widest from the knee to mid calf, then
+# the crumpled bunch and the tight elastic cuff. OUTER_X = how far out from the body's centre line the outside of a leg
+# reaches; LEG_DEPTH = the cloth's half depth front-to-back round the leg's centre line. The inside of each leg runs flat down
+# to LEG_INNER_X from the middle (the two legs nearly touch, as in the pictures).
+LEG_INNER_X = 0.012
+# one leg's width by height (owner 2026-11-29: "too inflated ... more straight"): a straight, wide tube, the outline of
+# references 2 and 3 without the low camera's swell: from the snug hips it widens to 0.62 of the hip width (0.446 m across the
+# belt) at the crotch and stays about that (0.67) all the way down, then the cloth laps over the gathered cuff band on the shoe
+LEG_WIDTH = [(0.114, 0.17), (0.16, 0.18), (0.18, 0.25), (0.21, 0.29), (0.45, 0.30), (0.75, 0.30), (0.90, 0.28), (0.95, 0.25),
+             (1.00, 0.22)]
+OUTER_X = [(y, LEG_INNER_X + w) for y, w in LEG_WIDTH]
+LEG_DEPTH = [(0.114, 0.085), (0.16, 0.09), (0.18, 0.115), (0.21, 0.13), (0.45, 0.135), (0.75, 0.135), (0.90, 0.13), (0.95, 0.12),
+             (1.00, 0.11)]
+CUFF_TOP = 0.165          # the gathered cuff band runs from the hem up to here; the leg's cloth laps over it
+HEM_GAP = 0.024           # the elastic hem's edge: how far off the ankle it rolls in
+HIP_GAP = [(0.90, 0.016), (1.00, 0.011), (1.08, 0.008), (1.25, 0.008)]   # snug over the hips and seat
 
 
 def pants_proxy_point(body, i):
     p = body.P[i]
     y = p.y
     side = 1 if p.x >= 0 else -1
-    # legs: onto a wide circle round the leg's centre line (tight in the cuff), narrower on the inside of the leg
     c = body.leg_centre(side, min(y, 1.0))
     d = Vector((p.x - c.x, 0.0, p.z - c.z))
     rb = d.length
     dirv = d / rb if rb > 1e-6 else Vector((side, 0, 0))
-    inner = max(0.0, -side * dirv.x)
-    balloon = smooth01(0.172, 0.245, y)
-    R = table(LEG_R, y) * (1 - 0.2 * inner + 0.04 * max(0.0, dirv.z))
-    r = max(rb + 0.009, lerp(rb + 0.0115, R, balloon))
+    # the balloon's cross-section: an ellipse round the leg's centre line, out to OUTER_X at the side, LEG_DEPTH front and back
+    # (a little fuller at the front), as wide again on the inside before the flat inner wall cuts it
+    rx = max(0.02, table(OUTER_X, y) - side * c.x)
+    rz = table(LEG_DEPTH, y) * (1.05 if dirv.z > 0 else 1.0)
+    dx, dz = side * dirv.x, dirv.z
+    R = 1.0 / math.sqrt((dx / rx) ** 2 + (dz / max(rz, 0.02)) ** 2 + 1e-12)
+    balloon = smooth01(PANTS_BOTTOM - 0.002, PANTS_BOTTOM + 0.014, y)  # the hem's edge rolls in round the ankle
+    r = max(rb + 0.009, lerp(rb + HEM_GAP, R, balloon))
     leg = Vector((c.x + dirv.x * r, y, c.z + dirv.z * r))
-    if side * leg.x < 0.009:
-        leg.x = side * 0.009
+    if side * leg.x < LEG_INNER_X:
+        leg.x = side * LEG_INNER_X
     return leg
 
 
@@ -673,7 +693,7 @@ def remesh(sc, verts, faces, voxel, extra=()):
         mod.operation = "UNION"
         mod.solver = "MANIFOLD"   # (EXACT returns nothing for these shapes; MANIFOLD is Blender 4.5+)
         mod.object = other
-    dg = bpy.context.evaluated_depsgraph_get()
+    dg = depsgraph()
     merged = bpy.data.meshes.new_from_object(base.evaluated_get(dg))
     bm = bmesh.new()
     bm.from_mesh(merged)
@@ -687,6 +707,14 @@ def remesh(sc, verts, faces, voxel, extra=()):
     return mesh_out(final)
 
 
+def depsgraph():
+    """The Outfits scene's own evaluated depsgraph (the window may show another scene: its depsgraph wouldn't evaluate ours)."""
+    vl = bpy.data.scenes[SCENE].view_layers[0]
+    dg = vl.depsgraph
+    dg.update()
+    return dg
+
+
 def voxel_object(sc, bm, voxel):
     """A temporary object holding bm, voxel-remeshed (its evaluated mesh baked into its data)."""
     me = bpy.data.meshes.new("_proxy")
@@ -697,7 +725,7 @@ def voxel_object(sc, bm, voxel):
     mod.mode = "VOXEL"
     mod.voxel_size = voxel
     mod.adaptivity = 0.0
-    dg = bpy.context.evaluated_depsgraph_get()
+    dg = depsgraph()
     new = bpy.data.meshes.new_from_object(ob.evaluated_get(dg))
     ob.modifiers.remove(mod)
     ob.data = new
@@ -767,24 +795,22 @@ def pants_folds(body, p, n):
         c = body.leg_centre(side, min(y, 1.0))
         th = math.atan2(side * (p.x - c.x), p.z - c.z)          # 0 front, + outward
         # elastic cuff: tight vertical pleats
-        d += 0.0026 * (1 - smooth01(0.165, 0.185, y)) * math.sin(th * 16)
+        d += 0.0045 * (1 - smooth01(CUFF_TOP - 0.01, CUFF_TOP + 0.005, y)) * math.sin(th * 18 + 0.6 * math.sin(th * 4))
+        # the lip where the leg's cloth laps over the band
+        d += 0.006 * math.exp(-((y - (CUFF_TOP + 0.012)) / 0.01) ** 2)
         # the crumple above the cuff: wavy rings that die out up the shin
-        env = smooth01(0.17, 0.2, y) * (1 - smooth01(0.27, 0.36, y))
+        env = smooth01(CUFF_TOP + 0.01, CUFF_TOP + 0.04, y) * (1 - smooth01(0.24, 0.32, y))
         u = (y - 0.17) * 2 * math.pi
         crumple = 0.65 * math.sin(u / 0.042 + 2.3 * math.sin(2 * th + 0.7) + 1.1 * th) \
             + 0.35 * math.sin(u / 0.024 + 3.1 * math.sin(3 * th - 0.4))
-        d += 0.0065 * env * crumple * (0.7 + 0.3 * math.sin(5 * th + 1.0))
+        d += 0.0055 * env * crumple * (0.6 + 0.4 * math.sin(5 * th + 1.0))
         # a few long drape folds down the thighs and shins, slanting outwards (the reference's big grey folds)
         env = smooth01(0.3, 0.42, y) * (1 - smooth01(0.86, 0.97, y))
         drape = 0.7 * math.sin(3 * th + 7.0 * (y - 0.3) + 0.6) + 0.3 * math.sin(5 * th - 5.0 * (y - 0.3) + 2.1)
-        d += 0.0075 * env * drape * (0.55 + 0.45 * math.cos(th))
+        d += 0.011 * env * drape * (0.55 + 0.45 * math.cos(th))
         # the back of the knee bunches
         kn = math.exp(-((y - 0.66) / 0.05) ** 2) * max(0.0, -math.cos(th))
-        d += 0.004 * kn * math.sin(y * 2 * math.pi / 0.03)
-    # pleats gathered under the sash
-    ct = body.torso_centre(min(y, 1.25))
-    tt = math.atan2(p.x, p.z - ct.z)
-    d += 0.0028 * smooth01(1.0, 1.09, y) * math.sin(tt * 22 + 0.4 * math.sin(tt * 5))
+        d += 0.0025 * kn * math.sin(y * 2 * math.pi / 0.045)
     return d
 
 
@@ -803,7 +829,7 @@ def build_pants(sc, rig, body):
     cz = body.torso_centre(1.0).z
     gusset = rounded_box(Vector((0.0, (CROTCH_Y + 1.06) / 2, cz + 0.004)), Vector((0.07, (1.06 - CROTCH_Y) / 2, 0.095)), 24, 16)
     rv, rf = remesh(sc, proxy, faces, VOXEL, [gusset, hip_loft(body)])
-    planes = [(Vector((0, WAIST_Y, 0)), -Vector((0, 1, 0.17)).normalized()),           # the waist, higher at the back
+    planes = [(Vector((0, WAIST_Y, 0)), Vector((0, -1, 0))),                           # the waist, level
               (Vector((0, PANTS_BOTTOM, -0.04)), Vector((0, 1, -0.25)).normalized())]   # the cuffs, lower at the heel
     rv, rf = cut(rv, rf, planes)
     n = len(rv)
@@ -897,49 +923,68 @@ def build_sash(sc, rig, body, pants):
             ptris.append((vs[0], vs[k], vs[k + 1]))
     bvh = BVHTree.FromPolygons(pv, ptris)
     verts, faces, weights = [], [], []
-    ring = 72
-    rows = [(SASH_Y0, 0.0012), (SASH_Y0 + 0.004, 0.0045), (SASH_Y1 - 0.004, 0.0045), (SASH_Y1, 0.0012)]
-    for y, lift in rows:
-        c = body.torso_centre(y)
+    # the belt: a straight, level strap of one height all round. Its radius at each angle is the pants' widest within the
+    # strap's height, smoothed round the waist so it runs straight over the cloth (no bumps), then a closed flat band:
+    # inner bottom, outer bottom, outer top, inner top
+    ring = 96
+    yc = (SASH_Y0 + SASH_Y1) / 2
+    cz = body.torso_centre(yc).z
+    centre = Vector((0.0, 0.0, cz))
+    rad = []
+    for a in range(ring):
+        th = 2 * math.pi * a / ring
+        dirv = Vector((math.sin(th), 0, math.cos(th)))
+        rs = [surface_radius(bvh, Vector((0, y, cz)), dirv) for y in (SASH_Y0, yc, SASH_Y1)]
+        rad.append(max([r for r in rs if r is not None] or [0.15]))
+    for _ in range(6):
+        rad = [max(rad[a], (rad[a - 1] + 2 * rad[a] + rad[(a + 1) % ring]) / 4) for a in range(ring)]
+    thick = 0.004
+    rows = [(SASH_Y0, -0.001), (SASH_Y0, thick), (SASH_Y1, thick), (SASH_Y1, -0.001)]
+    for y, off in rows:
         for a in range(ring):
             th = 2 * math.pi * a / ring
             dirv = Vector((math.sin(th), 0, math.cos(th)))
-            r = surface_radius(bvh, Vector((0, y, c.z)), dirv) or 0.15
-            # the cloth bunches a little where it's pulled tight
-            r += lift + 0.0009 * math.sin(th * 9)
-            verts.append(Vector((0, y, c.z)) + dirv * r)
-    for j in range(len(rows) - 1):
+            verts.append(Vector((0, y, cz)) + dirv * (rad[a] + off))
+    for j in range(4):
         for a in range(ring):
-            i00, i01 = j * ring + a, j * ring + (a + 1) % ring
-            faces.append([i00, i01, i01 + ring, i00 + ring])
+            r0, r1 = j * ring, ((j + 1) % 4) * ring
+            faces.append([r0 + a, r0 + (a + 1) % ring, r1 + (a + 1) % ring, r1 + a])
+    # winding: the outer face (rows 1 -> 2) must face away from the waist
+    f0 = faces[ring]
+    n0 = (verts[f0[1]] - verts[f0[0]]).cross(verts[f0[2]] - verts[f0[0]])
+    if n0.dot(verts[f0[0]] - Vector((0, verts[f0[0]].y, cz))) < 0:
+        faces = [f[::-1] for f in faces]
     for p in verts:
         weights.append(body.weights_at(p))
-    yc = (SASH_Y0 + SASH_Y1) / 2
-    cz = body.torso_centre(yc).z
-    front = surface_radius(bvh, Vector((0, yc, cz)), Vector((0, 0, 1))) + cz + 0.004
-    # the knot: a squashed rounded box at the front, a little to the fighter's left like a tied sash
-    kx = -0.012
-    knot_c = Vector((kx, yc, front + 0.009))
-    kv, kf = rounded_box(knot_c, Vector((0.024, 0.021, 0.012)), 10, 8)
+    belt_r = lambda th: rad[int(round((th % (2 * math.pi)) / (2 * math.pi) * ring)) % ring]
+    front = belt_r(0.0) + cz + thick
+    # the knot: a compact square knot at the front centre (references), flat against the belt
+    kx = 0.0
+    knot_c = Vector((kx, yc - 0.002, front + 0.011))
+    kv, kf = rounded_box(knot_c, Vector((0.031, 0.025, 0.013)), 12, 10)
     base = len(verts)
     verts += kv
     faces += [[base + i for i in f] for f in kf]
     hips = {"Hips": 1.0}
     weights += [dict(hips) for _ in kv]
-    # tails: two ribbons from under the knot, hanging over the front of the pants
+    # tails: two ribbons from under the knot, hanging nearly straight down side by side to about the crotch
     bones = []
-    for name, x0, x1, length, twist in (("L", kx - 0.01, -0.045, 0.27, -0.25), ("R", kx + 0.012, 0.03, 0.235, 0.3)):
+    for name, x0, x1, length, twist in (("L", kx - 0.009, -0.012, 0.27, -0.06), ("R", kx + 0.009, 0.011, 0.24, 0.08)):
         pts = []
         segs = 12
+        # hanging straight down from the knot (as in the pictures), leaning out only as far as the cloth under it needs
+        need = []
         for s in range(segs + 1):
             u = s / segs
-            y = yc - 0.012 - length * u
-            x = lerp(x0, x1, u * u)
-            # just in front of the pants' surface
-            zr = surface_radius(bvh, Vector((x, y, 0.0)), Vector((0, 0, 1)), 0.5)
-            z = (zr if zr is not None else 0.13) + 0.006 + 0.004 * u
-            pts.append(Vector((x, y, z)))
-        tv, tf, tparam = ribbon(pts, 0.036, 0.03, 0.0035, twist)
+            y = yc - 0.014 - length * u
+            zr = surface_radius(bvh, Vector((lerp(x0, x1, u), y, 0.0)), Vector((0, 0, 1)), 0.5)
+            need.append((zr + 0.006) if zr is not None else -1.0)
+        z0 = front + 0.004
+        lean = max([(need[s] - z0) / (s / segs) for s in range(1, segs + 1) if need[s] > z0] or [0.0])
+        for s in range(segs + 1):
+            u = s / segs
+            pts.append(Vector((lerp(x0, x1, u), yc - 0.014 - length * u, z0 + lean * u)))
+        tv, tf, tparam = ribbon(pts, 0.035, 0.032, 0.0035, twist)
         base = len(verts)
         verts += tv
         faces += [[base + i for i in f] for f in tf]
@@ -966,6 +1011,47 @@ def build_sash(sc, rig, body, pants):
     ob = new_object(sc, rig, "Sash", verts, faces, [mat], weights=weights)
     ob["anchors"] = [-1] * len(verts)
     ob["bones"] = [[n, p, list(h), list(t)] for n, p, h, t in bones]
+    ob["loops"] = build_belt_loops(sc, rig, body, cz, belt_r, thick).name
+    return ob
+
+
+BELT_LOOPS = (62, -62, 118, -118, 180)     # degrees round the waist (0 = front, + = the fighter's right)
+
+
+def build_belt_loops(sc, rig, body, cz, belt_r, thick):
+    """White cloth belt loops sewn on the pants, over the belt (the references show them at the sides of the hips)."""
+    verts, faces = [], []
+    w, top, bottom = 0.013, WAIST_Y - 0.002, SASH_Y0 - 0.007
+    for deg in BELT_LOOPS:
+        th = math.radians(deg)
+        r = belt_r(th)
+        out = Vector((math.sin(th), 0, math.cos(th)))
+        tan = Vector((math.cos(th), 0, -math.sin(th)))
+        c = Vector((0, 0, cz))
+        base = len(verts)
+        # a strip standing proud of the belt, its ends tucked onto the pants above and below it
+        for y, o_in, o_out in ((bottom, -0.002, 0.0015), (SASH_Y0 - 0.001, -0.001, thick + 0.0025),
+                               (SASH_Y1 + 0.001, -0.001, thick + 0.0025), (top, -0.002, 0.0015)):
+            for s in (-1, 1):
+                p = c + out * (r + o_out) + tan * (s * w / 2)
+                verts.append(Vector((p.x, y, p.z)))
+            for s in (1, -1):
+                p = c + out * (r + o_in) + tan * (s * w / 2)
+                verts.append(Vector((p.x, y, p.z)))
+        for j in range(3):
+            a, b = base + 4 * j, base + 4 * (j + 1)
+            for k in range(4):
+                faces.append([a + k, a + (k + 1) % 4, b + (k + 1) % 4, b + k])
+        faces.append([base + 3, base + 2, base + 1, base + 0])
+        faces.append([base + 12, base + 13, base + 14, base + 15])
+        # each loop faces out on its own
+        lv = verts[base:]
+        lf = [[i - base for i in f] for f in faces[-14:]]
+        lv, lf = fix_winding(lv, lf, sum(lv, Vector()) / len(lv) - out * 0.01)
+        faces[-14:] = [[i + base for i in f] for f in lf]
+    weights = [normalise(body.weights_at(p)) for p in verts]
+    ob = new_object(sc, rig, "BeltLoops", verts, faces, [material("KungFuPants", WHITE)], weights=weights)
+    ob["anchors"] = [-1] * len(verts)
     return ob
 
 
@@ -1277,10 +1363,11 @@ def build():
     top = build_turtleneck(sc, rig, body)
     pants, sash = build_pants(sc, rig, body)
     shoes = build_shoes(sc, rig, body)
-    print("OUTFIT tucked %d shirt vertices into the pants" % tuck(top, pants, 1.23))
+    print("OUTFIT tucked %d shirt vertices into the pants" % tuck(top, pants, WAIST_Y - 0.003))
     bones = cloth_bones(body, sash)
     add_cloth_bones_to_rig(rig, bones)
-    pieces = [("Turtleneck", 0, 0, [top]), ("Kung Fu Pants", 1, 1, [pants, sash]), ("Kung Fu Shoes", 2, 0, [shoes])]
+    loops = bpy.data.objects[sash["loops"]]
+    pieces = [("Turtleneck", 0, 0, [top]), ("Kung Fu Pants", 1, 1, [pants, loops, sash]), ("Kung Fu Shoes", 2, 0, [shoes])]
     preview_body(body_ob, pieces)
     for name, _s, _f, objs in pieces:
         print("OUTFIT %-14s %6d verts  %6d hidden body tris" % (name, sum(len(o.data.vertices) for o in objs), len({t for o in objs for t in o.get("hide", [])})))

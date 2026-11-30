@@ -196,7 +196,7 @@ whatever the owner reports as clunky after playing T1-T6.
 - T7 Outfits: **first outfit done 2026-11-29** (owner: "make the first outfit", from their reference pictures; the other 2-3 later):
   **Turtleneck & Kung Fu Pants** (`outfit.kungfu`, level 1, not a default), three pieces, each modelled in Blender on the base body
   (`tools/outfit_blender.py` -> `ArtSource/Outfits/outfits.blend`, `Resources/Outfits/KungFu.bytes`): a navy **Turtleneck** (rolled
-  collar), white baggy **Kung Fu Pants** (dropped crotch, elastic ankle cuffs, folds) with a black cloth sash, black **Kung Fu Shoes**
+  collar), white **Kung Fu Pants** (snug hips, straight wide legs, gathered cuffs, belt loops) with a straight black belt, black **Kung Fu Shoes**
   (cloth slip-ons). Cloth effect: spring cloth bones (`Characters/ClothSway.cs`) swing the sash tails and the loose cloth of the shins and
   thighs. Worn in the menu and in matches (synced through the loadout); picked on LOADOUT -> Outfit (no Customize "Clothes" tab yet: the
   loadout is the one place). **To try it**: main menu -> LOADOUT -> the Outfit slot -> Turtleneck & Kung Fu Pants. Details:
