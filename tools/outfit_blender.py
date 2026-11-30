@@ -67,7 +67,7 @@ FOOT_BONES = {"LeftFoot", "LeftToes", "RightFoot", "RightToes"}
 
 # colours (sRGB, as the game's slot colours)
 NAVY = (0.12, 0.15, 0.38)
-WHITE = (0.93, 0.94, 0.97)
+WHITE = (0.84, 0.85, 0.92)   # the references' lavender-grey (reference 2 lit 0.77 / 0.78 / 0.85, reference 1 brighter)
 SASH = (0.07, 0.07, 0.08)
 SHOE = (0.06, 0.06, 0.07)
 SOLE = (0.17, 0.17, 0.18)
@@ -432,7 +432,7 @@ def arm_param(body, i):
 
 
 # ---------------------------------------------------------------- Turtleneck
-SHIRT_HEM = 1.03          # the hem sits inside the pants
+SHIRT_HEM = 1.16          # the hem sits inside the pants
 SLEEVE_END = 0.93         # along the forearm (0 elbow, 1 wrist joint)
 COLLAR_BOTTOM, COLLAR_TOP_FRONT, COLLAR_TOP_BACK = 1.755, 1.818, 1.842
 
@@ -458,8 +458,8 @@ def shirt_offset(body, i):
             return 0.0065 + 0.002 * t
         return 0.0085 + 0.002 * math.sin(math.pi * min(1.0, t / SLEEVE_END))
     # torso: snug over the chest and shoulders, blousing a little just above the belt, tight where it's tucked into the pants
-    tucked = 1 - smooth01(1.15, 1.175, p.y)
-    return lerp(0.006 + 0.003 * smooth01(1.3, 1.19, p.y), 0.0028, tucked)
+    tucked = 1 - smooth01(WAIST_Y - 0.03, WAIST_Y - 0.005, p.y)
+    return lerp(0.006 + 0.003 * smooth01(WAIST_Y + 0.13, WAIST_Y + 0.02, p.y), 0.0028, tucked)
 
 
 def build_collar(body):
@@ -577,27 +577,28 @@ def build_turtleneck(sc, rig, body):
 
 # ---------------------------------------------------------------- Kung Fu Pants + sash
 PANTS_BOTTOM = 0.114
-CROTCH_Y = 0.89           # the crotch (references: a fifth of the way from the belt to the floor)
 VOXEL = 0.0115
-WAIST_Y = 1.166            # the top edge: level all round, the belt just under it
-SASH_Y0, SASH_Y1 = 1.118, 1.158   # the belt: a straight 4 cm strap at the top of the pants
-# The leg balloon, measured on the owner's references against the hip width (owner 2026-11-29: "1:1"): snug over the hips,
-# flaring from just under the crotch to about 1.8x the hips' width across both knees, widest from the knee to mid calf, then
-# the crumpled bunch and the tight elastic cuff. OUTER_X = how far out from the body's centre line the outside of a leg
-# reaches; LEG_DEPTH = the cloth's half depth front-to-back round the leg's centre line. The inside of each leg runs flat down
-# to LEG_INNER_X from the middle (the two legs nearly touch, as in the pictures).
-LEG_INNER_X = 0.012
-# one leg's width by height (owner 2026-11-29: "too inflated ... more straight"): a straight, wide tube, the outline of
-# references 2 and 3 without the low camera's swell: from the snug hips it widens to 0.62 of the hip width (0.446 m across the
-# belt) at the crotch and stays about that (0.67) all the way down, then the cloth laps over the gathered cuff band on the shoe
-LEG_WIDTH = [(0.114, 0.17), (0.16, 0.18), (0.18, 0.25), (0.21, 0.29), (0.45, 0.30), (0.75, 0.30), (0.90, 0.28), (0.95, 0.25),
-             (1.00, 0.22)]
-OUTER_X = [(y, LEG_INNER_X + w) for y, w in LEG_WIDTH]
-LEG_DEPTH = [(0.114, 0.085), (0.16, 0.09), (0.18, 0.115), (0.21, 0.13), (0.45, 0.135), (0.75, 0.135), (0.90, 0.13), (0.95, 0.12),
-             (1.00, 0.11)]
+# TRACED from the owner's front reference (the arms-behind-the-head shot, keyed and measured row by row against a front render of
+# the model posed the same way, owner 2026-11-29: "use the reference pic to trace the shape of the pants when in this pose",
+# "make sure the waist is being hugged by the pant waist"). Mapping: the pants' top edge (row 297) on the waist just above the
+# hip (1.283 m), the ankle band's bottom (row 650) on the ankle (0.114 m): 3.31 mm a pixel, which puts the traced top edge's
+# half width at 0.170 m, the body's waist + the cloth (it hugs). Under the belt the seat flares out at once to 0.21-0.24 m,
+# then runs nearly straight to the crotch; each leg's traced width is put round the body's own leg (the stance is the pose's),
+# the depth front to back is LEG_ROUND x the width (a round tube).
+WAIST_Y = 1.283           # the top edge: level all round, a 3 cm rolled waistband above the belt
+SASH_Y0, SASH_Y1 = 1.221, 1.254   # the belt: a straight 3.3 cm strap
+CROTCH_Y = 0.906          # traced
+HIP_HALF = [(0.906, 0.25), (0.94, 0.238), (0.98, 0.234), (1.02, 0.237), (1.06, 0.237), (1.10, 0.236), (1.14, 0.231),
+            (1.17, 0.22), (1.20, 0.208), (1.225, 0.19), (1.24, 0.17)]   # traced half width of the seat, belt to crotch
+LEG_WIDTH = [(0.114, 0.19), (0.16, 0.20), (0.18, 0.24), (0.2, 0.256), (0.25, 0.2648), (0.3, 0.2672), (0.35, 0.2632),
+             (0.4, 0.2652), (0.45, 0.252), (0.5, 0.2339), (0.55, 0.2308), (0.6, 0.232), (0.65, 0.2347), (0.7, 0.2341),
+             (0.75, 0.2357), (0.8, 0.2317), (0.85, 0.2254), (0.906, 0.23), (0.95, 0.232), (1.0, 0.222)]   # traced; the bottom 5 cm = the
+             # cuff band, the top (above the crotch) fills out to the seat so the cloth runs from the hip down in one line
+LEG_ROUND = 0.47
+LEG_INNER_X = 0.012       # the inside of each leg never crosses this near the middle
 CUFF_TOP = 0.165          # the gathered cuff band runs from the hem up to here; the leg's cloth laps over it
 HEM_GAP = 0.024           # the elastic hem's edge: how far off the ankle it rolls in
-HIP_GAP = [(0.90, 0.016), (1.00, 0.011), (1.08, 0.008), (1.25, 0.008)]   # snug over the hips and seat
+HIP_GAP = [(0.90, 0.012), (1.00, 0.009), (1.08, 0.007), (1.35, 0.007)]   # snug over the hips, seat and waist
 
 
 def pants_proxy_point(body, i):
@@ -608,10 +609,10 @@ def pants_proxy_point(body, i):
     d = Vector((p.x - c.x, 0.0, p.z - c.z))
     rb = d.length
     dirv = d / rb if rb > 1e-6 else Vector((side, 0, 0))
-    # the balloon's cross-section: an ellipse round the leg's centre line, out to OUTER_X at the side, LEG_DEPTH front and back
-    # (a little fuller at the front), as wide again on the inside before the flat inner wall cuts it
-    rx = max(0.02, table(OUTER_X, y) - side * c.x)
-    rz = table(LEG_DEPTH, y) * (1.05 if dirv.z > 0 else 1.0)
+    # the leg's cross-section: the traced width round the leg's centre line, LEG_ROUND of it front to back
+    w = table(LEG_WIDTH, y)
+    rx = w / 2
+    rz = w * LEG_ROUND
     dx, dz = side * dirv.x, dirv.z
     R = 1.0 / math.sqrt((dx / rx) ** 2 + (dz / max(rz, 0.02)) ** 2 + 1e-12)
     balloon = smooth01(PANTS_BOTTOM - 0.002, PANTS_BOTTOM + 0.014, y)  # the hem's edge rolls in round the ankle
@@ -622,7 +623,7 @@ def pants_proxy_point(body, i):
     return leg
 
 
-HIP_BOTTOM, HIP_TOP = 0.9, 1.225
+HIP_BOTTOM, HIP_TOP = 0.9, 1.33
 
 
 def hip_loft(body):
@@ -640,7 +641,12 @@ def hip_loft(body):
             # the bottom rings tuck in a little so the loft rounds off into the legs and the crotch panel
             r *= 1 - 0.1 * (1 - smooth01(HIP_BOTTOM, HIP_BOTTOM + 0.05, y))
             row.append(Vector((math.sin(th) * r, y, c.z + math.cos(th) * r)))
-        rows.append(row)
+        # as wide as the trace at its sides (never narrower than the body + the gap)
+        half = max(abs(v.x) for v in row)
+        k = max(1.0, table(HIP_HALF, y) / half) if y < HIP_HALF[-1][0] else 1.0
+        # and thinner front to back towards the bottom, down to the legs' depth, so the seat runs into the legs with no lip
+        kz = 1 - 0.14 * (1 - smooth01(HIP_BOTTOM, HIP_BOTTOM + 0.14, y))
+        rows.append([Vector((v.x * k, v.y, c.z + (v.z - c.z) * kz)) for v in row])
     # smooth the rings up and down (the outline jumps where the thighs come in)
     for _ in range(3):
         rows = [rows[0]] + [[(rows[j - 1][a] + rows[j][a] * 2 + rows[j + 1][a]) / 4 for a in range(ring)] for j in range(1, len(rows) - 1)] + [rows[-1]]
@@ -807,7 +813,7 @@ def pants_folds(body, p, n):
         # a few long drape folds down the thighs and shins, slanting outwards (the reference's big grey folds)
         env = smooth01(0.3, 0.42, y) * (1 - smooth01(0.86, 0.97, y))
         drape = 0.7 * math.sin(3 * th + 7.0 * (y - 0.3) + 0.6) + 0.3 * math.sin(5 * th - 5.0 * (y - 0.3) + 2.1)
-        d += 0.011 * env * drape * (0.55 + 0.45 * math.cos(th))
+        d += 0.007 * env * drape * (0.55 + 0.45 * math.cos(th))
         # the back of the knee bunches
         kn = math.exp(-((y - 0.66) / 0.05) ** 2) * max(0.0, -math.cos(th))
         d += 0.0025 * kn * math.sin(y * 2 * math.pi / 0.045)
@@ -969,7 +975,7 @@ def build_sash(sc, rig, body, pants):
     weights += [dict(hips) for _ in kv]
     # tails: two ribbons from under the knot, hanging nearly straight down side by side to about the crotch
     bones = []
-    for name, x0, x1, length, twist in (("L", kx - 0.009, -0.012, 0.27, -0.06), ("R", kx + 0.009, 0.011, 0.24, 0.08)):
+    for name, x0, x1, length, twist in (("L", kx - 0.009, -0.012, 0.31, -0.06), ("R", kx + 0.009, 0.011, 0.28, 0.08)):
         pts = []
         segs = 12
         # hanging straight down from the knot (as in the pictures), leaning out only as far as the cloth under it needs
