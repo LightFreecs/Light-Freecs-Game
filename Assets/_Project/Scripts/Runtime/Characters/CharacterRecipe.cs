@@ -85,6 +85,8 @@ namespace LightMMORPG.Characters
         public Expression expression = Expression.Serious;
 
         [Header("Outfit")]
+        [Tooltip("BaseMesh body: the Blender-made outfit worn over it (Resources/Outfits/<name>.bytes, e.g. \"KungFu\"); empty = the trunks only.")]
+        public string outfitModel = "";
         [Tooltip("BaseMesh body: colour of the trunks (the waistband takes outfitPrimary, the player slot colour).")]
         public Color trunksColor = new(0.17f, 0.18f, 0.27f);
         public OutfitType outfit = OutfitType.Gi;

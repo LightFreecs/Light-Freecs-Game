@@ -1466,3 +1466,63 @@ Owner: "lets work on adding liner art to the character model" — all three kind
   like SAO's bar), the aura fuse and the style tag; the guard, energy, stamina and surge bars and the target's guard bar are gone (Surge's
   countdown is still the gauge's outer ring; GUARD BREAK still shows centre screen; unaffordable abilities still dim). Knobs: the
   `HPPlate` rect / `LevelText` in `GameHud.BuildPlayer`.
+
+### 2026-11-29 — Overhaul T7: the first outfit (Turtleneck & Kung Fu Pants), modelled in Blender, with a cloth effect
+Owner: "make the first outfit" from three reference pictures (a navy long-sleeved turtleneck, baggy white kung fu pants tied with a black
+cloth sash and gathered at the ankles, black slip-on shoes): "a 3 piece outfit meaning shoes, pants, shirt", named after the real
+clothes, "should have clothes effect". Only the headless compile was checked (owner tests by hand); nothing played or seen in Unity.
+- **Blender** (`tools/outfit_blender.py`, run in the live Blender with player.blend open: `live()`, `pose("kick" | "stride" | "guard")`,
+  `cleanup()`; headless `blender --background ArtSource/Player/player.blend --python tools/outfit_blender.py -- build`). Builds in a scene
+  of its own ("Outfits": rest-pose copies `OF_Rig` / `OF_Body` of PlayerRig / PlayerBody, so player.blend is never touched), writes
+  `ArtSource/Outfits/outfits.blend` and `Resources/Outfits/KungFu.bytes`. `OF_Body` is shown as the game draws it (no trunks, the
+  covered skin left out). Every piece starts from the base body's own surface so it fits and skins like it:
+  - **Turtleneck** (navy 0.12 / 0.15 / 0.38): the body's torso (from 1.03 m, tucked in the pants) and arms (to 93 % of the forearm) copied,
+    lifted 6-11 mm along the normals (looser at the waist and forearm), the torso smoothed (a knit over the abs, not into them), folds
+    (crumple above the cuffs, the crook of the elbow, waist blousing); the rolled collar is a loft whose rings are ray-cast onto the
+    body's neck at each height (under the shirt's edge at the base, the inner wall, the roll over the top, the folded-down outer layer),
+    each collar vertex above 1.79 m anchored to the body vertex under it so it follows the game's neck fit (`FitNeck`). Weights: the body's.
+  - **Kung Fu Pants** (white 0.93 / 0.94 / 0.97): two leg balloons (the body's legs pushed onto circles round each leg's centre line:
+    `LEG_R` 5 cm at the cuff to 13 cm at the thigh, narrower on the inside), a seat/waist loft (`hip_loft`: rings of the body's convex
+    outline, hollows bridged, `HIP_GAP` cloth gap), a dropped-crotch panel down to 0.86 m; each voxel-remeshed alone (the remesher counts
+    overlaps as outside), unioned with the MANIFOLD boolean (EXACT returns nothing here) and remeshed again (`VOXEL` 11.5 mm), cut at the
+    waist (1.156 m front, 1.2 m back) and the cuffs (lower at the heel), the cut edges kept on their planes while smoothing; folds pushed
+    along the normals (`pants_folds`: cuff pleats, the crumple above the cuffs, long slanted drape folds, the back of the knee, pleats under
+    the sash). Weights: the leg balloons carry the body's leg weights out, the seat takes the body's own, the middle of the crotch hangs
+    from the hips (0.6) and both thighs; smoothed 6 rounds so the loose cloth bends softly. The shirt is pushed under the pants where it
+    would poke out (`tuck`). **Sash** (black): a band ray-cast onto the pants (1.098-1.142 m), a knot left of centre, two ribbon tails
+    (27 / 23.5 cm) on three cloth bones each.
+  - **Kung Fu Shoes** (black, sole dark grey): the feet puffed out (more round the toes so they melt into one toe box), voxel-remeshed
+    (7.5 mm), the opening cut along `shoe_edge` (heel 10.4 cm, down to 7.5 cm over the instep, the vamp covers the toes), the rim smoothed
+    onto that curve and tucked onto the foot; flat sole 4 mm under the foot.
+  - Cloth bones (`cloth_bones`, `CLOTH_PARAMS` = stiffness 1/s, damping 1/s, gravity, max angle): `Cloth.ThighL/R` (on the upper legs,
+    weighted up to 0.34 on the loose thigh cloth), `Cloth.ShinL/R` (on the lower legs from the knee, up to 0.62 on the shin balloon: the cuff
+    stays on the ankle), `Cloth.SashL0-2 / R0-2` (the tails). Checked in Blender: a high front kick, a back kick, arms overhead + a knee raise.
+  - Counts: Turtleneck 10.8k vertices, pants + sash 16.8k, shoes 4.4k; 36.6k of the body's 51.7k triangles are hidden under them.
+- **File** 'LOF1' (format in the tool's docstring): cloth bones, then pieces (name, slot top / bottom / feet, "covers the hips" flag, the
+  body triangles hidden under it, its parts: material key, sRGB colour, kind cloth / dark, mesh with 4 bones + weights a vertex, anchors).
+- **Game**: `Characters/OutfitModels.cs` loads / parses it (`EnsureLoaded` on the main thread next to `BaseBody.EnsureLoaded`; a missing
+  file logs once and the fighter keeps the trunks). `CharacterRecipe.outfitModel` ("" = trunks). The builder (`BaseMesh.cs`): the body
+  leaves out the hidden triangles and only emits the vertices still used (line-art coords follow); an outfit with pants drops the trunks
+  and waistband; each part is its own ToonLit slot (`outfit.<key>`, Cloth / Dark), reshaped by the body sliders through its weights'
+  body bones (`BaseBody.Part.BoneIndex`; the real ones incl. cloth bones in `SkinBones`), collar anchors add their body vertex's neck fit.
+  Cloth bones are bones 42+ of the SkinnedMeshRenderer (`GeneratedCharacter.ClothBones / ClothHeads / ClothTips`, bind poses after the 42),
+  children of their body bones; `CharacterRig` still gets the 42 only.
+- **Cloth effect** (`Characters/ClothSway.cs`, `[DefaultExecutionOrder(250)]`: after the poses at 200, before the face at 300): each frame
+  every cloth bone goes back to its bind rotation under its posed parent; its tip is a damped particle (fixed 120 Hz steps) pulled towards
+  the animated tip (`1 - exp(-stiffness dt)`), plus gravity, kept at the bone's length and within `MaxAngle` of the pose; the bone turns
+  to it. Bones that jump more than 0.75 m in a frame (respawn) snap. Visual only, nothing synced. `Strength` scales the cone (0 = rigid).
+- **Gear / plumbing**: `Gear.KungFuOutfit` = "outfit.kungfu" ("Turtleneck & Kung Fu Pants", `Model` "KungFu", `Pieces` Turtleneck / Kung Fu
+  Pants / Kung Fu Shoes, level 1, not a default: the Default outfit stays the trunks). `PlayerAppearance.ForPalette(palette, face, outfit)`
+  and `OutfitModel(loadout)`. Match: `PlayerIdentity.OutfitModel` from the synced `PlayerStats.LoadoutCode` (rebuilds when it changes; the
+  owner uses its saved loadout until the server's copy arrives, which is also what the prewarm builds). Menu: `MenuFighter.SetOutfit`
+  rebuilds in the background like a face change; the LOADOUT screen sets it with the first weapon (`ShowLoadoutWeapon`).
+- Test: `ProceduralCharacterTests.KungFuOutfit_ThreePiecesWithClothBones` (three pieces, cloth bones, valid weights / indices, within
+  the vertex budget at slider extremes, no trunks).
+- Tuning knobs: in `tools/outfit_blender.py` (then `live()`): the colours (NAVY / WHITE / SASH / SHOE / SOLE), `SHIRT_HEM`, `SLEEVE_END`,
+  `shirt_offset`, the collar (`COLLAR_*`, `gap_at`, the profile in `build_collar`), `LEG_R`, `HIP_GAP`, `CROTCH_Y`, `WAIST_Y`,
+  `PANTS_BOTTOM`, `VOXEL`, `pants_folds`, `SASH_Y0 / Y1` and the tails in `build_sash`, `shoe_edge`, `CLOTH_PARAMS` and the cloth weights
+  (`shin` / `thigh` in `build_pants`). In the game: `ClothSway` (`Step`, `SnapDistance`, `Strength`).
+- Not done / known limits: no Customize "Clothes" tab (the loadout's Outfit slot is the one place to pick it); pieces can't be mixed
+  across outfits yet (there is one outfit); the cloth bones don't collide with the legs (a cone limit instead), and the sash heads don't
+  move with the waist slider (the tails' vertices do); the shoulders bunch a little with the arms overhead (the body's own skinning);
+  the anatomy line strokes are under the clothes (hidden with the skin), the inner lines draw the folds; nothing was seen in Unity.

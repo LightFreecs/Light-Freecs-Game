@@ -34,8 +34,11 @@ namespace LightMMORPG.Core
         public float Damage = 1f;
         /// <summary>Weapons: guard damage multiplier (on top of the style's).</summary>
         public float GuardDamage = 1f;
-        /// <summary>Weapons: the blade's model (Resources/Weapons/&lt;Model&gt;.bytes, built in Blender); null = the placeholder blade.</summary>
+        /// <summary>Weapons: the blade's model (Resources/Weapons/&lt;Model&gt;.bytes, built in Blender); null = the placeholder blade.
+        /// Outfits: the clothes (Resources/Outfits/&lt;Model&gt;.bytes, built in Blender); null = the fighter's own trunks.</summary>
         public string Model;
+        /// <summary>Outfits: the pieces it's made of, by their real names (shown on the LOADOUT screen).</summary>
+        public string[] Pieces = Array.Empty<string>();
 
         // ---- styles ----
         /// <summary>Styles: which fighting style it is.</summary>
@@ -62,13 +65,14 @@ namespace LightMMORPG.Core
     /// <summary>
     /// The gear catalog (overhaul T5). The owner's T5 scope (2026-11-29): only what already exists (Fists, Sword, T4's four styles,
     /// the default outfit) plus one test piece, the Bokken. T6 built the battle-item system; its one item, the Stamina
-    /// Draught, went with stamina (owner, 2026-11-29), so there are no items yet. Outfits come in T7, more weapons in T8.
+    /// Draught, went with stamina (owner, 2026-11-29), so there are no items yet. T7's first outfit: the turtleneck and kung fu
+    /// pants; more weapons in T8.
     /// </summary>
     public static class Gear
     {
         public const string Fists = "fists", Sword = "sword", Bokken = "bokken";
         public const string Freestyle = "freestyle", Rushdown = "rushdown", Counter = "counter", Breaker = "breaker";
-        public const string DefaultOutfit = "outfit.default";
+        public const string DefaultOutfit = "outfit.default", KungFuOutfit = "outfit.kungfu";
 
         public const byte FistsCode = 0, SwordCode = 1, BokkenCode = 2;
 
@@ -108,7 +112,16 @@ namespace LightMMORPG.Core
             new()
             {
                 Id = DefaultOutfit, Kind = GearKind.Outfit, Name = "Default", IsDefault = true,
-                Description = "The fighter's own clothes. More outfits come later.",
+                Description = "The fighter's own clothes: training trunks.",
+            },
+            // overhaul T7's first outfit (owner's reference, 2026-11-29), modelled in Blender (tools/outfit_blender.py)
+            new()
+            {
+                Id = KungFuOutfit, Kind = GearKind.Outfit, Name = "Turtleneck & Kung Fu Pants", Model = "KungFu",
+                Pieces = new[] { "Turtleneck", "Kung Fu Pants", "Kung Fu Shoes" },
+                Description = "A navy turtleneck, baggy white kung fu pants tied with a black cloth sash, and black kung fu shoes. "
+                    + "The sash tails and the loose pant legs swing as you move.",
+                Tags = new[] { "Turtleneck", "Kung fu pants", "Kung fu shoes" },
             },
         };
 

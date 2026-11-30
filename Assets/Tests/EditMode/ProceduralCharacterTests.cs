@@ -206,5 +206,35 @@ namespace LightMMORPG.Tests
             Assert.AreEqual((int)CharacterBone.RightToes, CharacterBones.Side(CharacterBone.LeftToes, 1));
             Assert.AreEqual((int)CharacterBone.RightLittleIntermediate, CharacterBones.Side(CharacterBone.LeftLittleIntermediate, 1));
         }
+
+        [Test]
+        public void KungFuOutfit_ThreePiecesWithClothBones([Values(-1f, 1f)] float v)
+        {
+            OutfitModels.EnsureLoaded("KungFu");
+            var model = OutfitModels.Get("KungFu");
+            Assert.IsNotNull(model, "Resources/Outfits/KungFu.bytes");
+            CollectionAssert.AreEqual(new[] { "Turtleneck", "Kung Fu Pants", "Kung Fu Shoes" }, System.Array.ConvertAll(model.Pieces, p => p.Name));
+            Assert.Greater(model.ClothBones.Length, 0);
+            var r = CharacterPresets.Hero();
+            r.outfitModel = "KungFu";
+            r.bulk = r.muscle = r.waist = r.shoulderWidth = 1f + 0.1f * v;
+            var g = ProceduralCharacterBuilder.GenerateData(r);
+            Assert.Less(g.VertexCount, ProceduralCharacterBuilder.VertexBudget, "vertex budget");
+            Assert.AreEqual(model.ClothBones.Length, g.ClothBones.Length);
+            int bones = CharacterBones.Count + g.ClothBones.Length;
+            for (int i = 0; i < g.VertexCount; i++)
+            {
+                var w = g.Weights[i];
+                Assert.That(w.boneIndex0, Is.InRange(0, bones - 1));
+                Assert.AreEqual(1f, w.weight0 + w.weight1 + w.weight2 + w.weight3, 1e-3f);
+                Assert.IsFalse(float.IsNaN(g.Positions[i].x + g.Positions[i].y + g.Positions[i].z));
+            }
+            Assert.IsTrue(g.Slots.Exists(s => s.Key == "outfit.Turtleneck"));
+            Assert.IsTrue(g.Slots.Exists(s => s.Key == "outfit.KungFuPants"));
+            Assert.IsTrue(g.Slots.Exists(s => s.Key == "outfit.KungFuShoes"));
+            Assert.IsFalse(g.Slots.Exists(s => s.Key == "trunks"), "the pants replace the trunks");
+            foreach (var list in g.Triangles)
+                foreach (int idx in list) Assert.That(idx, Is.InRange(0, g.VertexCount - 1));
+        }
     }
 }

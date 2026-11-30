@@ -26,6 +26,11 @@ namespace LightMMORPG.Characters
             public byte[] BoneIndex;
             public float[] Weights;
             public int[] Triangles;
+            /// <summary>Outfit parts (<see cref="OutfitModels"/>): the bones the mesh is skinned to (42+ = the outfit's cloth bones);
+            /// <see cref="BoneIndex"/> then holds their body bones, for the body sliders. Null = <see cref="BoneIndex"/>.</summary>
+            public byte[] SkinBones;
+            /// <summary>Outfit parts: a body vertex whose neck fit each vertex follows (the turtleneck's collar), -1 none. Null = none.</summary>
+            public int[] Anchors;
             public int VertexCount => Positions.Length;
         }
 

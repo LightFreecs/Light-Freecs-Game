@@ -39,6 +39,8 @@ namespace LightMMORPG.Menu
         private FaceCustomization _face, _builtFace;
         private System.Threading.Tasks.Task<ProceduralCharacterBuilder.GeneratedCharacter> _job;
         private FaceCustomization _jobFace;
+        // the outfit model worn ("" = the trunks), the one built and the one being built
+        private string _outfit = "", _builtOutfit = "", _jobOutfit = "";
         private Mesh _previewMesh;
         private Texture2D _previewFace;
         private Texture2D _previewShadow;
@@ -67,6 +69,16 @@ namespace LightMMORPG.Menu
             sword = VFX.SwordVisual.For(this);
             if (blade) sword.SetModel(weapon.Model);
             sword.SetDrawn(blade);
+        }
+
+        /// <summary>
+        /// The outfit the fighter wears (overhaul T7: the loadout's, the LOADOUT screen): rebuilds the hero in the background
+        /// like a face change. Null / the default outfit = the trunks.
+        /// </summary>
+        public void SetOutfit(Core.GearData outfit)
+        {
+            _outfit = outfit != null && outfit.Kind == Core.GearKind.Outfit && !string.IsNullOrEmpty(outfit.Model) ? outfit.Model : "";
+            if (_job == null && (!Same(_face, _builtFace) || _outfit != _builtOutfit)) StartJob();
         }
 
         /// <summary>Shows the anime flame aura in the chosen aura colour (Customize: while the Body tab with the aura colours is open).</summary>
@@ -103,7 +115,7 @@ namespace LightMMORPG.Menu
         {
             _face = face.Sanitized();
             SetAuraColor(PlayerAppearance.AuraColor(_face.auraColor));
-            if (_job == null && !Same(_face, _builtFace)) StartJob();
+            if (_job == null && (!Same(_face, _builtFace) || _outfit != _builtOutfit)) StartJob();
         }
 
         // the aura colour needs no new hero: it only recolours the aura, shell and sparkles
@@ -123,7 +135,8 @@ namespace LightMMORPG.Menu
         private void StartJob()
         {
             _jobFace = _face;
-            _job = ProceduralCharacterBuilder.GenerateAsync(PlayerAppearance.ForPalette(_palette, _jobFace));
+            _jobOutfit = _outfit;
+            _job = ProceduralCharacterBuilder.GenerateAsync(PlayerAppearance.ForPalette(_palette, _jobFace, _jobOutfit));
         }
 
         private void Update()
@@ -140,7 +153,7 @@ namespace LightMMORPG.Menu
                 _previewFace.Apply(true, false);
                 gen.Face = _previewFace;
             }
-            var hero = ProceduralCharacterBuilder.Build(PlayerAppearance.ForPalette(_palette, _jobFace), gen);
+            var hero = ProceduralCharacterBuilder.Build(PlayerAppearance.ForPalette(_palette, _jobFace, _jobOutfit), gen);
             hero.transform.SetParent(transform, false);
             if (_hero != null) Destroy(_hero);
             if (_previewMesh != null) Destroy(_previewMesh);
@@ -156,7 +169,8 @@ namespace LightMMORPG.Menu
             _hero = hero;
             _rig = hero.GetComponent<CharacterRig>();
             _builtFace = _jobFace;
-            if (!Same(_face, _builtFace)) StartJob();
+            _builtOutfit = _jobOutfit;
+            if (!Same(_face, _builtFace) || _outfit != _builtOutfit) StartJob();
         }
 
         private void OnDestroy()
@@ -172,7 +186,8 @@ namespace LightMMORPG.Menu
         {
             _palette = palette;
             _face = _builtFace = PlayerAppearance.Load();
-            var recipe = PlayerAppearance.ForPalette(palette, _face);
+            _outfit = _builtOutfit = PlayerAppearance.OutfitModel(Accounts.AccountStore.Instance.Loadout);
+            var recipe = PlayerAppearance.ForPalette(palette, _face, _outfit);
             var hero = ProceduralCharacterBuilder.Build(recipe);
             hero.transform.SetParent(transform, false);
             _hero = hero;

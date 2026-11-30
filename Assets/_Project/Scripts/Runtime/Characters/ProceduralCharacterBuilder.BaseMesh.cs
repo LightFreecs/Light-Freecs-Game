@@ -174,25 +174,52 @@ namespace LightMMORPG.Characters
                 return new Vector3(p.x * k, p.y, _bb.NeckZ + dz * k);
             }
 
-            private void EmitBasePart(BaseBody.Part part, int slot, bool neck)
+            /// <summary>
+            /// Emits a baked part into the mesh, reshaped by the body sliders. <paramref name="neck"/>: fit the neck tube to the
+            /// head (<see cref="FitNeck"/>). <paramref name="hidden"/>: triangles left out (under clothes); only the vertices still
+            /// used are emitted. Outfit parts follow their anchors' neck fit and skin to their own bones (cloth bones included).
+            /// Returns each vertex's index in the mesh (-1 = left out).
+            /// </summary>
+            private int[] EmitBasePart(BaseBody.Part part, int slot, bool neck, bool[] hidden = null)
             {
-                int start = _buf.Positions.Count, n = part.VertexCount;
+                int n = part.VertexCount;
+                var tri = part.Triangles;
+                var used = new bool[n];
+                for (int t = 0; t < tri.Length / 3; t++)
+                {
+                    if (hidden != null && t < hidden.Length && hidden[t]) continue;
+                    used[tri[3 * t]] = used[tri[3 * t + 1]] = used[tri[3 * t + 2]] = true;
+                }
                 var pos = new Vector3[n];
+                var body = _bb.Body;
                 for (int v = 0; v < n; v++)
                 {
+                    if (!used[v]) continue;
                     Vector3 p = Deform(part.Positions[v], part, v);
-                    pos[v] = neck ? FitNeck(p) : p;
+                    if (neck) p = FitNeck(p);
+                    else if (part.Anchors != null && part.Anchors[v] >= 0 && part.Anchors[v] < body.VertexCount)
+                    {
+                        // the collar rides on the body's neck: it moves as the neck fit moves the body vertex under it
+                        int a = part.Anchors[v];
+                        Vector3 q = Deform(body.Positions[a], body, a);
+                        p += FitNeck(q) - q;
+                    }
+                    pos[v] = p;
                 }
                 var nrm = new Vector3[n];
-                var tri = part.Triangles;
-                for (int i = 0; i < tri.Length; i += 3)
+                for (int t = 0; t < tri.Length / 3; t++)
                 {
-                    int a = tri[i], b = tri[i + 1], c = tri[i + 2];
+                    if (hidden != null && t < hidden.Length && hidden[t]) continue;
+                    int a = tri[3 * t], b = tri[3 * t + 1], c = tri[3 * t + 2];
                     Vector3 f = Vector3.Cross(pos[b] - pos[a], pos[c] - pos[a]);
                     nrm[a] += f; nrm[b] += f; nrm[c] += f;
                 }
+                var map = new int[n];
+                var bones = part.SkinBones ?? part.BoneIndex;
                 for (int v = 0; v < n; v++)
                 {
+                    if (!used[v]) { map[v] = -1; continue; }
+                    map[v] = _buf.Positions.Count;
                     int o = v * 4;
                     _buf.Positions.Add(pos[v]);
                     _buf.Normals.Add(nrm[v].sqrMagnitude > 1e-20f ? nrm[v].normalized : Vector3.up);
@@ -203,39 +230,78 @@ namespace LightMMORPG.Characters
                     _buf.Weights.Add(sum > 0f
                         ? new BoneWeight
                         {
-                            boneIndex0 = part.BoneIndex[o], weight0 = w[o] * inv, boneIndex1 = part.BoneIndex[o + 1], weight1 = w[o + 1] * inv,
-                            boneIndex2 = part.BoneIndex[o + 2], weight2 = w[o + 2] * inv, boneIndex3 = part.BoneIndex[o + 3], weight3 = w[o + 3] * inv,
+                            boneIndex0 = bones[o], weight0 = w[o] * inv, boneIndex1 = bones[o + 1], weight1 = w[o + 1] * inv,
+                            boneIndex2 = bones[o + 2], weight2 = w[o + 2] * inv, boneIndex3 = bones[o + 3], weight3 = w[o + 3] * inv,
                         }
                         : new BoneWeight { boneIndex0 = (int)B.Hips, weight0 = 1f });
                 }
                 var list = _buf.Slot(slot);
-                for (int i = 0; i < tri.Length; i++) list.Add(start + tri[i]);
+                for (int t = 0; t < tri.Length / 3; t++)
+                {
+                    if (hidden != null && t < hidden.Length && hidden[t]) continue;
+                    list.Add(map[tri[3 * t]]); list.Add(map[tri[3 * t + 1]]); list.Add(map[tri[3 * t + 2]]);
+                }
+                return map;
             }
+
+            /// <summary>The recipe's outfit (<see cref="CharacterRecipe.outfitModel"/>), or null (the trunks only).</summary>
+            private OutfitModels.Model WornOutfit => _outfitModel ??= OutfitModels.Get(_r.outfitModel);
+            private OutfitModels.Model _outfitModel;
 
             private void MeshBody()
             {
-                _bodyLineStart = _buf.Positions.Count;
-                EmitBasePart(_bb.Body, Slot("skin", _r.skinTone, SlotKind.Skin), true);
+                // the skin under the clothes isn't drawn (it can't poke through them, and it's cheaper)
+                bool[] hidden = null;
+                if (WornOutfit != null)
+                {
+                    hidden = new bool[_bb.Body.Triangles.Length / 3];
+                    foreach (var piece in WornOutfit.Pieces)
+                        foreach (int t in piece.HiddenBodyTriangles)
+                            if ((uint)t < (uint)hidden.Length) hidden[t] = true;
+                }
+                var map = EmitBasePart(_bb.Body, Slot("skin", _r.skinTone, SlotKind.Skin), true, hidden);
                 // line art (ToonLit's line map): each body vertex keeps where it is on the base mesh as modelled, so the
                 // anatomy strokes stay on the same skin whatever the body sliders do; w = how much the arms move it
                 var part = _bb.Body;
-                _bodyLine = new Vector4[part.VertexCount];
+                _bodyLineStart = -1;
+                int count = 0;
                 for (int v = 0; v < part.VertexCount; v++)
                 {
+                    if (map[v] < 0) continue;
+                    if (_bodyLineStart < 0) _bodyLineStart = map[v];
+                    count++;
+                }
+                _bodyLine = new Vector4[count];
+                for (int v = 0; v < part.VertexCount; v++)
+                {
+                    if (map[v] < 0) continue;
                     float arm = 0f;
                     for (int k = 0; k < 4; k++)
                         if (part.Weights[v * 4 + k] > 0f && IsArm(part.BoneIndex[v * 4 + k])) arm += part.Weights[v * 4 + k];
                     Vector3 p = part.Positions[v];
-                    _bodyLine[v] = new Vector4(p.x, p.y, p.z, Mathf.Clamp01(arm));
+                    _bodyLine[map[v] - _bodyLineStart] = new Vector4(p.x, p.y, p.z, Mathf.Clamp01(arm));
                 }
+                if (count == 0) _bodyLine = null;
             }
 
-            /// <summary>Trunks (never come off) + waistband in the player slot colour.</summary>
+            /// <summary>Trunks + waistband in the player slot colour (they come off under an outfit's pants), then the outfit.</summary>
             private void Trunks()
             {
-                EmitBasePart(_bb.Trunks, Slot("trunks", _r.trunksColor, SlotKind.Cloth), false);
-                EmitBasePart(_bb.Band, Slot("waistband", _r.outfitPrimary, SlotKind.Cloth), false);
+                var outfit = WornOutfit;
+                if (outfit == null || !outfit.CoversHips)
+                {
+                    EmitBasePart(_bb.Trunks, Slot("trunks", _r.trunksColor, SlotKind.Cloth), false);
+                    EmitBasePart(_bb.Band, Slot("waistband", _r.outfitPrimary, SlotKind.Cloth), false);
+                }
+                if (outfit == null) return;
+                foreach (var piece in outfit.Pieces)
+                    foreach (var part in piece.Parts)
+                        EmitBasePart(part.Mesh, Slot("outfit." + part.Key, part.Color, part.Kind == 1 ? SlotKind.Dark : SlotKind.Cloth), false);
+                _clothBones = outfit.ClothBones;
             }
+
+            /// <summary>The outfit's cloth bones (after the 42 body bones), null when there are none.</summary>
+            private OutfitModels.ClothBone[] _clothBones;
         }
     }
 }

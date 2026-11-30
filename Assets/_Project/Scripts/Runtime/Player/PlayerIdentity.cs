@@ -12,7 +12,8 @@ namespace LightMMORPG.Player
     /// Per-player name + fighter palette (0 orange, 1 blue, 2 green, 3 purple). The server assigns the lowest free
     /// palette slot on spawn and a "Player N (Colour)" name; a signed-in owner replaces it with its account name. <see cref="All"/> lists every spawned player on this machine (lock-on, HUD, scoreboard).
     /// The owner sends its saved face choices (<see cref="PlayerAppearance"/>, from the menu's Customize screen) to the
-    /// server, which clamps them and syncs them to everyone in <see cref="Face"/>.
+    /// server, which clamps them and syncs them to everyone in <see cref="Face"/>. The fighter wears its loadout's outfit
+    /// (<see cref="Combat.PlayerStats.LoadoutCode"/>, validated by the server), rebuilt when that arrives.
     /// </summary>
     public sealed class PlayerIdentity : NetworkBehaviour
     {
@@ -29,6 +30,8 @@ namespace LightMMORPG.Player
         [SerializeField] private ProceduralCharacter _character;
 
         public PlayerMotor Motor { get; private set; }
+        /// <summary>The outfit model the fighter wears ("" = the trunks), from the synced loadout.</summary>
+        public string OutfitModel { get; private set; } = "";
         public int ClientId => Owner != null ? Owner.ClientId : -1;
 
         private static readonly string[] PaletteNames = { "Orange", "Blue", "Green", "Purple" };
@@ -38,6 +41,13 @@ namespace LightMMORPG.Player
             Motor = GetComponent<PlayerMotor>();
             PaletteIndex.OnChange += (_, next, _) => ApplyPalette(next);
             Face.OnChange += (_, _, _) => ApplyPalette(PaletteIndex.Value);
+            var stats = GetComponent<Combat.PlayerStats>();
+            if (stats != null)
+                stats.LoadoutCode.OnChange += (_, next, _) =>
+                {
+                    OutfitModel = PlayerAppearance.OutfitModel(Core.Loadout.Decode(next));
+                    ApplyPalette(PaletteIndex.Value);
+                };
         }
 
         public override void OnStartNetwork()
@@ -68,6 +78,11 @@ namespace LightMMORPG.Player
 
         public override void OnStartClient()
         {
+            var stats = GetComponent<Combat.PlayerStats>();
+            if (stats != null && !string.IsNullOrEmpty(stats.LoadoutCode.Value))
+                OutfitModel = PlayerAppearance.OutfitModel(Core.Loadout.Decode(stats.LoadoutCode.Value));
+            else if (IsOwner)   // until the server's copy arrives, the owner wears its own (the prewarmed build)
+                OutfitModel = PlayerAppearance.OutfitModel(Accounts.AccountStore.Instance.Loadout);
             ApplyPalette(PaletteIndex.Value);
             if (!IsOwner) return;
             CmdSetFace(PlayerAppearance.ToJson(PlayerAppearance.Load()));
@@ -96,10 +111,13 @@ namespace LightMMORPG.Player
         private static void PrewarmCharacters()
         {
             if (Application.isBatchMode) return;
-            // the local player's own face on every palette (the server picks the palette)
+            // the local player's own face and outfit on every palette (the server picks the palette)
             var face = PlayerAppearance.Load();
+            string outfit = "";
+            try { outfit = PlayerAppearance.OutfitModel(Accounts.AccountStore.Instance.Loadout); }
+            catch (Exception e) { Debug.LogWarning("[Identity] No loadout for the prewarm: " + e.Message); }
             var list = new List<CharacterRecipe>();
-            for (int i = 0; i < CharacterPresets.PaletteCount; i++) list.Add(PlayerAppearance.ForPalette(i, face));
+            for (int i = 0; i < CharacterPresets.PaletteCount; i++) list.Add(PlayerAppearance.ForPalette(i, face, outfit));
             ProceduralCharacterBuilder.Prewarm(list);
         }
 
@@ -116,10 +134,10 @@ namespace LightMMORPG.Player
             }
             // meshes only where something renders them (not on a dedicated server)
             if (_character == null || !IsClientStarted) return;
-            string key = index + "|" + Face.Value;
+            string key = index + "|" + Face.Value + "|" + OutfitModel;
             if (_builtKey == key) return;
             _builtKey = key;
-            _character.GenerateForPalette(index, PlayerAppearance.FromJson(Face.Value));
+            _character.GenerateForPalette(index, PlayerAppearance.FromJson(Face.Value), OutfitModel);
         }
     }
 }

@@ -204,12 +204,13 @@ namespace LightMMORPG.Menu
 
         private void OnDestroyLoadout() => Store.Changed -= OnStoreChangedLoadout;
 
-        /// <summary>The menu fighter holds the loadout's first weapon (nothing in hand for the fists).</summary>
+        /// <summary>The menu fighter holds the loadout's first weapon (nothing in hand for the fists) and wears its outfit.</summary>
         private void ShowLoadoutWeapon()
         {
             if (_fighter == null) return;
             var l = _loadout ?? Store.Loadout;
             _fighter.SetWeapon(l.GearAt(GearKind.Weapon, 0));
+            _fighter.SetOutfit(l.GearAt(GearKind.Outfit, 0));
         }
 
         // ---------------- choosing ----------------
@@ -291,7 +292,7 @@ namespace LightMMORPG.Menu
                 t.Sel.OnGlow?.Invoke(t.Sel.Glow);
             }
             _loPoolNote.text = _loKind == GearKind.Item ? "No battle items yet: they come with the in-match hotbar."
-                : _loKind == GearKind.Outfit ? "More outfits come later."
+                : _loKind == GearKind.Outfit ? "Each outfit is a full set: top, pants and shoes · more come later"
                 : "Locked gear unlocks by level · in Training everything is unlocked";
             WireLoadoutNavigation(n);
             UpdateLoadoutDescription(true);

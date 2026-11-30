@@ -323,7 +323,19 @@ namespace LightMMORPG.Characters
             return recipe;
         }
 
-        /// <summary>The palette's hero wearing these face choices.</summary>
-        public static CharacterRecipe ForPalette(int palette, FaceCustomization f) => Apply(CharacterPresets.ForPalette(palette), f);
+        /// <summary>The palette's hero wearing these face choices (and the outfit model, "" = the trunks).</summary>
+        public static CharacterRecipe ForPalette(int palette, FaceCustomization f, string outfitModel = "")
+        {
+            var r = Apply(CharacterPresets.ForPalette(palette), f);
+            r.outfitModel = outfitModel ?? "";
+            return r;
+        }
+
+        /// <summary>The outfit model a loadout wears ("" = the trunks: the default outfit, an empty slot, or no loadout).</summary>
+        public static string OutfitModel(Core.Loadout loadout)
+        {
+            var g = loadout != null ? Core.Gear.Get(loadout.outfit) : null;
+            return g != null && g.Kind == Core.GearKind.Outfit && !string.IsNullOrEmpty(g.Model) ? g.Model : "";
+        }
     }
 }

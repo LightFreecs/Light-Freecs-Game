@@ -55,6 +55,10 @@ namespace LightMMORPG.Characters
             public int VertexCount => Positions.Length;
             public List<SlotDef> Slots;
             public Vector3[] BonePositions;
+            /// <summary>The outfit's cloth bones (bone indices <see cref="CharacterBones.Count"/> + j in the mesh's weights; null =
+            /// none): their data, and their bind head / tip positions (scaled like <see cref="BonePositions"/>).</summary>
+            public OutfitModels.ClothBone[] ClothBones;
+            public Vector3[] ClothHeads, ClothTips;
             public float Height;
             public Vector3 ArmDirL, ArmDirR, PalmL, PalmR;
             public Texture2D Face;
@@ -97,6 +101,7 @@ namespace LightMMORPG.Characters
         {
             ToonEyeLayers.EnsureLoaded();
             BaseBody.EnsureLoaded();
+            OutfitModels.EnsureLoaded(recipe.outfitModel);
             var copy = recipe.Clone();
             return System.Threading.Tasks.Task.Run(() => GenerateData(copy));
         }
@@ -115,11 +120,35 @@ namespace LightMMORPG.Characters
                 t.localPosition = gen.BonePositions[i] - (parent < 0 ? Vector3.zero : gen.BonePositions[parent]);
                 bones[i] = t;
             }
+            // the outfit's cloth bones, children of body bones (or of each other), swung by ClothSway
+            Transform[] cloth = null;
+            int nc = gen.ClothBones?.Length ?? 0;
+            if (nc > 0)
+            {
+                cloth = new Transform[nc];
+                for (int j = 0; j < nc; j++)
+                {
+                    int parent = gen.ClothBones[j].Parent;
+                    Transform pt = parent < bones.Length ? bones[parent] : cloth[parent - bones.Length];
+                    Vector3 pp = parent < bones.Length ? gen.BonePositions[parent] : gen.ClothHeads[parent - bones.Length];
+                    var t = new GameObject(gen.ClothBones[j].Name).transform;
+                    t.SetParent(pt, false);
+                    t.localPosition = gen.ClothHeads[j] - pp;
+                    cloth[j] = t;
+                }
+            }
             var bodyGo = new GameObject("Body");
             bodyGo.transform.SetParent(root.transform, false);
             var smr = bodyGo.AddComponent<SkinnedMeshRenderer>();
             smr.sharedMesh = gen.Mesh;
-            smr.bones = bones;
+            if (cloth == null) smr.bones = bones;
+            else
+            {
+                var all = new Transform[bones.Length + nc];
+                bones.CopyTo(all, 0);
+                cloth.CopyTo(all, bones.Length);
+                smr.bones = all;
+            }
             smr.rootBone = bones[(int)B.Hips];
             var mats = new Material[gen.Slots.Count];
             int faceSlot = -1;
@@ -142,6 +171,12 @@ namespace LightMMORPG.Characters
             rig.ApplyRestPose();
             if (gen.FaceRig != null && faceSlot >= 0)
                 root.AddComponent<ToonFaceAnimator>().Init(smr, faceSlot, gen.FaceRig, bones[(int)B.Head], gen.HeadUnitOrigin, gen.HeadUnitScale);
+            if (cloth != null)
+            {
+                var tips = new Vector3[nc];
+                for (int j = 0; j < nc; j++) tips[j] = gen.ClothTips[j] - gen.ClothHeads[j];   // bind: no rotation, local = world offset
+                root.AddComponent<ClothSway>().Init(cloth, tips, gen.ClothBones);
+            }
             return root;
         }
 
@@ -151,6 +186,7 @@ namespace LightMMORPG.Characters
             if (Cache.TryGetValue(key, out var g) && g.Mesh != null && g.Face != null) return g;
             ToonEyeLayers.EnsureLoaded();
             BaseBody.EnsureLoaded();
+            OutfitModels.EnsureLoaded(recipe.outfitModel);
             System.Threading.Tasks.Task<GeneratedCharacter> pending;
             lock (Pending) Pending.TryGetValue(key, out pending);
             g = pending != null ? pending.Result : GenerateData(recipe);
@@ -169,6 +205,7 @@ namespace LightMMORPG.Characters
             BaseBody.EnsureLoaded();        // and the baked base body
             foreach (var r in recipes)
             {
+                OutfitModels.EnsureLoaded(r.outfitModel);   // main thread: the outfit's baked meshes
                 string key = r.CacheKey();
                 if (Cache.ContainsKey(key)) continue;
                 var copy = r.Clone();
@@ -199,6 +236,7 @@ namespace LightMMORPG.Characters
         {
             ToonEyeLayers.EnsureLoaded();
             BaseBody.EnsureLoaded();
+            OutfitModels.EnsureLoaded(recipe.outfitModel);
             var g = GenerateData(recipe);
             Upload(g);
             return g;
@@ -242,8 +280,10 @@ namespace LightMMORPG.Characters
             mesh.boneWeights = g.Weights;
             mesh.subMeshCount = g.Triangles.Length;
             for (int i = 0; i < g.Triangles.Length; i++) mesh.SetTriangles(g.Triangles[i], i, false);
-            var bind = new Matrix4x4[g.BonePositions.Length];
-            for (int i = 0; i < bind.Length; i++) bind[i] = Matrix4x4.Translate(-g.BonePositions[i]);
+            int nb = g.BonePositions.Length, nc = g.ClothBones?.Length ?? 0;
+            var bind = new Matrix4x4[nb + nc];
+            for (int i = 0; i < nb; i++) bind[i] = Matrix4x4.Translate(-g.BonePositions[i]);
+            for (int j = 0; j < nc; j++) bind[nb + j] = Matrix4x4.Translate(-g.ClothHeads[j]);
             mesh.bindposes = bind;
             mesh.RecalculateBounds();
             g.Mesh = mesh;
@@ -1340,6 +1380,18 @@ namespace LightMMORPG.Characters
                 for (int i = 0; i < pos.Count; i++) pos[i] *= s;
                 var bones = new Vector3[_p.Length];
                 for (int i = 0; i < bones.Length; i++) bones[i] = _p[i] * s;
+                Vector3[] clothHeads = null, clothTips = null;
+                if (_clothBones != null && _clothBones.Length > 0)
+                {
+                    clothHeads = new Vector3[_clothBones.Length];
+                    clothTips = new Vector3[_clothBones.Length];
+                    for (int j = 0; j < _clothBones.Length; j++)
+                    {
+                        // the leg / hip bones they hang from don't move with the sliders, so the baked heads still fit
+                        clothHeads[j] = _clothBones[j].Head * s;
+                        clothTips[j] = _clothBones[j].Tip * s;
+                    }
+                }
 
                 while (_buf.Triangles.Count < _slots.Count) _buf.Triangles.Add(new List<int>());
                 var faceCoords = new Vector4[pos.Count];
@@ -1356,6 +1408,7 @@ namespace LightMMORPG.Characters
                     Positions = pos.ToArray(), Normals = _buf.Normals.ToArray(), Uvs = _buf.Uvs.ToArray(), Weights = _buf.Weights.ToArray(),
                     Triangles = _buf.Triangles.GetRange(0, _slots.Count).ToArray(),
                     Slots = new List<SlotDef>(_slots), BonePositions = bones, Height = _r.height,
+                    ClothBones = clothHeads != null ? _clothBones : null, ClothHeads = clothHeads, ClothTips = clothTips,
                     ArmDirL = _armDirL, ArmDirR = _armDirR, PalmL = _palmL, PalmR = _palmR, Aura = _r.auraColor,
                 };
             }

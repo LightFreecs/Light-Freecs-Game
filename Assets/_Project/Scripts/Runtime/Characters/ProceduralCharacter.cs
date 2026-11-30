@@ -45,10 +45,10 @@ namespace LightMMORPG.Characters
         }
 
         /// <summary>The palette's hero with a player's face choices (eye style + Toon Head sliders).</summary>
-        public CharacterRig GenerateForPalette(int paletteIndex, FaceCustomization face)
+        public CharacterRig GenerateForPalette(int paletteIndex, FaceCustomization face, string outfitModel = "")
         {
             _presetIndex = paletteIndex;
-            return Generate(PlayerAppearance.ForPalette(paletteIndex, face));
+            return Generate(PlayerAppearance.ForPalette(paletteIndex, face, outfitModel));
         }
 
         public CharacterRig Generate(CharacterRecipe recipe)

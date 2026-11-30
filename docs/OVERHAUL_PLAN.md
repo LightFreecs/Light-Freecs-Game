@@ -193,6 +193,13 @@ whatever the owner reports as clunky after playing T1-T6.
   `ARCHITECTURE.md` Status 2026-11-29 (T6).
 - **2026-11-29, owner: stamina and Winded removed entirely** (T1's stamina, the Stamina Draught from T6, every stamina cost in T3 / T4),
   and the HUD trimmed to the power gauge, HP (with an SAO-style "LV" plate) and the aura. Details: `ARCHITECTURE.md` Status 2026-11-29.
-- T7 Outfits: not started
+- T7 Outfits: **first outfit done 2026-11-29** (owner: "make the first outfit", from their reference pictures; the other 2-3 later):
+  **Turtleneck & Kung Fu Pants** (`outfit.kungfu`, level 1, not a default), three pieces, each modelled in Blender on the base body
+  (`tools/outfit_blender.py` -> `ArtSource/Outfits/outfits.blend`, `Resources/Outfits/KungFu.bytes`): a navy **Turtleneck** (rolled
+  collar), white baggy **Kung Fu Pants** (dropped crotch, elastic ankle cuffs, folds) with a black cloth sash, black **Kung Fu Shoes**
+  (cloth slip-ons). Cloth effect: spring cloth bones (`Characters/ClothSway.cs`) swing the sash tails and the loose cloth of the shins and
+  thighs. Worn in the menu and in matches (synced through the loadout); picked on LOADOUT -> Outfit (no Customize "Clothes" tab yet: the
+  loadout is the one place). **To try it**: main menu -> LOADOUT -> the Outfit slot -> Turtleneck & Kung Fu Pants. Details:
+  `ARCHITECTURE.md` Status 2026-11-29 (T7).
 - T8 Weapons: not started
 - T9 Movement polish: not started
