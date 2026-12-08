@@ -47,6 +47,9 @@ burns the usage limit. So:
   `javascript_tool` numbers (`__bench.limbs`, `scan`) first; take a screenshot only when the look itself is the question,
   at `scale: 0.5`. Blender `look` with `max_size` 512 or less. Don't re-screenshot to confirm a small change.
 - **Batch:** several independent reads/greps go in one message; several bench actions go in one `browser_batch`.
+- **Bench HTML has giant one-line blobs** (body-bench line 1850 = 600 KB of mesh data, aura-bench line 914 = 410 KB,
+  the eye/face/head benches 30–70 KB lines). A plain `grep` that hits one dumps it all: use `grep -n -o ".\{0,80\}word.\{0,80\}"`
+  or pipe through `cut -c1-200`, and Read benches with offset/limit that skip those lines.
 - **Cap shell output:** pipe long logs through `grep`/`tail`; for the Unity log only search for `error CS`.
 
 ## Project notes
