@@ -24,7 +24,7 @@ next one when a task is pushed; a task session doesn't start other sessions.
 - Only the headless compile check (`docs/ARCHITECTURE.md`, "Compile check"). The owner tests by hand.
 - **Commit and push `main` at every compile-clean milestone**, not only at the end, so the owner can test what's done even if
   usage runs out mid-task. Running low: stop at a clean point, commit, push, and write what's left under the task here.
-- At the end: tick the task under "Status" below, add a dated note to the bottom of `docs/HISTORY.md` with the tuning knobs
+- At the end: tick the task under "Status" below, add a dated note with `python tools/history_add.py` with the tuning knobs
   (where + what), commit, push, and send the phone notification.
 - Keep the existing rules unless a task changes them (`docs/ARCHITECTURE.md` "Gameplay rules", `docs/COMBAT_PLAN.md`).
   Names already taken: "Exhaustion" is the aura-reserve debuff, "Guard" the block meter. The new resource is **Stamina** and

@@ -154,9 +154,9 @@ Later sessions add to `ProjectBuilder` rather than writing a second builder.
 3. Networked player: NetworkManager, input, predicted motor, camera + lock-on, connect menu, player prefab + Arena scene builder.
 4. Combat + powers + energy + KO/respawn + HUD + touch controls.
 5. Verify & ship: tests, local Windows build, multiplayer smoke test, README, push, PR.
-Each session: compile clean, commit on `main` with the Co-Authored-By trailer, push, and append a short
-"Status" note to the bottom of `docs/HISTORY.md` (what was done, anything left; keep it under ~25 lines).
+Each session: compile clean, commit on `main` with the Co-Authored-By trailer, push, and add a short status note
+with `python tools/history_add.py "Heading" "bullet" ...` (what was done, anything left; keep it under ~25 lines).
 
 ## Status
 The session-by-session log is in `docs/HISTORY.md` (oldest first, ~160 KB). Find what you need with
-`grep -n "<ClassName or feature>" docs/HISTORY.md` and read only those entries. New status notes go at its bottom.
+`grep -n "<ClassName or feature>" docs/HISTORY.md` and read only those entries. Add new notes with `tools/history_add.py`.

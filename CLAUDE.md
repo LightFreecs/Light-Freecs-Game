@@ -31,14 +31,18 @@ These rules come from the repo owner and apply to every session.
 ## Keep token usage down
 Past sessions averaged ~225 turns with 300–700K tokens of context re-sent on every turn; that, not the edits, is what
 burns the usage limit. So:
-- **One task per session.** When the task is done (committed, pushed, notified), stop. Start the next task in a new
-  session instead of chaining it on. If a session is getting long mid-task, say so and suggest `/compact`.
+- **One task per session.** When the task is done (committed, pushed, notified), stop. LightFreecs runs `/clear` (or a new
+  session) between tasks; don't chain the next task on. If a session gets long mid-task, say so and suggest `/compact`.
 - **Never read a big file whole.** `grep -n` first, then `Read` with offset/limit around the hit (~150 lines).
   Big files: `BasicMovesets.cs` (200 KB), `ToonHairLightModel.cs` (100 KB), `ProceduralCharacterBuilder.cs` (92 KB),
   `PlayerProceduralAnimator.cs` (73 KB), `ToonFacePainter.cs`, `PlayerCombat.cs`, `MainMenuUI*.cs`, `PlayerMotor.cs`,
   `PlayerStats.cs`, `tools/outfit_blender.py`, `tools/attack_keys_blender.py` (40–65 KB each), and every
   `docs/bench/*.html` (body-bench 685 KB, aura-bench 440 KB). No `cat` / `Get-Content` of these in the shell either.
-- **Docs:** read `docs/ARCHITECTURE.md` (spec, ~15 KB). `docs/HISTORY.md` is the 160 KB session log: grep it, never read it whole.
+- **Effort:** default `medium` (`.claude/settings.json`). Raise to `high` (`set_session_effort`) for Blender posing /
+  modelling, new combat systems or a new bench; `low` for renames and one-line fixes.
+- **Docs:** read `docs/ARCHITECTURE.md` (spec, ~15 KB). `docs/HISTORY.md` is the 160 KB session log: grep it, never read it
+  whole, and add your status note with `python tools/history_add.py "Heading" "bullet" "bullet"` (no reading needed).
+- Don't re-read a file that is already in context; read the lines around your edit, not the file again.
 - **Pictures stay in context for the rest of the session.** Check benches with `get_page_text`, `read_page` or
   `javascript_tool` numbers (`__bench.limbs`, `scan`) first; take a screenshot only when the look itself is the question,
   at `scale: 0.5`. Blender `look` with `max_size` 512 or less. Don't re-screenshot to confirm a small change.
