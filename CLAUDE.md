@@ -28,8 +28,25 @@ These rules come from the repo owner and apply to every session.
 - The player's moves play as keyed poses through the game's IK (`BasicMovesets.cs`, `AttackPoseSolver`), so convert the Blender keys
   to those poses and check the result on the game's solver (`docs/bench/`) before it goes in.
 
+## Keep token usage down
+Past sessions averaged ~225 turns with 300–700K tokens of context re-sent on every turn; that, not the edits, is what
+burns the usage limit. So:
+- **One task per session.** When the task is done (committed, pushed, notified), stop. Start the next task in a new
+  session instead of chaining it on. If a session is getting long mid-task, say so and suggest `/compact`.
+- **Never read a big file whole.** `grep -n` first, then `Read` with offset/limit around the hit (~150 lines).
+  Big files: `BasicMovesets.cs` (200 KB), `ToonHairLightModel.cs` (100 KB), `ProceduralCharacterBuilder.cs` (92 KB),
+  `PlayerProceduralAnimator.cs` (73 KB), `ToonFacePainter.cs`, `PlayerCombat.cs`, `MainMenuUI*.cs`, `PlayerMotor.cs`,
+  `PlayerStats.cs`, `tools/outfit_blender.py`, `tools/attack_keys_blender.py` (40–65 KB each), and every
+  `docs/bench/*.html` (body-bench 685 KB, aura-bench 440 KB). No `cat` / `Get-Content` of these in the shell either.
+- **Docs:** read `docs/ARCHITECTURE.md` (spec, ~15 KB). `docs/HISTORY.md` is the 160 KB session log: grep it, never read it whole.
+- **Pictures stay in context for the rest of the session.** Check benches with `get_page_text`, `read_page` or
+  `javascript_tool` numbers (`__bench.limbs`, `scan`) first; take a screenshot only when the look itself is the question,
+  at `scale: 0.5`. Blender `look` with `max_size` 512 or less. Don't re-screenshot to confirm a small change.
+- **Batch:** several independent reads/greps go in one message; several bench actions go in one `browser_batch`.
+- **Cap shell output:** pipe long logs through `grep`/`tail`; for the Unity log only search for `error CS`.
+
 ## Project notes
-- Unity project; the architecture and session history are in `docs/ARCHITECTURE.md`.
+- Unity project; the spec is in `docs/ARCHITECTURE.md`, the session log in `docs/HISTORY.md` (grep it).
 - CI (GitHub Actions, manual dispatch): `tests.yml`, `build-windows.yml`, `build-ios.yml` (unsigned .ipa for sideloading).
   An IPA can't be patched to add new code; rebuild it with `build-ios.yml` (~20 min).
 - The Toon Head (`ToonHead.cs`, `ToonFacePainter.cs`, `Resources/Eyes`) is the definitive head and eye system.

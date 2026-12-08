@@ -24,7 +24,7 @@ next one when a task is pushed; a task session doesn't start other sessions.
 - Only the headless compile check (`docs/ARCHITECTURE.md`, "Compile check"). The owner tests by hand.
 - **Commit and push `main` at every compile-clean milestone**, not only at the end, so the owner can test what's done even if
   usage runs out mid-task. Running low: stop at a clean point, commit, push, and write what's left under the task here.
-- At the end: tick the task under "Status" below, add a dated note to `docs/ARCHITECTURE.md` ("Status") with the tuning knobs
+- At the end: tick the task under "Status" below, add a dated note to the bottom of `docs/HISTORY.md` with the tuning knobs
   (where + what), commit, push, and send the phone notification.
 - Keep the existing rules unless a task changes them (`docs/ARCHITECTURE.md` "Gameplay rules", `docs/COMBAT_PLAN.md`).
   Names already taken: "Exhaustion" is the aura-reserve debuff, "Guard" the block meter. The new resource is **Stamina** and
@@ -141,14 +141,14 @@ whatever the owner reports as clunky after playing T1-T6.
 - [x] T1 Reference breakdown + pacing core: done 2026-11-26 (compile-checked, not played). Breakdown in `COMBAT_PLAN.md`;
   stamina / Winded / recovery cancels / hit-stop as specified above. Knobs: `CombatConstants` (Stamina*, Winded*, TiredDamageMultiplier),
   `CombatMath.HitStopLight / HitStopBig / HitStopCharge`, `PlayerProceduralAnimator.HandoverFade / HandoverShare`, `TrainingDummy.LowStamina`.
-  Details: `ARCHITECTURE.md` Status 2026-11-26 (T1).
+  Details: `HISTORY.md` 2026-11-26 (T1).
 - [x] T2 Hit reactions: done 2026-11-29 (compile-checked, not played). Keyed in Blender (`Hit.*` in `player.blend`): flinch high (+ its
   mirror) and flinch body (305693e), stagger on a guard break (aacf2e8), knockdown + get-up + tech (1abbbe7), winded and spin-out
   (942f11b). Knockdown is a predicted down state in `PlayerMotor` after a launch lands; Dash on landing techs. Bench:
   `docs/bench/hit-bench.html`. Knobs: `CombatConstants` (KnockdownMinLift, KnockdownTime, GetUpTime, TechWindow, TechTime, TechSpeed,
   StaminaTech, FlinchHighFrom), `PlayerProceduralAnimator` (React*, WindIn / WindOut). **For T3:** the server doesn't send SpinOut yet;
   the sweep picks it in `PlayerStats.PickReaction` and must lift at least `KnockdownMinLift` so the knockdown follows.
-  Details: `ARCHITECTURE.md` Status 2026-11-26 (T2) and 2026-11-29 (T2, part 3).
+  Details: `HISTORY.md` 2026-11-26 (T2) and 2026-11-29 (T2, part 3).
 - [x] T3 Techniques from the clips: done 2026-11-29 (compile-checked, not played). Adjusted to the clips: DBZ 0:49.48 is a mid-air collision
   (a clash), not a spike, so the clash is traced from four clips and the spike is a design. Keyed in Blender (`Technique.*` + `Hit.clash`
   in `player.blend`, `TechniquePoses.BuildTechs`): sweep kick (fists, a design) and sweeping slash (sword, SAO 0:21.5-0:26.6) on Heavy while
@@ -156,7 +156,7 @@ whatever the owner reports as clunky after playing T1-T6.
   downward cleave: one ground bounce, then the knockdown or tech); the clash (blows landing within 0.1 s, facing each other: both bounce
   off, heavy on heavy = big); the feint (Block during a wind-up, 8 stamina). Bench: `docs/bench/tech-bench.html`. Knobs: `CombatConstants`
   (Sweep*, Spike*, AirChaseHang, Clash*, StaminaFeint), `PlayerMotor.AirChaseMinClimb`, `PlayerCombat.FeintLockout`,
-  `PlayerProceduralAnimator.ClashBig`. Details: `ARCHITECTURE.md` Status 2026-11-29 (T3).
+  `PlayerProceduralAnimator.ClashBig`. Details: `HISTORY.md` 2026-11-29 (T3).
 - [x] T4 Fighting styles: done 2026-11-29 (compile-checked, not played). `Core/FightingStyles.cs`, the server-validated `PlayerStats.Style`
   (the motor predicts its movement / stamina modifiers), Rushdown's Barrage (Light held through the third hit), Counter's Parry + counter
   hit, Breaker's armored heavy and guard-crush sweep (only a Breaker's sweep now knocks a blocker down). Stance idles and the signature
@@ -164,7 +164,7 @@ whatever the owner reports as clunky after playing T1-T6.
   (temporary), the training pause menu sets the dummy's style and it plays it. Knobs: `FightingStyles` (StyleData + Barrage* / Parry* /
   CounterHit* / ArmorDamageMultiplier / SwitchCooldown), `PlayerProceduralAnimator.StanceFade / StanceWalk`. **For T5/T6:** check the
   style is in the loadout in `PlayerStats.ServerSetStyle`; replace `GameAction.Style` / `PlayerCombat.UpdateStyleKey` with the hotbar.
-  Details: `ARCHITECTURE.md` Status 2026-11-29 (T4).
+  Details: `HISTORY.md` 2026-11-29 (T4).
 - [x] T5 Gear, loadout, unlocks, LOADOUT screen: done 2026-11-29 (compile-checked, not played). **Scope narrowed by the owner**: the
   features in full, but only one new piece of gear to test them with ("just make 1 so i can test it"), so the catalog is Fists, Sword,
   the four T4 styles, the default outfit and the test piece, the **Bokken** (a wooden sword, Lv 2, modelled in Blender:
@@ -175,7 +175,7 @@ whatever the owner reports as clunky after playing T1-T6.
   you spawn holding it, X swaps to the other loadout weapon. Training allows every weapon and style (X / V cycle all of them).
   Knobs: `Core/Gear.cs` (UnlockLevel / Damage / GuardDamage / IsDefault per piece), `tools/weapon_blender.py` (the Bokken's shape),
   `MainMenuUI.Loadout.cs` layout constants. **For T6:** the hotbar reads `PlayerStats.Loadout` (synced `LoadoutCode`); replace
-  `PlayerCombat`'s X handling and `UpdateStyleKey` with it; `ServerAllows` is the loadout check. Details: `ARCHITECTURE.md` Status
+  `PlayerCombat`'s X handling and `UpdateStyleKey` with it; `ServerAllows` is the loadout check. Details: `HISTORY.md`
   2026-11-29 (T5).
 - [x] T6 Quick inventory + battle items: done 2026-11-29 (compile-checked, not played). **Scope narrowed like T5**: the hotbar, inputs and
   server rules in full, but only ONE battle item, the **Stamina Draught** (+60 stamina and Winded ends at the swallow; 2 per life, 15 s
@@ -190,9 +190,9 @@ whatever the owner reports as clunky after playing T1-T6.
   it's on the hotbar as item 1 ("x2"): dash / attack until WINDED, press 4 (gamepad: hold Select, push the right stick down-right, let go;
   touch: ITEM 1). Knobs: `Core/Gear.cs` (the Draught's Charges / Cooldown / StaminaRestore / UseTime / EffectAt / PropFrom / PropTo),
   `Core/ItemBelt.cs` `Hotbar` (DrawTime, FlourishLock, RadialHold, RadialDeadzone), `FightingStyles.SwitchCooldown`. Details:
-  `ARCHITECTURE.md` Status 2026-11-29 (T6).
+  `HISTORY.md` 2026-11-29 (T6).
 - **2026-11-29, owner: stamina and Winded removed entirely** (T1's stamina, the Stamina Draught from T6, every stamina cost in T3 / T4),
-  and the HUD trimmed to the power gauge, HP (with an SAO-style "LV" plate) and the aura. Details: `ARCHITECTURE.md` Status 2026-11-29.
+  and the HUD trimmed to the power gauge, HP (with an SAO-style "LV" plate) and the aura. Details: `HISTORY.md` 2026-11-29.
 - T7 Outfits: **first outfit done 2026-11-29** (owner: "make the first outfit", from their reference pictures; the other 2-3 later):
   **Turtleneck & Kung Fu Pants** (`outfit.kungfu`, level 1, not a default), three pieces, each modelled in Blender on the base body
   (`tools/outfit_blender.py` -> `ArtSource/Outfits/outfits.blend`, `Resources/Outfits/KungFu.bytes`): a navy **Turtleneck** (rolled
@@ -200,6 +200,6 @@ whatever the owner reports as clunky after playing T1-T6.
   (cloth slip-ons). Cloth effect: spring cloth bones (`Characters/ClothSway.cs`) swing the sash tails and the loose cloth of the shins and
   thighs. Worn in the menu and in matches (synced through the loadout); picked on LOADOUT -> Outfit (no Customize "Clothes" tab yet: the
   loadout is the one place). **To try it**: main menu -> LOADOUT -> the Outfit slot -> Turtleneck & Kung Fu Pants. Details:
-  `ARCHITECTURE.md` Status 2026-11-29 (T7).
+  `HISTORY.md` 2026-11-29 (T7).
 - T8 Weapons: not started
 - T9 Movement polish: not started
