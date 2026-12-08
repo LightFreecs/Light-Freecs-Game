@@ -1,19 +1,22 @@
-"""Touch-control button textures (candidates for the owner to pick from).
+"""Touch-control button textures: ink-brush enso (owner liked only the brush direction).
 
-Each style is drawn in grayscale + alpha so Unity's Image tint (TouchControls.Button's
-BaseColor) colours it per action: white areas take the tint, black outlines stay black.
-Rendered at 1024 with signed-distance shapes, box-downsampled to 512 (premultiplied).
+Each texture is grayscale + alpha so Unity's Image tint (TouchControls.Button's BaseColor)
+colours it per action: white takes the tint, black stays black.
+The stroke is a bristle simulation: ~110 bristles follow the brush path, each running dry at its
+own rate, so the stroke gets a wet pressed start, dry-brush streaks and a tapered flick.
+Rendered at 2048 (brush) / 1024 (composite), box-downsampled to 512 premultiplied.
 
-    python tools/touch_buttons.py            -> ArtSource/UI/TouchButtons/*.png + preview_sheet.png
+    python tools/touch_buttons.py  -> ArtSource/UI/TouchButtons/ink_*.png + preview_sheet.png
 """
 import math
 import os
 import sys
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 S = 1024
+SB = 2048
 PX = 2.0 / S
 _t = (np.arange(S) + 0.5) / S * 2 - 1
 X, Y = np.meshgrid(_t, -_t)          # y up
@@ -26,29 +29,33 @@ def cov(d, soft=1.0):
     return np.clip(0.5 - d / (PX * soft), 0, 1)
 
 
-def ngon(apo, n, nrm0=math.pi / 2):
-    local = np.mod(A - nrm0 + math.pi / n, TAU / n) - math.pi / n
-    return R * np.cos(local) - apo, local
+def smooth(e0, e1, x):
+    t = np.clip((x - e0) / (e1 - e0), 0, 1)
+    return t * t * (3 - 2 * t)
 
 
-def ellipse(cx, cy, a, b, rot):
-    c, s = math.cos(rot), math.sin(rot)
-    u = (X - cx) * c + (Y - cy) * s
-    v = -(X - cx) * s + (Y - cy) * c
-    return (np.hypot(u / a, v / b) - 1) * min(a, b)
-
-
-def vnoise(freq, seed):
+def vnoise(freq, seed, size=S):
     rng = np.random.default_rng(seed)
     small = (rng.random((freq, freq)) * 255).astype(np.uint8)
-    return np.asarray(Image.fromarray(small).resize((S, S), Image.BICUBIC), float) / 255
+    return np.asarray(Image.fromarray(small).resize((size, size), Image.BICUBIC), float) / 255
 
 
-def poly_mask(pts):
-    big = 4 * S
-    im = Image.new("L", (big, big), 0)
-    ImageDraw.Draw(im).polygon([((x + 1) / 2 * big, (1 - y) / 2 * big) for x, y in pts], fill=255)
-    return np.asarray(im.resize((S, S), Image.BOX), float) / 255
+def ring_noise(seed, octaves=((3, 1.0), (7, 0.5), (17, 0.25))):
+    """Periodic noise over the angle A, roughly in [-1, 1]."""
+    rng = np.random.default_rng(seed)
+    out = np.zeros_like(A)
+    for f, amp in octaves:
+        out += amp * np.sin(f * A + rng.uniform(0, TAU))
+    return out / sum(a for _, a in octaves)
+
+
+def blur(arr, radius):
+    im = Image.fromarray((np.clip(arr, 0, 1) * 255 + 0.5).astype(np.uint8), "L")
+    return np.asarray(im.filter(ImageFilter.GaussianBlur(radius)), float) / 255
+
+
+def shift(arr, dx, dy):
+    return np.roll(np.roll(arr, dy, 0), dx, 1)
 
 
 class Canvas:
@@ -69,185 +76,143 @@ class Canvas:
         return Image.fromarray((np.clip(rgba, 0, 1) * 255 + 0.5).astype(np.uint8), "RGBA")
 
 
+# ---------------------------------------------------------------- brush
+
+def brush(path, pressure, width, seed, dry_from=0.3, dryness=1.0, n=1600, bristles=110):
+    """Returns (coverage, value) at S. path(t)->(x, y) arrays, pressure(t)->array, t in [0, 1]."""
+    rng = np.random.default_rng(seed)
+    t = np.linspace(0, 1, n)
+    px, py = path(t)
+    p = pressure(t)
+    tx, ty = np.gradient(px), np.gradient(py)
+    tl = np.hypot(tx, ty) + 1e-9
+    nx, ny = -ty / tl, tx / tl
+    half = width * 0.5 * p
+    cov_im = Image.new("L", (SB, SB), 0)
+    val_im = Image.new("L", (SB, SB), 0)
+    dc, dv = ImageDraw.Draw(cov_im), ImageDraw.Draw(val_im)
+    to_px = lambda x, y: ((x + 1) / 2 * SB, (1 - y) / 2 * SB)
+    dry_t = np.clip((t - dry_from) / (1 - dry_from), 0, 1)
+    for i in range(bristles):
+        o = (i + rng.uniform(-0.4, 0.4)) / (bristles - 1) * 2 - 1
+        rate = (0.55 + 0.9 * rng.random()) * (1 + 0.9 * o * o) * dryness
+        phase = rng.uniform(0, 100)
+        wob = 0.04 * np.sin(t * rng.uniform(8, 20) + phase)
+        # ink left: falls with travel, flickers with paper grain; edges run dry first
+        grain = np.interp(t * 260 + phase, np.arange(400), rng.random(400))
+        ink = 1 - rate * dry_t ** 1.15 + 0.38 * (grain - 0.5) * (dry_t > 0)
+        alive = ink > 0.22
+        bx = px + nx * half * (o + wob)
+        by = py + ny * half * (o + wob)
+        shade = int(255 * (0.82 + 0.18 * rng.random()))
+        wb = np.maximum(2.0, half * 2 * (SB / 2) / bristles * 2.4)
+        for k in range(n - 1):
+            if alive[k] and alive[k + 1]:
+                seg = [to_px(bx[k], by[k]), to_px(bx[k + 1], by[k + 1])]
+                w = int(round(wb[k]))
+                dc.line(seg, fill=255, width=w)
+                dv.line(seg, fill=shade, width=w)
+    c = np.asarray(cov_im.filter(ImageFilter.GaussianBlur(0.9)).resize((S, S), Image.BOX), float) / 255
+    v = np.asarray(val_im.filter(ImageFilter.GaussianBlur(0.9)).resize((S, S), Image.BOX), float) / 255
+    v = np.where(c > 1e-3, v / np.maximum(c, 1e-3), 1.0)
+    # pressed start: the brush sits down and the ink pools into a rough blob
+    k = int(n * 0.03)               # an elongated press mark lying along the stroke, merging into it
+    hw = half[k]
+    ux, uy = tx[k] / tl[k], ty[k] / tl[k]
+    sx, sy = px[k] - ux * hw * 0.2, py[k] - uy * hw * 0.2
+    along = (X - sx) * ux + (Y - sy) * uy
+    across = -(X - sx) * uy + (Y - sy) * ux
+    rough = 1 + 0.06 * (vnoise(40, seed + 2) - 0.5)
+    blob = cov((np.hypot(along / 1.7, across / 0.98) - hw * rough))
+    c = np.maximum(c, blob)
+    v = np.where(blob > 0.5, np.maximum(v, 0.9), v)
+    return np.clip(c, 0, 1), np.clip(v, 0, 1)
+
+
+def enso_path(a0=math.radians(115), span=TAU * 0.92, r0=0.73, spiral=-0.035, slash=0.0):
+    def path(t):
+        th = a0 - span * t
+        r = r0 + 0.022 * np.sin(2.3 * th + 1.0) + spiral * t + slash * smooth(0.70, 1.0, t) ** 1.6
+        return r * np.cos(th) * 1.02, r * np.sin(th) * 0.98
+    return path
+
+
+def enso_pressure(tail=0.78, end=0.06):
+    def pressure(t):
+        p = 0.6 + 0.55 * smooth(0, 0.05, t)
+        p *= 1 - 0.22 * smooth(0.05, 0.5, t)
+        p *= 0.92 + 0.08 * np.sin(9 * t + 0.7)
+        p *= 1 - (1 - end) * smooth(tail, 1.0, t) ** 0.9
+        return p
+    return pressure
+
+
+def ink_wash(c, radius=0.64, seed=4):
+    """Dark diluted-ink disc: soft ragged edge, pooled darker rim, granulated."""
+    edge = radius + 0.025 * ring_noise(seed) + 0.008 * (vnoise(90, seed) - 0.5)
+    inside = cov(R - edge, soft=5)
+    rim = np.exp(-((R - edge + 0.012) / 0.018) ** 2) * inside
+    gran = vnoise(140, seed + 1)
+    alpha = (0.62 + 0.12 * (vnoise(8, seed + 2) - 0.5) + 0.25 * rim) * (0.9 + 0.1 * gran) * inside
+    value = 0.07 + 0.05 * vnoise(10, seed + 3) - 0.05 * rim
+    c.over(value, alpha)
+
+
+def drop_shadow(c, cv, dx=10, dy=12, strength=0.6):
+    c.over(0.0, strength * blur(shift(cv, dx, dy), 7))
+
+
 # ---------------------------------------------------------------- styles
 
-def ki_orb():
-    """Cel-shaded energy orb: bold outline, two-tone light, rim light, anime specular."""
-    c = Canvas()
-    glow = 0.55 * np.exp(-np.maximum(R - 0.88, 0) / 0.04) * np.clip((0.995 - R) / 0.04, 0, 1)
-    c.over(1.0, glow * (R > 0.85))
-    c.over(0.05, cov(R - 0.90))
-    lit = cov(np.hypot(X + 0.14, Y - 0.16) - 0.70)
-    val = (0.58 + 0.37 * lit) * (0.93 + 0.07 * Y)
-    c.over(val, cov(R - 0.82))
-    rim = cov(R - 0.78) * (1 - cov(np.hypot(X + 0.06, Y - 0.06) - 0.78))
-    c.over(1.0, rim)
-    c.over(1.0, cov(ellipse(-0.36, 0.40, 0.24, 0.10, math.radians(40))))
-    c.over(1.0, cov(np.hypot(X + 0.08, Y - 0.60) - 0.045))
-    return c
-
-
-def aura_flame():
-    """Dark core ringed by a two-tone aura flame with the bold traced outline."""
-    c = Canvas()
-    n = 9
-    rng = np.random.default_rng(7)
-    amps = 0.75 + 0.5 * rng.random(n)
-    ang = A + 0.9 * (R - 0.62)                  # tongues lean as they rise
-    t = np.mod(ang / TAU * n + 0.25, 1.0)
-    idx = np.floor(np.mod(ang / TAU * n + 0.25, n)).astype(int) % n
-    tri = (1 - np.abs(2 * t - 1)) ** 2
-    up = 0.55 + 0.45 * np.clip(np.sin(A) * 0.5 + 0.5, 0, 1)   # licks higher on top
-    rf = 0.70 + 0.20 * tri * amps[idx] * up
-    rf2 = 0.66 + 0.12 * tri * amps[idx] * up
-    c.over(0.05, cov(R - (rf + 0.04)))
-    c.over(0.78, cov(R - rf))
-    c.over(1.0, cov(R - rf2))
-    c.over(0.05, cov(R - 0.64))
-    core = (0.30 + 0.22 * (1 - R / 0.6)) * (0.9 + 0.1 * Y)
-    c.over(core, cov(R - 0.585))
-    c.over(1.0, cov(np.abs(R - 0.54) - 0.012) * (0.55 + 0.45 * np.clip(Y + 0.3, 0, 1)))
-    return c
-
-
-def hud_hex():
-    """Scouter-style glass hexagon: corner brackets, thick frame, glass sheen, scanlines."""
-    c = Canvas()
-    d_out, local = ngon(0.90, 6, 0)
-    bracket = np.abs(local) > math.pi / 6 - 0.22
-    c.over(1.0, cov(np.abs(d_out) - 0.018) * bracket)
-    d_frame, _ = ngon(0.82, 6, 0)
-    c.over(0.05, cov(d_frame + 0.0))
-    d_body, _ = ngon(0.75, 6, 0)
-    val = 0.50 + 0.38 * np.clip((Y + 0.75) / 1.5, 0, 1)
-    scan = 0.04 * (np.mod((Y + 1) * S / 6, 2) < 1)
-    c.over(val - scan, cov(d_body))
-    sheen = cov(np.abs(X + Y - 0.55) - 0.12) * cov(d_body + 0.02) * (Y > -0.1)
-    c.over(1.0, 0.35 * sheen)
-    d_in, _ = ngon(0.68, 6, 0)
-    c.over(1.0, 0.6 * cov(np.abs(d_in) - 0.01))
-    for k in range(6):  # bright vertex studs
-        va = k * TAU / 6
-        c.over(1.0, cov(np.hypot(X - 0.86 * math.cos(va), Y - 0.86 * math.sin(va)) - 0.03))
-    return c
-
-
 def ink_enso():
-    """Kung-fu brush circle: tinted dry-brush ink stroke over a dark smoky disc."""
+    """A: glowing brush ring (takes the tint) over a dark ink wash."""
     c = Canvas()
-    smoke = vnoise(10, 3)
-    c.over(0.08, cov(R - 0.70) * (0.55 + 0.15 * (smoke - 0.5)))
-    a0 = math.radians(110)
-    span = TAU * 0.88
-    phi = np.mod(a0 - A, TAU)
-    u = phi / span
-    uc = np.clip(u, 0, 1)
-    rc = 0.775 + 0.02 * np.sin(3 * phi + 0.5)
-    w = 0.115 * uc ** 0.12 * (1 - uc) ** 0.75 + 0.004
-    rough = vnoise(48, 11) - 0.5
-    d = np.abs(R - rc) - w + 0.012 * rough
-    on = (u <= 1).astype(float)
-    # start blob where the brush pressed down
-    sx, sy = 0.775 * math.cos(a0), 0.775 * math.sin(a0)
-    d = np.minimum(d, np.hypot(X - sx, Y - sy) - 0.085 + 0.01 * rough)
-    on = np.maximum(on, (np.hypot(X - sx, Y - sy) < 0.12).astype(float))
-    # bristles: streaks along the stroke that break up toward the tail
-    s = (R - rc) / np.maximum(w, 1e-3)
-    rng = np.random.default_rng(5)
-    tab = rng.random(80)
-    br = np.interp(s * 9 + 40, np.arange(80), tab) * 0.75 + 0.25 * vnoise(20, 9)
-    thr = np.clip((uc - 0.45) / 0.55, 0, 1) ** 1.2 * 0.85
-    dry = np.clip((br - thr) * 10 + 0.5, 0, 1)
-    dry = np.where(np.hypot(X - sx, Y - sy) < 0.12, 1.0, dry)
-    # soft drop shadow so it reads on bright skies
-    shx, shy = 0.025, -0.03
-    phi2 = np.mod(a0 - np.arctan2(Y - shy, X - shx), TAU)
-    u2 = np.clip(phi2 / span, 0, 1)
-    rc2 = 0.775 + 0.02 * np.sin(3 * phi2 + 0.5)
-    w2 = 0.115 * u2 ** 0.12 * (1 - u2) ** 0.75 + 0.004
-    d2 = np.abs(np.hypot(X - shx, Y - shy) - rc2) - w2
-    c.over(0.0, 0.45 * cov(d2, 8) * (phi2 / span <= 1))
-    ink = 0.86 + 0.14 * vnoise(30, 21)
-    c.over(ink, cov(d) * on * dry)
-    for k in range(9):   # splatter
-        aa = a0 + rng.uniform(-0.35, 0.25)
-        rr = rng.uniform(0.80, 0.93)
-        c.over(1.0, cov(np.hypot(X - rr * math.cos(aa), Y - rr * math.sin(aa)) - rng.uniform(0.008, 0.024)))
+    ink_wash(c)
+    cv, val = brush(enso_path(), enso_pressure(), 0.18, seed=11)
+    drop_shadow(c, cv)
+    c.over(val, cv)
     return c
 
 
-def shonen_burst():
-    """Manga impact burst with a screentone-shaded disc and a sparkle."""
+def sumi_paper():
+    """B: black sumi ink ring on a tinted rice-paper disc with a deckled edge."""
     c = Canvas()
-    n = 14
-    rng = np.random.default_rng(42)
-    outer = 0.86 + 0.10 * rng.random(n)
-    inner = 0.70 + 0.04 * rng.random(n)
-    jit = rng.uniform(-0.08, 0.08, n)
-
-    def star(grow):
-        pts = []
-        for k in range(n):
-            ao = (k + jit[k]) * TAU / n + 0.1
-            ai = (k + 0.5) * TAU / n + 0.1
-            pts.append(((outer[k] + grow) * math.cos(ao), (outer[k] + grow) * math.sin(ao)))
-            pts.append(((inner[k] + grow) * math.cos(ai), (inner[k] + grow) * math.sin(ai)))
-        return pts
-    c.over(0.05, poly_mask(star(0.045)))
-    c.over(0.95, poly_mask(star(0.0)))
-    for k in range(12):  # speed lines in the burst
-        la = rng.uniform(0, TAU)
-        dang = np.abs(np.mod(A - la + math.pi, TAU) - math.pi) * R
-        wl = 0.012 * np.clip((0.86 - R) / 0.2, 0, 1)
-        c.over(0.15, 0.8 * cov(dang - wl) * (R > 0.67) * (R < 0.86))
-    c.over(0.05, cov(R - 0.66))
-    c.over(0.90, cov(R - 0.625))
-    cs, sn = math.cos(math.pi / 4), math.sin(math.pi / 4)
-    u = (X * cs + Y * sn) / 0.07
-    v = (-X * sn + Y * cs) / 0.07
-    cell = np.hypot(u - np.round(u), v - np.round(v)) * 0.07
-    shade = np.clip(((X - Y) / math.sqrt(2) + 0.05) / 0.55, 0, 1)
-    c.over(0.40, cov(cell - 0.034 * np.sqrt(shade)) * cov(R - 0.625) * (shade > 0))
-    sx, sy, k = -0.30, 0.32, 0.15
-    au, av = np.abs(X - sx), np.abs(Y - sy)
-    ast = np.sqrt(au) + np.sqrt(av) - math.sqrt(k)
-    c.over(1.0, np.clip(-ast * 30 + 0.5, 0, 1))
+    edge = 0.90 + 0.012 * ring_noise(8) + 0.012 * (vnoise(120, 8) - 0.5)
+    paper = cov(R - edge, soft=2)
+    c.over(0.0, 0.35 * blur(shift(paper, 6, 8), 6))
+    fib_im = Image.new("L", (S, S), 0)
+    fd = ImageDraw.Draw(fib_im)
+    rng = np.random.default_rng(31)
+    for _ in range(420):
+        x0, y0 = rng.uniform(0, S, 2)
+        ang = rng.uniform(0, TAU)
+        ln = rng.uniform(15, 60)
+        pts = [(x0 + math.cos(ang + 0.3 * math.sin(j)) * ln * j / 4, y0 + math.sin(ang + 0.3 * math.sin(j)) * ln * j / 4) for j in range(5)]
+        fd.line(pts, fill=int(rng.uniform(40, 110)), width=1)
+    fib = np.asarray(fib_im.filter(ImageFilter.GaussianBlur(0.6)), float) / 255
+    value = 0.90 + 0.05 * (vnoise(70, 9) - 0.5) + 0.08 * fib - 0.06 * smooth(0.6, 0.9, R)
+    c.over(value, paper)
+    cv, val = brush(enso_path(), enso_pressure(), 0.19, seed=12, dryness=1.1)
+    c.over(0.04, 0.30 * blur(cv, 3) * paper)          # ink bleeding into the fibres
+    c.over(0.03 + 0.09 * (1 - val), cv)
     return c
 
 
-def seal_coin():
-    """Martial-arts seal: bevelled octagon, recessed disc with a dial ring and studs."""
+def ink_slash():
+    """C: the tail whips out of the ring into a dry slash: more fight, same ink wash."""
     c = Canvas()
-    d_o, _ = ngon(0.93, 8, 0)
-    c.over(0.05, cov(d_o))
-    d_b, local = ngon(0.875, 8, 0)
-    nA = A - local
-    light = np.cos(nA - 3 * math.pi / 4)
-    c.over(0.62 + 0.30 * light, cov(d_b))
-    c.over(0.80 + 0.12 * (X * -0.5 + Y * 0.5), cov(d_b + 0.075))
-    c.over(0.05, cov(R - 0.75))
-    rec = 0.32 + 0.16 * np.clip(-(X * -0.6 + Y * 0.6), -1, 1) * 0.5 + 0.1 * (1 - R / 0.72)
-    c.over(rec, cov(R - 0.715))
-    tick = np.mod(A / TAU * 32 + 0.5, 1.0)
-    tw = np.where(np.mod(np.round(A / TAU * 32), 4) == 0, 0.16, 0.08)
-    c.over(0.95, cov(np.abs(tick - 0.5) * TAU / 32 * R - 0.008) * (R > 0.70 - tw * 0.5 - 0.02) * (R < 0.69) * (np.abs(tick - 0.5) < 0.2))
-    c.over(0.90, cov(np.abs(R - 0.58) - 0.008))
-    for k in range(4):
-        aa = k * math.pi / 2 + math.pi / 4
-        cx, cy = 0.83 * math.cos(aa), 0.83 * math.sin(aa)
-        dd = (np.abs(X - cx) + np.abs(Y - cy)) / math.sqrt(2) - 0.035
-        c.over(0.05, cov(dd - 0.012))
-        c.over(1.0, cov(dd))
+    ink_wash(c, radius=0.62, seed=6)
+    cv, val = brush(enso_path(a0=math.radians(140), span=TAU * 0.97, r0=0.70, spiral=0.0, slash=0.28),
+                    enso_pressure(tail=0.84, end=0.03), 0.18, seed=23, dry_from=0.22, dryness=1.25)
+    drop_shadow(c, cv)
+    c.over(val, cv)
     return c
 
 
 STYLES = [
-    ("1_ki_orb", "1  KI ORB", ki_orb),
-    ("2_aura_flame", "2  AURA FLAME", aura_flame),
-    ("3_hud_hex", "3  SCOUTER HEX", hud_hex),
-    ("4_ink_enso", "4  INK ENSO", ink_enso),
-    ("5_shonen_burst", "5  SHONEN BURST", shonen_burst),
-    ("6_seal_coin", "6  MARTIAL SEAL", seal_coin),
+    ("ink_a_enso", "A  INK ENSO", ink_enso),
+    ("ink_b_sumi_paper", "B  SUMI PAPER", sumi_paper),
+    ("ink_c_slash", "C  INK SLASH", ink_slash),
 ]
 
 # (label, x, y, size, rgb, held) from TouchControls.cs, anchored bottom-right
@@ -265,6 +230,8 @@ LAYOUT = [
     ("CHARGE", -390, 440, 96, (.4, .9, 1), False),
 ]
 
+FONT = "C:/Windows/Fonts/arialbd.ttf"
+
 
 def tinted(tex, rgb, alpha):
     a = np.asarray(tex, float) / 255
@@ -274,34 +241,39 @@ def tinted(tex, rgb, alpha):
     return Image.fromarray((out * 255 + 0.5).astype(np.uint8), "RGBA")
 
 
-def panel(tex, title, W=620, H=580):
+def sky(W, H):
     yy = np.linspace(0, 1, H)[:, None, None]
     top, bot = np.array([62, 98, 158]), np.array([28, 34, 54])
-    bg = np.broadcast_to(top * (1 - yy) + bot * yy, (H, W, 3)).astype(np.uint8)
-    im = Image.fromarray(bg, "RGB").convert("RGBA")
-    f_big = ImageFont.truetype("C:/Windows/Fonts/arialbd.ttf", 26)
+    return Image.fromarray(np.broadcast_to(top * (1 - yy) + bot * yy, (H, W, 3)).astype(np.uint8), "RGB").convert("RGBA")
+
+
+def put_button(im, tex, label, cx, cy, size, rgb, held):
+    rgb = np.array(rgb)
+    alpha = 0.95
+    if held:
+        rgb, alpha, size = rgb + (1 - rgb) * 0.3, 1.0, size * 0.92
+    s = int(size)
+    im.alpha_composite(tinted(tex.resize((s, s), Image.LANCZOS), rgb, alpha), (int(cx - s / 2), int(cy - s / 2)))
     dr = ImageDraw.Draw(im)
-    dr.text((18, 14), title, font=f_big, fill=(255, 255, 255, 255))
-    for label, x, y, size, rgb, held in LAYOUT:
-        rgb = np.array(rgb)
-        if held:
-            rgb, alpha, size = rgb + (1 - rgb) * 0.3, 1.0, size * 0.92
-        else:
-            alpha = 0.9
-        s = int(size)
-        b = tinted(tex.resize((s, s), Image.LANCZOS), rgb, alpha)
-        cx, cy = W - 10 + x, H - 10 - y
-        im.alpha_composite(b, (int(cx - s / 2), int(cy - s / 2)))
-        fs = 24 if size > 120 else 16
-        f = ImageFont.truetype("C:/Windows/Fonts/arialbd.ttf", fs)
-        lines = label.split("\n")
-        main = lines[0]
-        dr.text((cx, cy - (7 if len(lines) > 1 else 0)), main, font=f, anchor="mm", fill="white",
+    lines = label.split("\n")
+    fs = max(16, int(size * 0.16))
+    dr.text((cx, cy - (7 if len(lines) > 1 else 0)), lines[0], font=ImageFont.truetype(FONT, fs), anchor="mm",
+            fill="white", stroke_width=2, stroke_fill=(0, 0, 0))
+    if len(lines) > 1:
+        dr.text((cx, cy + 11), lines[1], font=ImageFont.truetype(FONT, 12), anchor="mm", fill="white",
                 stroke_width=2, stroke_fill=(0, 0, 0))
-        if len(lines) > 1:
-            f2 = ImageFont.truetype("C:/Windows/Fonts/arialbd.ttf", 12)
-            dr.text((cx, cy + 11), lines[1], font=f2, anchor="mm", fill="white", stroke_width=2, stroke_fill=(0, 0, 0))
+
+
+def panel(tex, title, W=620, H=580, close=340):
+    im = sky(W, H + close)
+    dr = ImageDraw.Draw(im)
+    dr.text((18, 14), title, font=ImageFont.truetype(FONT, 26), fill="white")
     dr.text((18, 46), "JUMP = pressed", font=ImageFont.truetype("C:/Windows/Fonts/arial.ttf", 15), fill=(200, 210, 230))
+    for label, x, y, size, rgb, held in LAYOUT:
+        put_button(im, tex, label, W - 10 + x, H - 10 - y, size, rgb, held)
+    # close-ups: the texture big, in two tints
+    put_button(im, tex, "LIGHT", W * 0.28, H + close / 2, 300, (1, .55, .2), False)
+    put_button(im, tex, "BEAM", W * 0.75, H + close / 2, 300, (.3, .6, 1), False)
     return im
 
 
@@ -316,9 +288,9 @@ def main():
         panels.append(panel(tex, title))
         print("wrote", key)
     W, H = panels[0].size
-    sheet = Image.new("RGBA", (W * 3 + 8, H * 2 + 4), (10, 10, 14, 255))
+    sheet = Image.new("RGBA", (W * 3 + 8, H), (10, 10, 14, 255))
     for i, p in enumerate(panels):
-        sheet.alpha_composite(p, ((i % 3) * (W + 4), (i // 3) * (H + 4)))
+        sheet.alpha_composite(p, (i * (W + 4), 0))
     sheet.convert("RGB").save(os.path.join(out, "preview_sheet.png"))
     print("wrote preview_sheet.png")
 

@@ -1397,3 +1397,7 @@ clothes, "should have clothes effect". Only the headless compile was checked (ow
 ### 2026-12-08 — Touch button textures: 6 candidates
 - tools/touch_buttons.py renders 6 grayscale tintable button styles (ki orb, aura flame, scouter hex, ink enso, shonen burst, martial seal) to ArtSource/UI/TouchButtons/ + preview_sheet.png
 - Awaiting the owner's pick; not wired into TouchControls.cs yet (needs sprite + idle alpha ~0.9 instead of 0.4)
+
+### 2026-12-08 — Touch buttons round 2: ink brush only
+- Owner rejected 5 geometric styles; kept the ink enso idea. tools/touch_buttons.py now simulates ~110 bristles drying out at their own rates
+- 3 candidates in ArtSource/UI/TouchButtons: ink_a_enso, ink_b_sumi_paper, ink_c_slash; awaiting pick, not wired into TouchControls.cs yet
