@@ -1393,3 +1393,7 @@ clothes, "should have clothes effect". Only the headless compile was checked (ow
 - Verified headless: the right jab baked to BVH and read back as a reference compares equal to the direct measurement (timing, speeds, anticipation, direction); show() + save guard tested on a copy. Not yet tried on a real Mixamo / CMU clip.
 - First findings with --cs: heavy swing and jab have Snap impact frames of 50-60 cm, fists 11-20 cm off target (REACH) and planted feet sliding 6-21 cm; worth a cleanup pass move by move.
 - Workflow and checklist: docs/ANIMATION.md.
+
+### 2026-12-08 — Touch button textures: 6 candidates
+- tools/touch_buttons.py renders 6 grayscale tintable button styles (ki orb, aura flame, scouter hex, ink enso, shonen burst, martial seal) to ArtSource/UI/TouchButtons/ + preview_sheet.png
+- Awaiting the owner's pick; not wired into TouchControls.cs yet (needs sprite + idle alpha ~0.9 instead of 0.4)
