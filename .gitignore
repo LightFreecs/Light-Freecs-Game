@@ -67,3 +67,7 @@ Thumbs.db
 
 # Session-local Claude launch config (points at a temp scratchpad)
 /.claude/launch.json
+
+# Reference motion clips: use only, no redistribution (docs/ANIMATION.md)
+ArtSource/Reference/Motion/*
+!ArtSource/Reference/Motion/README.md

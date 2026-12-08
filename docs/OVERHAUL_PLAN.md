@@ -19,7 +19,8 @@ Each task runs in its own session, one at a time (only one Unity process can ope
 next one when a task is pushed; a task session doesn't start other sessions.
 - `CLAUDE.md` applies: work on `main`. Every animation **and every model** (clothes, weapons, props) is made in Blender
   (`blender` MCP, Blender 4.5 in `D:\Blender`). Animations are keyed on `PlayerRig` in `ArtSource/Player/player.blend` through
-  `tools/attack_keys_blender.py` and checked on the game's solver on a `docs/bench/` page before they go in. Moves traced from
+  `tools/attack_keys_blender.py` and checked on the game's solver with its `quality` and `check` commands before they go in
+  (`docs/ANIMATION.md`; the web benches were retired 2026-12-08). Moves traced from
   a reference are keyed from its measured frames, not interpreted. Blender can't be reached: stop and ask the owner.
 - Only the headless compile check (`docs/ARCHITECTURE.md`, "Compile check"). The owner tests by hand.
 - **Commit and push `main` at every compile-clean milestone**, not only at the end, so the owner can test what's done even if
@@ -71,11 +72,11 @@ next one when a task is pushed; a task session doesn't start other sessions.
 Keyed on `PlayerRig`, traced from the clip frames T1's breakdown points to: flinch high (head snaps back), flinch body (folds
 over), stagger (guard broken or parried: arms flung open, stumbling back), spin-out (hit by a sweep), knockdown (on the back)
 plus get-up, tech recovery (Dash as you land = flip back to your feet, costs stamina), winded (bent over, breathing hard).
-Keep `HitPoses.Launched` unless the clips say otherwise. Export into the game (`HitPoses`), check on a bench, play them by hit
+Keep `HitPoses.Launched` unless the clips say otherwise. Export into the game (`HitPoses`), check with `quality`, play them by hit
 type in `PlayerProceduralAnimator` (today: a procedural recoil + Launched); the server's hit message carries the reaction type.
 
 ### T3. Techniques from the clips (Blender + code)
-Starting list; change it to what T1's breakdown actually shows. Each move keyed in Blender, bench-checked, rules on the server.
+Starting list; change it to what T1's breakdown actually shows. Each move keyed in Blender, `quality`-checked, rules on the server.
 - **Sweep** (guard breaker): fists = a low spinning sweep kick, sword = a wide sweeping slash. Readable wind-up, x3 guard
   damage, knocks down a standing or blocking target (spin-out / knockdown), loses to a jump or a dash. Input: Heavy while
   holding Block (or better, if the clips suggest it).
@@ -130,7 +131,7 @@ top. Worn in the menu and in matches (synced), chosen in Customize (Clothes tab)
 
 ### T8. Weapons (Blender models + movesets)
 First a real sword model to replace the cube blade (keep the glow shell and ribbon; `COMBAT_PLAN.md` "Next" 1). Then one new
-weapon per task, each a Blender model plus a moveset keyed in Blender, bench-checked, with a catalog entry: e.g. a spear
+weapon per task, each a Blender model plus a moveset keyed in Blender, `quality`-checked, with a catalog entry: e.g. a spear
 (reach, sweeps; suits Breaker), twin daggers (fast strings; suits Rushdown).
 
 ### T9. Movement polish (Blender)

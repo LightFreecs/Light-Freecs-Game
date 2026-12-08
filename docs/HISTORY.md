@@ -1385,3 +1385,11 @@ clothes, "should have clothes effect". Only the headless compile was checked (ow
   across outfits yet (there is one outfit); the cloth bones don't collide with the legs (a cone limit instead), and the sash heads don't
   move with the waist slider (the tails' vertices do); the shoulders bunch a little with the arms overhead (the body's own skinning);
   the anatomy line strokes are under the clothes (hidden with the skin), the inner lines draw the folds; nothing was seen in Unity.
+
+### 2026-12-08 — Benches retired; animation quality in Blender as text; reference clips
+- Owner's call: the web benches (docs/bench/, 9.2 MB, 36 files) and their tools (hit_bench_json, tech_bench, style_bench, item_bench) are deleted to cut token use. aura_blender.py export skips the bench write when the page is gone. Old notes above still name bench pages; they are history.
+- attack_keys_blender.py quality <move> [--cs]: plays the move frame by frame (100 fps) through the solver port and prints, as text, the timing, per-hand strike (peak speed, windup / fast / recovery, anticipation, follow-through, arc, travel and direction), holds, and problems: POP, FLIP, SNAP (first frame of a Snap segment), TOO FAST, REACH, SLIDE. Analysis in tools/motion_quality.py (no bpy).
+- tools/reference_motion_blender.py: metrics / compare <move> <clip> for Mixamo FBX or BVH clips in ArtSource/Reference/Motion/ (git-ignored), scaled to our height, faced +Z from the rest pose (toes catch mirrored axes, --turn), measured like our moves; R.show() puts a clip beside PlayerRig and a save_pre guard removes it before every save. Clips are a yardstick only, never retargeted or shipped.
+- Verified headless: the right jab baked to BVH and read back as a reference compares equal to the direct measurement (timing, speeds, anticipation, direction); show() + save guard tested on a copy. Not yet tried on a real Mixamo / CMU clip.
+- First findings with --cs: heavy swing and jab have Snap impact frames of 50-60 cm, fists 11-20 cm off target (REACH) and planted feet sliding 6-21 cm; worth a cleanup pass move by move.
+- Workflow and checklist: docs/ANIMATION.md.

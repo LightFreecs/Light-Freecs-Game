@@ -7,6 +7,7 @@ them with a port of the game's solver, and writes a keyed action back as C# for 
     blender --background --python tools/attack_keys_blender.py -- load heavy [--force] [--blend path]
     blender --background --python tools/attack_keys_blender.py -- export heavy [--blend path] [--out path]
     blender --background --python tools/attack_keys_blender.py -- check heavy [--blend path] [--dump out.json]
+    blender --background --python tools/attack_keys_blender.py -- quality heavy [--cs] [--blend path] [--dump out.json]
 
 Moves: heavy (= windup + swing + coiled), windup, swing, coiled, guard, left, right, body, power, charge, surge, all.
 The Sword moveset (BuildSword, actions Sword.<move>): sword (= all of them), sword.guard, sword.slash1 .. sword.slash3,
@@ -17,6 +18,9 @@ Style stances (StancePoses.BuildStances, actions Stance.<name>, overhaul T4): st
 `load` and `export` work on ArtSource/Player/player.blend unless --blend says otherwise; `load` saves the file and refuses to
 replace an action that already exists without --force. `export` writes ArtSource/Player/export/<move>.cs.txt (outside Assets,
 so Unity doesn't compile it) and changes nothing in the game. `check` changes no file except --dump.
+`quality` plays the move frame by frame through the solver and prints its timing, strikes and problems as text (pops, twist
+flips, fists off target, sliding feet; tools/motion_quality.py, docs/ANIMATION.md). It measures the keyed action in the .blend
+if there is one, else the C# (--cs: always the C#). Changes no file except --dump.
 
 In Blender's GUI: open player.blend, load this file in the Text Editor and press Run Script. That installs the live solver:
 moving a control or the frame re-poses the body exactly as the game will.
@@ -62,6 +66,8 @@ BYTES = os.path.join(REPO, "Assets", "_Project", "Resources", "Bodies", "BaseBod
 MOVESETS = os.path.join(REPO, "Assets", "_Project", "Scripts", "Runtime", "Characters", "BasicMovesets.cs")
 BLEND = os.path.join(REPO, "ArtSource", "Player", "player.blend")
 EXPORT_DIR = os.path.join(REPO, "ArtSource", "Player", "export")
+if os.path.join(REPO, "tools") not in sys.path:
+    sys.path.insert(0, os.path.join(REPO, "tools"))   # motion_quality
 FPS = 100
 TOL_LINEAR, TOL_DEGREES = 1e-4, 1e-3     # the stated round-trip tolerance: metres / 0..1 values, degrees
 
@@ -1201,6 +1207,68 @@ def check(arg, dump):
     return ok
 
 
+# ------------------------------------------------------------------ quality: every frame through the solver, as numbers
+TRACK_BONES = {"Hips": "Hips", "Head": "Head", "HandL": "LeftHand", "HandR": "RightHand", "ElbowL": "LeftLowerArm",
+               "ElbowR": "RightLowerArm", "FootL": "LeftFoot", "FootR": "RightFoot"}
+TWIST_BONES = ("LeftLowerArm", "LeftHand", "RightLowerArm", "RightHand", "LeftLowerLeg", "RightLowerLeg", "LeftFoot",
+               "RightFoot", "Spine", "Chest", "UpperChest", "Neck", "Head")
+
+
+def sample_move(arm, move, from_cs=False):
+    """The move as the game plays it, one sample a frame (100 fps): the keyed action in the .blend if it has one (the work in
+    progress), else the keys in BasicMovesets.cs. Returns a motion_quality.Clip in game space."""
+    import motion_quality as mq
+    act = None if from_cs else bpy.data.actions.get(action_name(move))
+    source = "player.blend"
+    if act is None:
+        act = build_action(arm, move, read_all()[move], force=True)
+        source = "BasicMovesets.cs"
+    assign(arm, act)
+    keyed = read_action(arm, move)
+    keys = [k["T"] for k in keyed]
+    scene = bpy.context.scene
+    f0, f1 = int(round(keys[0] * FPS)), int(round(keys[-1] * FPS))
+    rig = game_rig()
+    tracks = {k: [] for k in TRACK_BONES}
+    rots = {b: [] for b in TWIST_BONES}
+    reach = {"HandL": [], "HandR": []}
+    foot_y = {"FootL": [], "FootR": []}
+    for f in range(f0, f1 + 1):
+        scene.frame_set(f)
+        P = read_controls(arm)
+        solve_settled(rig, P)
+        root = root_matrix(P)
+        rq = root.to_quaternion()
+        for k, bone in TRACK_BONES.items():
+            tracks[k].append(tuple(root @ rig.pos(B[bone])))
+        for b in TWIST_BONES:
+            q = rq @ rig.model[B[b]]
+            rots[b].append((q.w, q.x, q.y, q.z))
+        for side, s in ((-1, "L"), (1, "R")):
+            reach["Hand" + s].append((root @ fist_centre(rig, side) - Vector(P["Arm" + s])).length)
+            foot_y["Foot" + s].append(P["Leg" + s][1])
+    # a foot counts as planted while its target sits within 2 cm of its lowest point in the move (and under the solver's lift)
+    planted = {k: [y < min(v) + 0.02 and y < 0.2 for y in v] for k, v in foot_y.items()}
+    clip = mq.Clip("%s (%s)" % (move, source), tracks, FPS, keys=[k - keys[0] for k in keys], rotations=rots, reach=reach,
+                   planted=planted, eases=[k["Ease"] for k in keyed])
+    return clip
+
+
+def quality(arg, from_cs, dump):
+    import motion_quality as mq
+    arm = get_rig()
+    ensure_controls(arm)
+    out = {}
+    for move in move_names(arg):
+        a = mq.analyse(sample_move(arm, move, from_cs))
+        out[move] = a
+        print(mq.report(a))
+    if dump:
+        with open(dump, "w", encoding="utf-8") as f:
+            json.dump(out, f)
+    return out
+
+
 # ------------------------------------------------------------------ live solver in the GUI
 _last = {}
 
@@ -1249,11 +1317,15 @@ def main():
     force = "--force" in args
     if force:
         args.remove("--force")
+    from_cs = "--cs" in args
+    if from_cs:
+        args.remove("--cs")
     blend = os.path.abspath(option(args, "--blend", BLEND))
     out = option(args, "--out")
     dump = option(args, "--dump")
-    if len(args) < 2 or args[0] not in ("load", "export", "check"):
-        sys.exit("load <move> [--force] [--blend path] | export <move> [--blend path] [--out path] | check <move> [--blend path] [--dump out.json]")
+    if len(args) < 2 or args[0] not in ("load", "export", "check", "quality"):
+        sys.exit("load <move> [--force] [--blend path] | export <move> [--blend path] [--out path] | check <move> [--blend path] [--dump out.json]"
+                 " | quality <move> [--cs] [--blend path] [--dump out.json]")
     cmd, arg = args[0], args[1]
     bpy.ops.wm.open_mainfile(filepath=blend)
     scene = bpy.context.scene
@@ -1262,6 +1334,8 @@ def main():
     if cmd == "check":
         if not check(arg, dump):
             sys.exit(1)
+    elif cmd == "quality":
+        quality(arg, from_cs, dump)
     elif cmd == "load":
         ensure_controls(arm)
         rush = read_all()

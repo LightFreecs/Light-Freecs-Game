@@ -3,7 +3,7 @@
     blender --background --python tools/aura_blender.py -- poses     PlayerRig's charge / surge poses -> stand-in bodies in aura.blend
     blender --background --python tools/aura_blender.py -- build     (re)make the eight drawings in ArtSource/Aura/aura.blend
     blender --background --python tools/aura_blender.py -- check     each view's silhouette against the traced outline
-    blender --background --python tools/aura_blender.py -- export    aura.blend -> Resources/VFX/AuraFlame.bytes + the bench's data
+    blender --background --python tools/aura_blender.py -- export    aura.blend -> Resources/VFX/AuraFlame.bytes
 
 The aura keeps the owner's traced outline (TIP / NOTCH, the numbers the flat shader used): seen from any side its silhouette is
 that flame "pine tree". What's new is that it is a real shape: rings of flame blades (one ring per traced tier, each blade's
@@ -605,7 +605,9 @@ def export():
             ib += struct.pack("<HHH", *t.vertices)
         poses_out.append({"name": move, "pos": base64.b64encode(bytes(vb)).decode(), "idx": base64.b64encode(bytes(ib)).decode(),
                           "hips": list(ob["hips"]), "feet": list(ob["feet"]), "head": list(ob["head"]), "headUp": list(ob["headUp"])})
-    # into the bench page itself, so it opens anywhere as a single file
+    # into the bench page itself, so it opens anywhere as a single file (the web benches were retired on 2026-12-08)
+    if not os.path.isfile(BENCH):
+        return
     with open(BENCH, encoding="utf-8") as f:
         html = f.read()
     tag = '<script id="aura-data">'
