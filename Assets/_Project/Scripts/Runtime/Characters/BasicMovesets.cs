@@ -126,6 +126,11 @@ namespace LightMMORPG.Characters
         public float Length;
         /// <summary>Finisher (bigger, longer hold).</summary>
         public bool Big;
+        /// <summary>
+        /// Duel plane D3, the dodge triangle: a tracking blow (a hook, a wide slash; every sweep) swings wide and catches a
+        /// sidestep; a linear one (false: straights, thrusts, the charged punch) is faster but a sidestep slips it.
+        /// </summary>
+        public bool Tracks;
         public AttackKey[] Keys;
 
         public static float Ease(KeyEase e, float u) => e switch
@@ -1883,7 +1888,7 @@ namespace LightMMORPG.Characters
             // horizontal sweep: a backhand at chest height from the left across to the right
             var slash3 = new AttackMove
             {
-                Name = "Horizontal sweep", Limb = StrikeLimb.HandR, Hit = 0.1f, Streak = new Vector2(0.05f, 0.21f), Length = 0.4f,
+                Name = "Horizontal sweep", Limb = StrikeLimb.HandR, Hit = 0.1f, Streak = new Vector2(0.05f, 0.21f), Length = 0.4f, Tracks = true,
                 Keys = new[]
                 {
                     K(0f, KeyEase.Smooth, new AttackPose

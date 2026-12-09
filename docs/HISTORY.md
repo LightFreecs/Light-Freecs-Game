@@ -1443,3 +1443,9 @@ clothes, "should have clothes effect". Only the headless compile was checked (ow
 - Hold Step + up / down in a duel = side-walk round the opponent at walk / run speed, chord-corrected, guard dropped; left / right still towards / away. IsSideWalking exposed for D3.
 - Turn lag: in a duel the fighter faces the partner's bearing from 0.3 s ago (PlayerMotor.YawDelay, ReplicateData.DuelFace/FaceYaw); own Step / side-walk faces at once. The training dummy has the lag too. Camera already turns with the axis (D1 framing), no change.
 - Placeholder: sidestep uses the dash pose + dash afterimage trail. No evade window yet (D3 decides linear vs tracking). Headless compile clean; awaiting owner play test.
+
+### 2026-12-08 — Duel plane D3: dodge triangle
+- AttackMove.Tracks (linear default); tracking = every sweep + the sword's Horizontal sweep. The fists have no keyed hook yet (D5).
+- Melee check queries a zone 0.6 m wider: tracking blows land in all of it (catch one Step); linear ones only in their own zone, and a fighter who stepped within 0.5 s (0.3 step + 0.2 grace) slips them: DODGE callout, afterimage, no damage. Blasts and beams are linear too.
+- Stepping past a linear blow opens a 0.4 s counter window: next melee blow x1.2 (Counter style x1.35) + the Counter callout. Caught side-walking by a tracking blow: counter hit x1.2 on the walker.
+- Training dummy: two new modes in the pause toggle, Throws straights (combo opener) and Throws hooks (the sweep). Headless compile clean; awaiting owner play test.

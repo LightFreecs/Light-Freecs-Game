@@ -139,6 +139,8 @@ namespace LightMMORPG.Combat
         // overhaul T4 (server): Counter's parry window (opened by a Block press) and the counter hit it earns, the last style change
         private bool _blockWasHeld;
         private double _parryOpenAt = -10.0, _lastBlockPress = -10.0, _counterUntil = -10.0, _styleChangedAt = -10.0;
+        // duel plane D3 (server): the last Step, and the counter hit earned by stepping past a linear blow
+        private double _lastSidestepAt = -10.0, _dodgeCounterUntil = -10.0;
         private static bool _verbose;
 
         private void Awake()
@@ -146,7 +148,11 @@ namespace LightMMORPG.Combat
             _config = GameConfig.Load();
             Identity = GetComponent<PlayerIdentity>();
             Motor = GetComponent<PlayerMotor>();
-            if (Motor != null) Motor.ServerSidestepped += () => ServerTrySpendEnergy(CombatConstants.SidestepEnergy);   // duel plane D2
+            if (Motor != null) Motor.ServerSidestepped += () =>
+            {
+                ServerTrySpendEnergy(CombatConstants.SidestepEnergy);   // duel plane D2
+                _lastSidestepAt = Time.timeAsDouble;                    // D3: the dodge window
+            };
             Combat = GetComponent<PlayerCombat>();
             LoadoutCode.OnChange += (_, next, _) => Loadout = Loadout.Validated(Loadout.Decode(next), Progression.MaxLevel);
             _health = new HealthPool(_config.maxHealth, _config.knockedOutDuration);
@@ -310,6 +316,7 @@ namespace LightMMORPG.Combat
             _guard.SetRecoverRate(CombatConstants.GuardRecoverPerSecond * StyleInfo.GuardRecovery);
             if (Motor != null) Motor.ServerSetStyle(FightingStyle);
             _counterUntil = -10.0;
+            _dodgeCounterUntil = -10.0;
             PushAll();
         }
 
@@ -498,6 +505,32 @@ namespace LightMMORPG.Combat
         public bool ServerIsEvading => Motor != null && Motor.IsEvading && !_health.IsKnockedOut;
 
         /// <summary>
+        /// Server (duel plane D3): a Step taken a moment ago (its <see cref="CombatConstants.SidestepTime"/> plus
+        /// <see cref="CombatConstants.SidestepDodgeGrace"/>): linear blows, blasts and beams arriving now were aimed where this
+        /// fighter was and slip past; tracking blows still land (<see cref="PlayerCombat"/>'s melee check decides which).
+        /// </summary>
+        public bool ServerSidestepDodging => !_health.IsKnockedOut && (Motor == null || !Motor.IsDowned)
+            && Time.timeAsDouble - _lastSidestepAt <= CombatConstants.SidestepTime + CombatConstants.SidestepDodgeGrace;
+
+        /// <summary>
+        /// Server (duel plane D3): a linear blow stepped past. Nothing lands; everyone sees the dodge (afterimage, DODGE for the
+        /// dodger) and this fighter's next blow within <see cref="CombatConstants.DodgeCounterWindow"/> is a counter hit.
+        /// </summary>
+        [Server]
+        public void ServerSidestepDodge(PlayerStats attacker, Vector3 point, HitKind kind)
+        {
+            double now = Time.timeAsDouble;
+            if (attacker != null && attacker != this) _dodgeCounterUntil = now + CombatConstants.DodgeCounterWindow;
+            if (now - _lastDodgeFx > 0.25)
+            {
+                _lastDodgeFx = now;
+                RpcDodge(attacker != null ? attacker.NetworkObject : null, point);
+            }
+            Debug.Log("[Combat] " + DisplayName + " stepped past " + (attacker != null ? attacker.DisplayName : "?") + "'s " + kind);
+            ServerDuelRefresh(attacker);
+        }
+
+        /// <summary>
         /// Server: resolve one hit on this player. Applies surge (attacker) and block (this player), guard drain/break,
         /// hitstun + knockback through the motor, KO. Returns false if the hit was ignored (already down, or dodged: the first
         /// moments of a dash slip past every blow and blast, and everyone sees an afterimage).
@@ -506,7 +539,8 @@ namespace LightMMORPG.Combat
         /// (<see cref="HitKinds.HitStop"/>) before the knockback carries them away, as long as every client freezes the poses.
         /// </summary>
         [Server]
-        public bool ServerApplyHit(PlayerStats attacker, float baseDamage, float hitstun, Vector3 knockback, Vector3 point, HitKind kind, float impact = 0f)
+        public bool ServerApplyHit(PlayerStats attacker, float baseDamage, float hitstun, Vector3 knockback, Vector3 point, HitKind kind, float impact = 0f,
+                                   bool tracks = false)
         {
             impact = Mathf.Clamp01(impact);
             if (_health.IsKnockedOut) return false;
@@ -534,9 +568,22 @@ namespace LightMMORPG.Combat
             if (attacker != null) dmgBase *= attacker._aura.StrengthMultiplier;
             dmgBase *= _aura.DamageTakenMultiplier;
             // a counter hit (the attacker parried a moment ago): the next fist / foot / blade blow hits x1.5
+            bool blocking = Motor != null && Motor.IsBlocking && !_guard.IsBroken;
             bool counterHit = attacker != null && attacker != this && HitKinds.IsMelee(kind) && attacker.ServerCounterReady;
             if (counterHit) { dmgBase *= FightingStyles.CounterHitMultiplier; attacker._counterUntil = -10.0; }
-            bool blocking = Motor != null && Motor.IsBlocking && !_guard.IsBroken;
+            // duel plane D3: the blow straight after stepping past a linear one (x1.2, the Counter style x1.35)
+            else if (attacker != null && attacker != this && HitKinds.IsMelee(kind) && Time.timeAsDouble < attacker._dodgeCounterUntil)
+            {
+                dmgBase *= attacker.StyleInfo.Parry ? CombatConstants.DodgeCounterMultiplierCounterStyle : CombatConstants.DodgeCounterMultiplier;
+                attacker._dodgeCounterUntil = -10.0;
+                counterHit = true;
+            }
+            // D3: caught side-walking (no guard) by a tracking blow
+            else if (tracks && !blocking && attacker != this && Motor != null && Motor.IsSideWalking)
+            {
+                dmgBase *= CombatConstants.SideWalkCaughtMultiplier;
+                counterHit = true;
+            }
             // Breaker's armored wind-up (overhaul T4): one light blow soaked at half damage, no flinch, the wind-up goes on
             var myCombat = GetComponent<PlayerCombat>();
             bool armored = !blocking && attacker != this && (kind == HitKind.Light || kind == HitKind.Finisher)

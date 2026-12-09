@@ -673,7 +673,8 @@ namespace LightMMORPG.Combat
             float stun = Mathf.Lerp(_config.heavyHitstun, _config.heavyMaxHitstun, charge01);
             var swing = Moveset.Heavy != null ? Moveset.Heavy.Swing : null;
             Vector3 strike = swing != null ? StrikePoint(_heavyAim, swing) : ToWorld(_heavyAim, new Vector3(0.02f, 1.32f, 1.30f));
-            MeleeHits(_heavyAim, damage, stun, CombatMath.HeavyKnockback(_heavyAim, charge01), HitKind.Heavy, strike, charge01, _heavySweep, _heavyFrom);
+            MeleeHits(_heavyAim, damage, stun, CombatMath.HeavyKnockback(_heavyAim, charge01), HitKind.Heavy, strike, charge01, _heavySweep, _heavyFrom,
+                      tracks: swing != null && swing.Tracks);
         }
 
         private static AttackMove SkillMove(SwordSkill sk, int i) => SwordSkills.StrikeMove(sk, i);
@@ -745,8 +746,9 @@ namespace LightMMORPG.Combat
             AttackMove m = SkillMove(sk, i);
             Vector3 strike = m != null ? StrikePoint(_skillAim, m) : ServerChest + _skillAim;
             // the first strike sweeps the whole dash from where the skill started; the rest land where the fighter is now
-            if (i == 0) MeleeHits(_skillAim, sk.Damage[i], stun, kb, kind, strike, impact, _skillLunge, _skillFrom);
-            else MeleeHits(_skillAim, sk.Damage[i], stun, kb, kind, strike, impact, _skillLunge * 0.25f);
+            bool tracks = m != null && m.Tracks;
+            if (i == 0) MeleeHits(_skillAim, sk.Damage[i], stun, kb, kind, strike, impact, _skillLunge, _skillFrom, tracks: tracks);
+            else MeleeHits(_skillAim, sk.Damage[i], stun, kb, kind, strike, impact, _skillLunge * 0.25f, tracks: tracks);
         }
 
         /// <summary>Design height scale of this fighter (2.3 m = 1), from the capsule (set from the hero's height everywhere).</summary>
@@ -783,15 +785,23 @@ namespace LightMMORPG.Combat
         /// Resolve a melee blow on everyone in the strike sphere, swept along <paramref name="sweep"/> (the attack's dash, so a
         /// lunging blow lands whether or not the server has moved the attacker yet) from <paramref name="from"/> (default:
         /// the chest now). The sword reaches further.
+        /// Duel plane D3, the dodge triangle: a <paramref name="tracks"/> blow (and every sweep) swings
+        /// <see cref="CombatConstants.TrackingExtraRadius"/> wider and catches a sidestep; a linear one that reaches a fighter who
+        /// has just stepped (<see cref="PlayerStats.ServerSidestepDodging"/>), in its zone or in that wider ring round it, is
+        /// stepped past: DODGE, and the dodger's counter window opens.
         /// </summary>
         private void MeleeHits(Vector3 aim, float damage, float stun, Vector3 knockback, HitKind kind, Vector3 strike, float impact = 0f,
-                               Vector3 sweep = default, Vector3? from = null, bool groundedOnly = false)
+                               Vector3 sweep = default, Vector3? from = null, bool groundedOnly = false, bool tracks = false)
         {
+            tracks |= kind == HitKind.Sweep;
             bool sword = SwordOut;
             float reach = _config.meleeHitForwardOffset + (sword ? 0.7f * DesignScale : 0f);
             float radius = _config.meleeHitRadius + (sword ? 0.25f : 0f);
             Vector3 center = CombatMath.MeleeHitCenter(from ?? ServerChest, aim, reach, _motor.IsFlying);
-            int n = Physics.OverlapCapsuleNonAlloc(center, center + sweep, radius, _overlap, ~0, QueryTriggerInteraction.Ignore);
+            // always the wide zone: a tracking blow lands in all of it, a linear one only in its own (radius), but it notices a
+            // sidestepper in the ring round it (the step took them out of a blow aimed at where they were)
+            float wide = radius + CombatConstants.TrackingExtraRadius;
+            int n = Physics.OverlapCapsuleNonAlloc(center, center + sweep, wide, _overlap, ~0, QueryTriggerInteraction.Ignore);
             _hitSet.Clear();
             for (int i = 0; i < n; i++)
             {
@@ -801,10 +811,23 @@ namespace LightMMORPG.Combat
                 if (groundedOnly && target.Motor != null && (!target.Motor.IsGrounded || target.Motor.IsFlying)) continue;
                 // the spot on the victim nearest the striking fist / foot (so the reaction matches where it landed)
                 Vector3 point = _overlap[i].ClosestPoint(strike);
+                if (!tracks)
+                {
+                    if (target.ServerSidestepDodging) { target.ServerSidestepDodge(_stats, point, kind); continue; }   // sidestep beats straight
+                    Vector3 onLine = ClosestOnSegment(_overlap[i].bounds.center, center, center + sweep);
+                    if ((_overlap[i].ClosestPoint(onLine) - onLine).sqrMagnitude > radius * radius) continue;          // just out of reach
+                }
                 // their blow meets ours (overhaul T3): both bounce off, nothing lands, the rest of this blow is spent
                 if (ServerTryClash(target, kind, point)) break;
-                target.ServerApplyHit(_stats, damage, stun, knockback, point, kind, impact);
+                target.ServerApplyHit(_stats, damage, stun, knockback, point, kind, impact, tracks);
             }
+        }
+
+        private static Vector3 ClosestOnSegment(Vector3 p, Vector3 a, Vector3 b)
+        {
+            Vector3 ab = b - a;
+            float len2 = ab.sqrMagnitude;
+            return len2 < 1e-8f ? a : a + ab * Mathf.Clamp01(Vector3.Dot(p - a, ab) / len2);
         }
 
         [Server]
@@ -857,6 +880,7 @@ namespace LightMMORPG.Combat
                 var target = h.collider.GetComponentInParent<PlayerStats>();
                 if (target == null || target == _stats || !_hitSet.Add(target)) continue;
                 Vector3 point = h.distance > 0f ? h.point : target.transform.position + Vector3.up * 1.3f;
+                if (target.ServerSidestepDodging) { target.ServerSidestepDodge(_stats, point, HitKind.Beam); continue; }   // linear (D3)
                 target.ServerApplyHit(_stats, damage, _config.heavyHitstun,
                     CombatMath.Knockback(aim, CombatMath.BeamKnockbackSpeed, 3f), point, HitKind.Beam);
             }
@@ -922,6 +946,12 @@ namespace LightMMORPG.Combat
                     {
                         // dodged: the blast flies on through (ServerApplyHit only plays the dodge)
                         ps.ServerApplyHit(_stats, 0f, 0f, Vector3.zero, h.distance > 0f ? h.point : p.Pos, HitKind.Blast);
+                        continue;
+                    }
+                    if (ps != null && ps.ServerSidestepDodging)
+                    {
+                        // a blast is linear (duel plane D3): stepped past, it flies on through
+                        ps.ServerSidestepDodge(_stats, h.distance > 0f ? h.point : p.Pos, HitKind.Blast);
                         continue;
                     }
                     if (h.distance < best) { best = h.distance; bestHit = h; }

@@ -34,6 +34,19 @@ namespace LightMMORPG.Core
         /// </summary>
         public const float DuelTurnLag = 0.3f;
 
+        // The dodge triangle (duel plane D3): straight beats hook, hook beats sidestep, sidestep beats straight
+        /// <summary>Metres a tracking blow's hit zone reaches past a linear one's: enough to catch one tapped Step.</summary>
+        public const float TrackingExtraRadius = 0.6f;
+        /// <summary>Seconds after a Step ends that a linear blow arriving still counts as stepped past (it was thrown at the old spot).</summary>
+        public const float SidestepDodgeGrace = 0.2f;
+        /// <summary>Seconds after slipping a linear blow with a Step that the dodger's next blow is a counter hit.</summary>
+        public const float DodgeCounterWindow = 0.4f;
+        /// <summary>That counter hit's damage (the Counter style's is <see cref="DodgeCounterMultiplierCounterStyle"/>).</summary>
+        public const float DodgeCounterMultiplier = 1.2f;
+        public const float DodgeCounterMultiplierCounterStyle = 1.35f;
+        /// <summary>Caught side-walking by a tracking blow (no guard while side-walking): a counter hit on the walker.</summary>
+        public const float SideWalkCaughtMultiplier = 1.2f;
+
         // Melee
         public static readonly float[] LightComboDamage = { 30f, 30f, 40f, 60f };
         public const int LightComboLength = 4;

@@ -33,7 +33,8 @@ namespace LightMMORPG.VFX
 
         // ---------------- fighting styles (overhaul T4) ----------------
 
-        private static readonly Color ParryGlow = new(0.55f, 0.9f, 1f), CounterGlow = new(1f, 0.85f, 0.3f), ArmorGlow = new(1f, 0.5f, 0.25f);
+        private static readonly Color ParryGlow = new(0.55f, 0.9f, 1f), CounterGlow = new(1f, 0.85f, 0.3f), ArmorGlow = new(1f, 0.5f, 0.25f),
+            DodgeGlow = new(0.75f, 0.95f, 1f);
 
         /// <summary>
         /// Counter's parry: the parrier deflects (the keyed <c>Technique.parry</c>), the attacker is thrown open (<c>Hit.stagger</c>), both
@@ -135,6 +136,7 @@ namespace LightMMORPG.VFX
             {
                 AnimeScreenFx.SpeedBurst(0.6f, 0.3f);
                 ThirdPersonCamera.Punch(3f, 0.18f);
+                AnimeScreenFx.Callout("Dodge", DodgeGlow);   // duel plane D3: a sidestep's (or a dash's) slip, and a counter is on
             }
         }
 

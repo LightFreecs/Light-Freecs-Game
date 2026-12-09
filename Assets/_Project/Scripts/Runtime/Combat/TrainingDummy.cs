@@ -23,7 +23,8 @@ namespace LightMMORPG.Combat
     /// </summary>
     public sealed class TrainingDummy : MonoBehaviour
     {
-        public enum Behaviour { Spar, Stand, Block }
+        /// <summary>Straights / Hooks (duel plane D3): walks into reach and throws only linear blows (straights) or only tracking ones (the sweep), to practise the dodge triangle.</summary>
+        public enum Behaviour { Spar, Stand, Block, Straights, Hooks }
 
         /// <summary>The dummy of the running training session (server / host only), else null.</summary>
         public static TrainingDummy Instance { get; private set; }
@@ -39,6 +40,8 @@ namespace LightMMORPG.Combat
         {
             Behaviour.Spar => "Dummy: Sparring",
             Behaviour.Block => "Dummy: Blocking",
+            Behaviour.Straights => "Dummy: Throws straights",
+            Behaviour.Hooks => "Dummy: Throws hooks",
             _ => "Dummy: Standing",
         };
 
@@ -56,8 +59,15 @@ namespace LightMMORPG.Combat
             _stats.ServerSetStyle(FightingStyles.Next(Style), force: true);
         }
 
-        /// <summary>Next mode for the pause menu toggle: Sparring → Standing → Blocking → Sparring.</summary>
-        public void CycleMode() => Mode = Mode switch { Behaviour.Spar => Behaviour.Stand, Behaviour.Stand => Behaviour.Block, _ => Behaviour.Spar };
+        /// <summary>Next mode for the pause menu toggle: Sparring → Standing → Blocking → Straights → Hooks → Sparring.</summary>
+        public void CycleMode() => Mode = Mode switch
+        {
+            Behaviour.Spar => Behaviour.Stand,
+            Behaviour.Stand => Behaviour.Block,
+            Behaviour.Block => Behaviour.Straights,
+            Behaviour.Straights => Behaviour.Hooks,
+            _ => Behaviour.Spar,
+        };
 
         private PlayerStats _stats;
         private PlayerMotor _motor;
@@ -157,12 +167,13 @@ namespace LightMMORPG.Combat
             }
 
             if (Mode == Behaviour.Spar) Spar(target, hurt);
+            else if (Mode == Behaviour.Straights || Mode == Behaviour.Hooks) { CancelHeavy(); Drill(target, Mode == Behaviour.Hooks); }
             else { CancelHeavy(); _rd.Block = Mode == Behaviour.Block; }
 
             if (_calm >= RecoverAfter && hp < _stats.MaxHealth - 0.01f && !InFight(target)) _stats.ServerRestore();
             Vector3 off = transform.position - _home;
             off.y = 0f;
-            float leash = Mode == Behaviour.Spar ? SparLeash : WanderLimit;
+            float leash = Mode == Behaviour.Stand || Mode == Behaviour.Block ? WanderLimit : SparLeash;
             if (off.sqrMagnitude > leash * leash && !_motor.IsStunned) _motor.ServerTeleport(_home);
         }
 
@@ -214,6 +225,31 @@ namespace LightMMORPG.Combat
         }
 
         // ---------------- sparring ----------------
+
+        /// <summary>
+        /// The dodge-triangle drill (duel plane D3): close in, then one blow every 1.2-2 s, a straight (the combo opener: linear,
+        /// Step past it) or a hook (the sweep: tracking, it catches a Step; block or jump it). The fists have no keyed hook yet.
+        /// </summary>
+        private void Drill(PlayerStats target, bool hooks)
+        {
+            float now = Time.time;
+            if (target == null || target.IsDown.Value || _combat == null || !_stats.ServerCanAct()) { _nextCombo = Mathf.Max(_nextCombo, now + 0.6f); return; }
+            Vector3 to = target.transform.position - transform.position;
+            Vector3 flat = new Vector3(to.x, 0f, to.z);
+            float dist = flat.magnitude;
+            Vector3 aim = to.sqrMagnitude > 1e-4f ? to.normalized : transform.forward;
+            if (dist > 2.1f)
+            {
+                _rd.Move = new Vector2(0f, 1f);
+                _rd.Sprint = dist > 4.5f;
+                return;
+            }
+            if (now < _nextCombo) return;
+            bool thrown = hooks
+                ? _combat.ServerTechnique(aim, flat.normalized * Mathf.Max(0f, dist - 1.2f), PlayerCombat.TechSweep)
+                : _combat.ServerLight(aim);
+            _nextCombo = now + (thrown ? Random.Range(1.2f, 2f) : 0.3f);
+        }
 
         private void Spar(PlayerStats target, bool hurt)
         {
