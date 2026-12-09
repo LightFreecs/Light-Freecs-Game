@@ -70,8 +70,10 @@ The server reads the attacker's angle to the victim's facing when a blow lands:
 | 60-110 degrees | **Flank** | a block costs double guard; the reaction turns the victim to face the blow |
 | over 110 degrees | **Back** | unblockable (the "Back" height in `TARGETED_COMBAT_PLAN.md`), back-arch reaction, free follow-up |
 
-- Anyone **outside** a duel (a third player) is in free mode, so walking into a duel from the depth is the natural ambush.
-  The duelists see them coming through the ki-sense markers.
+- The ambush is the duel partner's own move: Step / roam out of the line, use the turn lag, strike from the flank or back.
+- Fights are 1v1 by design (owner, 2026-12-08: no big crowd fights). A rare third fighter joining is in free mode and
+  hits by the same angle rules; nothing more is built for it here. Large group battles would be their own mode later,
+  with their own camera, outside this plan.
 - Roam costs nothing while held but you can't block; a roamer caught by a tracking blow takes a counter hit.
 
 ### Inputs
@@ -96,12 +98,11 @@ The server reads the attacker's angle to the victim's facing when a blow lands:
 3. **D3 Dodge triangle (code).** `Tracks` on `AttackMove`, a wider sweep for tracking moves, the counter window after a
    sidestep dodge, "DODGE" / "COUNTER" pop text. Dummy option: throws straights or hooks at you.
 4. **D4 Flank and ambush (code, after Targeted T1).** Front / Flank / Back from the angle on the server, double guard
-   cost on a flank, Back unblockable via the targeted plan's `AttackHeight.Back`; ki-sense edge markers in free mode and
-   for third players closing on a duel.
+   cost on a flank, Back unblockable via the targeted plan's `AttackHeight.Back`; ki-sense edge markers in free mode.
 5. **D5 Moves in Blender (effort high).** Sidestep into / out of the screen (ground and air), roam stance (guard low,
    side shuffle), quick turn, crossover turn when sides swap. `quality` / `check` clean for each.
-6. **D6 Air and groups.** Duel plane in flight (vertical framing, air sidestep), 3+ fighters close together (camera widens
-   to keep them in frame, the plane stays with your partner), team fights (allies never become duel partners).
+6. **D6 Air duels.** Duel plane in flight (vertical framing, air sidestep, the camera following height changes).
+   No group-fight framing: big battles, if ever, are a separate mode.
 
 ### Order with the targeted-combat plan
 D1-D3 can go before or after Targeted T1. D4 needs Targeted T1 (`AttackHeight.Back`). Targeted T2 (inputs) should come

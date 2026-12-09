@@ -1419,3 +1419,6 @@ clothes, "should have clothes effect". Only the headless compile was checked (ow
 - Owner dislikes the generic lock-on; chose a side-view duel camera (option 3) as a hybrid with a Step button into depth for dodges and ambushes.
 - docs/DUEL_PLANE_PLAN.md: duel link (auto on hit exchange, 1v1), ~70 deg side camera, stick left/right = towards/away, down = low modifier, Step tap = sidestep / hold = roam, axis freeze + turn lag, linear vs tracking dodge triangle, Front/Flank/Back angles; D1-D6, not started.
 - TARGETED_COMBAT_PLAN down guard now Block + stick down (side view); D4 needs Targeted T1.
+
+### 2026-12-08 — Duel plane: 1v1 only
+- Owner: no big crowd fights; group battles may become a separate mode later. DUEL_PLANE_PLAN D6 is now air duels only; third-player ambush and group framing dropped.
