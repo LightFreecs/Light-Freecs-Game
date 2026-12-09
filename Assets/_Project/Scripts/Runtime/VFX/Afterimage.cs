@@ -132,7 +132,7 @@ namespace LightMMORPG.VFX
             {
                 // a flash step (or any vanish: the body jumps several metres in one frame) leaves a copy where it stood
                 if (_hasLast && (pos - _lastPos).sqrMagnitude > VanishJump * VanishJump) Afterimage.Spawn(_rig, VanishLife, 1.4f, _lastPos - pos);
-                else if (_motor.IsDashing && Time.time >= _next)
+                else if ((_motor.IsDashing || _motor.IsSidestepping) && Time.time >= _next)
                 {
                     _next = Time.time + TrailEvery;
                     Afterimage.Spawn(_rig, TrailLife, _motor.IsRushing ? 0.9f : 0.7f);

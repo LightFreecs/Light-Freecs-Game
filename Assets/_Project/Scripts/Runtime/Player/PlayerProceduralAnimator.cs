@@ -1185,7 +1185,7 @@ namespace LightMMORPG.Player
             float planar = new Vector2(local.x, local.z).magnitude;
 
             bool flying = _motor != null && _motor.IsFlying;
-            bool dashing = _motor != null && _motor.IsDashing;
+            bool dashing = _motor != null && (_motor.IsDashing || _motor.IsSidestepping);   // a sidestep borrows the dash pose until D5
             bool blocking = _motor != null && _motor.IsBlocking;
             bool charging = _motor != null && _motor.IsCharging;
             bool stunned = _motor != null && _motor.IsStunned;

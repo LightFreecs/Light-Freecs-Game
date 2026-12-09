@@ -19,6 +19,21 @@ namespace LightMMORPG.Core
         public const float FlashStepDistance = 7f;
         public const float FlashStepCooldown = 2.5f;
 
+        // Step (duel plane D2): a quick sidestep off the duel line, or held + up / down, a side-walk round the opponent
+        /// <summary>Metres sideways a tapped Step travels.</summary>
+        public const float SidestepDistance = 1.8f;
+        /// <summary>Seconds a tapped Step takes.</summary>
+        public const float SidestepTime = 0.3f;
+        /// <summary>Seconds after a Step before the next one (starts with it, so a little longer than the step itself).</summary>
+        public const float SidestepCooldown = 0.4f;
+        /// <summary>Energy a tapped Step costs (spent by the server; the owner won't step without it).</summary>
+        public const float SidestepEnergy = 8f;
+        /// <summary>
+        /// The turn lag: in a duel a fighter faces where their partner was this many seconds ago, so a sidestep or a circle
+        /// opens their side for a moment. Stepping or side-walking yourself turns at once (the counter to a flank).
+        /// </summary>
+        public const float DuelTurnLag = 0.3f;
+
         // Melee
         public static readonly float[] LightComboDamage = { 30f, 30f, 40f, 60f };
         public const int LightComboLength = 4;

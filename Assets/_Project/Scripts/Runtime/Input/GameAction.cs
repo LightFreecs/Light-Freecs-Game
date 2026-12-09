@@ -8,7 +8,7 @@ namespace LightMMORPG.Input
         FlyDown,       // Ctrl / D-pad down
         ToggleFlight,  // F / D-pad up
         Dash,          // Q / East
-        FlashStep,     // E / LB
+        FlashStep,     // E / R3
         Light,         // LMB / West
         Heavy,         // RMB / North
         Block,         // R (hold) / LT
@@ -16,7 +16,7 @@ namespace LightMMORPG.Input
         Blast,         // 1 / RT
         Beam,          // 2 (hold + release) / RB
         Surge,         // 3 / D-pad right
-        LockOn,        // Tab / R3
+        Step,          // Tab / LB: duel plane D2 sidestep (tap) / side-walk (hold + up / down); was LockOn
         Sword,         // X: the loadout's other weapon (overhaul T5/T6 hotbar; a blade = sword stance: Heavy becomes sword skills)
         Style,         // V: the loadout's other fighting style (overhaul T6 hotbar; gamepad: the Select radial)
         Item1,         // 4: the loadout's first battle item (overhaul T6)

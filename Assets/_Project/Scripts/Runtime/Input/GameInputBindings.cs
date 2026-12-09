@@ -50,7 +50,7 @@ namespace LightMMORPG.Input
             Button(GameAction.FlyDown, "<Keyboard>/leftCtrl", "<Gamepad>/dpad/down");
             Button(GameAction.ToggleFlight, "<Keyboard>/f", "<Gamepad>/dpad/up");
             Button(GameAction.Dash, "<Keyboard>/q", "<Gamepad>/buttonEast");
-            Button(GameAction.FlashStep, "<Keyboard>/e", "<Gamepad>/leftShoulder");
+            Button(GameAction.FlashStep, "<Keyboard>/e", "<Gamepad>/rightStickPress");
             Button(GameAction.Light, "<Mouse>/leftButton", "<Gamepad>/buttonWest");
             Button(GameAction.Heavy, "<Mouse>/rightButton", "<Gamepad>/buttonNorth");
             Button(GameAction.Block, "<Keyboard>/r", "<Gamepad>/leftTrigger");
@@ -58,7 +58,7 @@ namespace LightMMORPG.Input
             Button(GameAction.Blast, "<Keyboard>/1", "<Gamepad>/rightTrigger");
             Button(GameAction.Beam, "<Keyboard>/2", "<Gamepad>/rightShoulder");
             Button(GameAction.Surge, "<Keyboard>/3", "<Gamepad>/dpad/right");
-            Button(GameAction.LockOn, "<Keyboard>/tab", "<Gamepad>/rightStickPress");
+            Button(GameAction.Step, "<Keyboard>/tab", "<Gamepad>/leftShoulder");
             // the hotbar (overhaul T6): X / wheel = the other weapon, V = the other style, 4 / 5 / 6 = items; gamepad Select tap / hold
             Button(GameAction.Sword, "<Keyboard>/x", null);
             Button(GameAction.Style, "<Keyboard>/v", null);

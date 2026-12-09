@@ -172,7 +172,16 @@ namespace LightMMORPG.Combat
             if (new Vector2(to.x, to.z).sqrMagnitude <= 0.01f) return;
             _rd.CameraYaw = Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg;
             _rd.FaceAim = true;
+            // duel plane D2: in a duel the dummy has the turn lag too, so a sidestep or a circle opens its side
+            if (target == _stats.DuelPartner)
+            {
+                _rd.DuelFace = true;
+                _rd.FaceYaw = _faceLag.Next(Time.time, _rd.CameraYaw, CombatConstants.DuelTurnLag);
+            }
+            else _faceLag.Clear();
         }
+
+        private readonly PlayerMotor.YawDelay _faceLag = new PlayerMotor.YawDelay();
 
         // while sparring the dummy only heals when the player has stepped away (no free refills mid-fight)
         private bool InFight(PlayerStats target) =>

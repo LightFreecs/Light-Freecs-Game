@@ -34,6 +34,17 @@ namespace LightMMORPG.Player
             public bool Heavy;
             // One-time inputs (accumulated in Update between ticks).
             public bool Jump, Dash, FlashStep, ToggleFlight;
+            /// <summary>One-time (duel plane D2): a tapped Step, a quick sidestep along <see cref="StepYaw"/> (world degrees).</summary>
+            public bool Step;
+            public float StepYaw;
+            /// <summary>Step held + up / down in a duel: side-walking round the opponent (no guard; turns at once).</summary>
+            public bool SideWalk;
+            /// <summary>
+            /// In a duel: face <see cref="FaceYaw"/>, the bearing to the partner <see cref="CombatConstants.DuelTurnLag"/> ago (the
+            /// turn lag), instead of <see cref="CameraYaw"/>; stepping or side-walking faces <see cref="CameraYaw"/> at once.
+            /// </summary>
+            public bool DuelFace;
+            public float FaceYaw;
             /// <summary>One-time: an attack's dash into striking range (metres; horizontal unless flying). See <see cref="QueueLunge"/>.</summary>
             public Vector3 Lunge;
             /// <summary>One-time: <see cref="Lunge"/> is a rush, a dash at the opponent (uses the dash and its cooldown, up to 16 m). See <see cref="QueueRush"/>.</summary>
@@ -61,6 +72,10 @@ namespace LightMMORPG.Player
             public Vector3 DashDirection;
             public float DashCooldown;
             public float FlashStepCooldown;
+            public float StepTimer;
+            public float StepDuration;
+            public Vector3 StepVelocity;
+            public float StepCooldown;
             public Vector3 KnockbackVelocity;
             public float StunTimer;
             public float SpeedMultiplier;
@@ -119,6 +134,12 @@ namespace LightMMORPG.Player
         public bool IsRushing => _lungeTimer > 0f && _dashTimer > 0f;
         /// <summary>The first moments of a dash or a rush: blows slip past (<see cref="CombatMath.DashEvadeTime"/>; the server decides).</summary>
         public bool IsEvading => _evadeTimer > 0f;
+        /// <summary>A tapped Step in progress (duel plane D2): the quick sidestep off the duel line.</summary>
+        public bool IsSidestepping => _stepTimer > 0f;
+        /// <summary>Step held + up / down in a duel: circling the opponent, guard down.</summary>
+        public bool IsSideWalking { get; private set; }
+        /// <summary>Server: a tapped Step started (PlayerStats takes its energy).</summary>
+        public event System.Action ServerSidestepped;
         /// <summary>Frozen by a blow's hit-stop: the knockback starts once it is over.</summary>
         public bool IsFrozen => _freezeTimer > 0f;
         /// <summary>The dash is off cooldown (predicted on the owner).</summary>
@@ -217,6 +238,9 @@ namespace LightMMORPG.Player
         private Vector3 _dashDirection;
         private float _dashCooldown;
         private float _flashCooldown;
+        /// <summary>The tapped Step in progress: time left, its whole length (whole ticks), its average velocity, the cooldown.</summary>
+        private float _stepTimer, _stepDuration, _stepCooldown;
+        private Vector3 _stepVelocity;
         private Vector3 _knockback;
         private float _stunTimer;
         private float _speedMultiplier = 1f;
@@ -244,8 +268,11 @@ namespace LightMMORPG.Player
         private bool _bounce;
 
         // owner input accumulation
-        private bool _jumpQueued, _dashQueued, _flashQueued, _toggleFlightQueued, _connectedQueued;
+        private bool _jumpQueued, _dashQueued, _flashQueued, _toggleFlightQueued, _connectedQueued, _stepQueued;
         private float _commitQueued, _commitHitQueued;
+        /// <summary>Owner: the bearing to the duel partner a moment ago (the turn lag).</summary>
+        private readonly YawDelay _faceLag = new YawDelay();
+        private LightMMORPG.Combat.PlayerStats _stats;
         private float _faceAimUntil;
         private ReplicateData _lastTickedReplicateData;
 
@@ -261,6 +288,7 @@ namespace LightMMORPG.Player
         {
             _cc = GetComponent<CharacterController>();
             _input = GetComponent<PlayerInputReader>();
+            _stats = GetComponent<LightMMORPG.Combat.PlayerStats>();
             _config = GameConfig.Load();
             _yaw = transform.eulerAngles.y;
             SetTickCallbacks(TickCallback.Tick | TickCallback.PostTick);
@@ -296,6 +324,8 @@ namespace LightMMORPG.Player
             if (_input.Pressed(GameAction.Dash) && !(OwnerDashOverride != null && OwnerDashOverride())) _dashQueued = true;
             if (_input.Pressed(GameAction.FlashStep)) _flashQueued = true;
             if (_input.Pressed(GameAction.ToggleFlight)) _toggleFlightQueued = true;
+            // Step: a sidestep, if there's the energy for it (the server takes it; the owner just doesn't try without)
+            if (_input.Pressed(GameAction.Step) && (_stats == null || _stats.Energy.Value >= CombatConstants.SidestepEnergy)) _stepQueued = true;
         }
 
         protected override void TimeManager_OnTick() => PerformReplicate(BuildReplicateData());
@@ -317,6 +347,7 @@ namespace LightMMORPG.Player
                 Dash = _dashQueued,
                 FlashStep = _flashQueued,
                 ToggleFlight = _toggleFlightQueued,
+                Step = _stepQueued,
                 Commit = _commitQueued,
                 CommitHit = _commitHitQueued,
                 Connected = _connectedQueued,
@@ -331,6 +362,12 @@ namespace LightMMORPG.Player
                 rd.Charge = _input.Held(GameAction.Charge);
             }
             if (duel.HasValue) DuelAxisInput(ref rd, duel.Value);
+            else
+            {
+                _faceLag.Clear();
+                // free mode: Step sidesteps to the stick's side on screen (right with no stick)
+                if (rd.Step) rd.StepYaw = rd.CameraYaw + (rd.Move.x < -0.3f ? -90f : 90f);
+            }
             rd.Heavy = OwnerHeavyCharging;
             rd.Lunge = _lungeQueued;
             if (_lungeQueued.sqrMagnitude <= 1e-4f && _rushQueued.sqrMagnitude > 1e-4f)
@@ -341,12 +378,12 @@ namespace LightMMORPG.Player
             if (Time.time < OwnerFrozenUntil)
             {
                 rd.Move = Vector2.zero;
-                rd.Sprint = rd.Jump = rd.Dash = rd.FlashStep = false;
+                rd.Sprint = rd.Jump = rd.Dash = rd.FlashStep = rd.Step = rd.SideWalk = false;
                 if (rd.Rush) { rd.Rush = false; rd.Lunge = Vector3.zero; }   // a sword skill's own dash still goes
             }
             if (Time.time < OwnerOpenUntil) rd.Block = rd.Charge = false;   // drawing a weapon or using an item: open
             _lungeQueued = _rushQueued = Vector3.zero;
-            _jumpQueued = _dashQueued = _flashQueued = _toggleFlightQueued = _connectedQueued = false;
+            _jumpQueued = _dashQueued = _flashQueued = _toggleFlightQueued = _connectedQueued = _stepQueued = false;
             _commitQueued = _commitHitQueued = 0f;
             return rd;
         }
@@ -356,22 +393,88 @@ namespace LightMMORPG.Player
         /// towards / away along the line to the opponent (screen-relative: when the fighters cross over, right stays right).
         /// Up / down don't move you (they are the low / rising modifiers; only Step goes into depth). The move is sent as
         /// forward / back relative to the opponent's exact bearing, which the character faces, so the server needs no new rules.
+        /// Step (D2) is the only way into depth: a tap sidesteps (stick up = into the screen, down or none = towards the
+        /// camera), held + up / down side-walks round them. Both bend along the circle round the opponent (its chord), so the
+        /// gap holds. The facing lags the bearing by <see cref="CombatConstants.DuelTurnLag"/> unless you step yourself.
         /// </summary>
         private void DuelAxisInput(ref ReplicateData rd, Vector3 opponent)
         {
             float screenYaw = rd.CameraYaw;
             float x = Mathf.Clamp(rd.Move.x, -1f, 1f);
+            float y = rd.Move.y;
             rd.Move = new Vector2(x, 0f);
             Vector3 to = opponent - transform.position;
             to.y = 0f;
-            if (to.magnitude < 0.6f)
+            float r = to.magnitude;
+            if (r < 0.6f)
             {
                 rd.FaceAim = Time.time < _faceAimUntil;   // right on top of them: the bearing swings about, stay screen-relative
+                if (rd.Step) rd.StepYaw = screenYaw + (y > 0.5f ? 0f : 180f);   // straight into / out of the screen
+                _faceLag.Clear();
                 return;
             }
-            rd.CameraYaw = Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg;
+            float bearing = Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg;
+            rd.CameraYaw = bearing;
             Vector3 screenRight = Quaternion.Euler(0f, screenYaw, 0f) * Vector3.right;
-            rd.Move = new Vector2(0f, Vector3.Dot(screenRight, to) >= 0f ? x : -x);
+            float towards = Vector3.Dot(screenRight, to) >= 0f ? x : -x;
+            rd.Move = new Vector2(0f, towards);
+
+            // depth: +1 = to the right of the line to them; which way that is on screen depends on the camera's side
+            Vector3 camForward = Quaternion.Euler(0f, screenYaw, 0f) * Vector3.forward;
+            Vector3 lineRight = Quaternion.Euler(0f, bearing, 0f) * Vector3.right;
+            float into = Vector3.Dot(camForward, lineRight) >= 0f ? 1f : -1f;
+            float depth = y > 0.5f ? into : -into;   // stick up = into the screen; down or none = towards the camera
+            if (rd.Step)
+                rd.StepYaw = bearing + 90f * depth - CombatMath.OrbitChordDegrees(CombatConstants.SidestepDistance * depth, r);
+
+            if (_input != null && _input.Held(GameAction.Step) && Mathf.Abs(y) > 0.5f)
+            {
+                // side-walk: sideways round them (bent along the chord so the gap holds), left / right still towards / away
+                rd.SideWalk = true;
+                rd.Block = false;
+                float speed = (rd.Sprint ? _config.runSpeed : _config.walkSpeed) * SpeedScale;
+                float chord = Mathf.Abs(CombatMath.OrbitChordDegrees(speed * (float)TimeManager.TickDelta, r)) * Mathf.Deg2Rad;
+                rd.Move = new Vector2(depth * Mathf.Cos(chord), Mathf.Sin(chord) + towards);
+            }
+
+            // the turn lag: face where they were a moment ago, unless stepping yourself (that turns at once)
+            if (rd.Step || rd.SideWalk || IsSidestepping) _faceLag.Reset(Time.time, bearing);
+            rd.DuelFace = true;
+            rd.FaceYaw = _faceLag.Next(Time.time, bearing, CombatConstants.DuelTurnLag);
+        }
+
+        /// <summary>
+        /// The turn lag (duel plane D2): remembers a fighter's bearings to their duel partner and gives back the one from
+        /// <c>delay</c> seconds ago, so their facing trails a sidestep or a circle by that long. Owner / server-bot input only.
+        /// </summary>
+        public sealed class YawDelay
+        {
+            private readonly System.Collections.Generic.Queue<Vector2> _samples = new System.Collections.Generic.Queue<Vector2>();   // (time, yaw)
+
+            public void Clear() => _samples.Clear();
+
+            public void Reset(float now, float yaw)
+            {
+                _samples.Clear();
+                _samples.Enqueue(new Vector2(now, yaw));
+            }
+
+            public float Next(float now, float yaw, float delay)
+            {
+                _samples.Enqueue(new Vector2(now, yaw));
+                // drop samples while the next one is already old enough: the head is then the newest at least `delay` old
+                while (_samples.Count > 1)
+                {
+                    using (var e = _samples.GetEnumerator())
+                    {
+                        e.MoveNext();
+                        e.MoveNext();
+                        if (e.Current.x > now - delay) break;
+                    }
+                    _samples.Dequeue();
+                }
+                return _samples.Peek().y;
+            }
         }
 
         public override void CreateReconcile()
@@ -386,6 +489,10 @@ namespace LightMMORPG.Player
                 DashDirection = _dashDirection,
                 DashCooldown = _dashCooldown,
                 FlashStepCooldown = _flashCooldown,
+                StepTimer = _stepTimer,
+                StepDuration = _stepDuration,
+                StepVelocity = _stepVelocity,
+                StepCooldown = _stepCooldown,
                 KnockbackVelocity = _knockback,
                 StunTimer = _stunTimer,
                 SpeedMultiplier = _speedMultiplier,
@@ -431,7 +538,7 @@ namespace LightMMORPG.Player
                     else
                     {
                         rd = _lastTickedReplicateData;
-                        rd.Jump = rd.Dash = rd.FlashStep = rd.ToggleFlight = rd.Rush = rd.Connected = false;
+                        rd.Jump = rd.Dash = rd.FlashStep = rd.ToggleFlight = rd.Rush = rd.Connected = rd.Step = false;
                         rd.Lunge = Vector3.zero;
                         rd.Commit = rd.CommitHit = 0f;
                     }
@@ -459,6 +566,8 @@ namespace LightMMORPG.Player
             if (_stunTimer > 0f) _stunTimer = Mathf.Max(0f, _stunTimer - dt);
             if (_dashCooldown > 0f) _dashCooldown = Mathf.Max(0f, _dashCooldown - dt);
             if (_flashCooldown > 0f) _flashCooldown = Mathf.Max(0f, _flashCooldown - dt);
+            if (_stepCooldown > 0f) _stepCooldown = Mathf.Max(0f, _stepCooldown - dt);
+            if (_stepTimer > 0f) _stepTimer = Mathf.Max(0f, _stepTimer - dt);
             if (_dashTimer > 0f) _dashTimer = Mathf.Max(0f, _dashTimer - dt);
             if (_lungeTimer > 0f) _lungeTimer = Mathf.Max(0f, _lungeTimer - dt);
             if (_evadeTimer > 0f) _evadeTimer = Mathf.Max(0f, _evadeTimer - dt);
@@ -485,10 +594,11 @@ namespace LightMMORPG.Player
             if (!canAct)
             {
                 rd.Move = Vector2.zero;
-                rd.Jump = rd.Dash = rd.FlashStep = rd.ToggleFlight = rd.Rush = false;
+                rd.Jump = rd.Dash = rd.FlashStep = rd.ToggleFlight = rd.Rush = rd.Step = rd.SideWalk = false;
                 rd.Sprint = rd.FlyUp = rd.FlyDown = rd.Block = rd.Charge = rd.Heavy = false;
                 rd.Lunge = Vector3.zero;
                 _dashTimer = 0f;
+                _stepTimer = 0f;
                 _lungeTimer = 0f;
                 _evadeTimer = 0f;
                 _recoverTimer = _impactTimer = 0f;
@@ -506,7 +616,7 @@ namespace LightMMORPG.Player
             bool cancelling = _recoverTimer > 0f && !recoveryLocked;
             if (recoveryLocked)
             {
-                rd.Dash = rd.Jump = rd.Block = rd.Sprint = rd.FlashStep = false;
+                rd.Dash = rd.Jump = rd.Block = rd.Sprint = rd.FlashStep = rd.Step = rd.SideWalk = false;
                 if (rd.Rush) { rd.Rush = false; rd.Lunge = Vector3.zero; }
             }
             else if (cancelling && (rd.Block || rd.Jump)) _recoverTimer = 0f;
@@ -525,8 +635,9 @@ namespace LightMMORPG.Player
             }
 
             bool grounded = _cc.isGrounded;
-            IsBlocking = rd.Block;
-            IsCharging = rd.Charge && !rd.Block;
+            IsSideWalking = rd.SideWalk;
+            IsBlocking = rd.Block && !rd.SideWalk;   // side-walking: no guard
+            IsCharging = rd.Charge && !IsBlocking;
             IsChargingHeavy = rd.Heavy && !IsBlocking && !IsCharging;
             IsSprinting = rd.Sprint && !IsBlocking && !IsCharging && !IsChargingHeavy && rd.Move.sqrMagnitude > 0.01f;
 
@@ -557,7 +668,23 @@ namespace LightMMORPG.Player
                 _dashDirection = moveDir;
                 _evadeTimer = StyleInfo.EvadeTime;   // Counter: a wider perfect-dodge window
                 _lungeTimer = 0f;   // dashing out of an attack's dash: the dash wins
+                _stepTimer = 0f;
                 dashEnds = false;
+            }
+
+            // ---- Step (duel plane D2): a quick sidestep off the duel line, a fixed distance over whole ticks ----
+            if (rd.Step && !IsCharging && _stepCooldown <= 0f)
+            {
+                _recoverTimer = 0f;
+                _stepCooldown = CombatConstants.SidestepCooldown;
+                float ticks = Mathf.Max(1f, Mathf.Round(CombatConstants.SidestepTime / dt));
+                _stepTimer = _stepDuration = ticks * dt;
+                _stepVelocity = Quaternion.Euler(0f, rd.StepYaw, 0f) * Vector3.forward * (CombatConstants.SidestepDistance / _stepDuration);
+                _lungeTimer = 0f;   // stepping out of an attack's dash or a dash: the step wins
+                _dashTimer = 0f;
+                dashEnds = false;
+                _moveVelocity = Vector3.zero;
+                if (IsServerStarted) ServerSidestepped?.Invoke();
             }
 
             Vector3 flashOffset = Vector3.zero;
@@ -569,6 +696,7 @@ namespace LightMMORPG.Player
                 LastFlashStepTime = Time.time;
                 _lungeTimer = 0f;   // vanished: no dash carries on from the new spot
                 _dashTimer = 0f;
+                _stepTimer = 0f;
                 dashEnds = false;
             }
 
@@ -594,7 +722,7 @@ namespace LightMMORPG.Player
 
             // ---- walking / running / flying: ease towards what the input asks for ----
             if (dashEnds) _moveVelocity = _dashDirection * (_config.runSpeed * SpeedScale);
-            if (_lungeTimer <= 0f && _dashTimer <= 0f)
+            if (_lungeTimer <= 0f && _dashTimer <= 0f && _stepTimer <= 0f)
             {
                 Vector3 want = wish * speed;
                 bool stopping = want.sqrMagnitude < 1e-4f;
@@ -612,6 +740,12 @@ namespace LightMMORPG.Player
                 int k = Mathf.RoundToInt(_lungeTimer / dt);
                 horizontal = _lungeVelocity * CombatMath.EaseOutStep(k, n, _dashTimer > 0f ? RushEase : LungeEase);
             }
+            else if (_stepTimer > 0f)
+            {
+                int n = Mathf.Max(1, Mathf.RoundToInt(_stepDuration / dt));
+                int k = Mathf.RoundToInt(_stepTimer / dt);
+                horizontal = _stepVelocity * CombatMath.EaseOutStep(k, n, LungeEase);
+            }
             else if (_dashTimer > 0f) horizontal = _dashDirection * (_config.dashSpeed * SpeedScale);
             else horizontal = _moveVelocity;
             Vector3 velocity = horizontal + Vector3.up * _verticalVelocity + _knockback;
@@ -627,7 +761,8 @@ namespace LightMMORPG.Player
             if (_downKind != 0) { }   // on the floor / mid-tech: the body keeps the facing it landed with
             else if (_lungeTimer > 0f &&_lungeVelocity.x * _lungeVelocity.x + _lungeVelocity.z * _lungeVelocity.z > 1e-4f)
                 targetYaw = Mathf.Atan2(_lungeVelocity.x, _lungeVelocity.z) * Mathf.Rad2Deg;
-            else if (rd.FaceAim) targetYaw = rd.CameraYaw;
+            // in a duel: face where the partner was a moment ago (the turn lag), unless stepping / side-walking (turns at once)
+            else if (rd.FaceAim) targetYaw = rd.DuelFace && _stepTimer <= 0f && !rd.SideWalk ? rd.FaceYaw : rd.CameraYaw;
             else if (_dashTimer > 0f) targetYaw = Mathf.Atan2(_dashDirection.x, _dashDirection.z) * Mathf.Rad2Deg;
             else if (wish.sqrMagnitude > 0.01f) targetYaw = Mathf.Atan2(wish.x, wish.z) * Mathf.Rad2Deg;
             _yaw = Mathf.MoveTowardsAngle(_yaw, targetYaw, _turnSpeed * dt);
@@ -683,6 +818,7 @@ namespace LightMMORPG.Player
             float ticks = Mathf.Max(1f, Mathf.Round(Mathf.Clamp(l.magnitude / (rush ? RushSpeed : LungeSpeed), 0.06f, rush ? 0.36f : 0.24f) / dt));
             _lungeTimer = _lungeDuration = ticks * dt;
             _lungeVelocity = l / _lungeTimer;
+            _stepTimer = 0f;   // a blow's dash cuts a sidestep short
             Vector3 flat = new Vector3(l.x, 0f, l.z);
             if (rush)
             {
@@ -709,6 +845,10 @@ namespace LightMMORPG.Player
             _dashDirection = rd.DashDirection;
             _dashCooldown = rd.DashCooldown;
             _flashCooldown = rd.FlashStepCooldown;
+            _stepTimer = rd.StepTimer;
+            _stepDuration = rd.StepDuration;
+            _stepVelocity = rd.StepVelocity;
+            _stepCooldown = rd.StepCooldown;
             _knockback = rd.KnockbackVelocity;
             _stunTimer = rd.StunTimer;
             _speedMultiplier = rd.SpeedMultiplier <= 0f ? 1f : rd.SpeedMultiplier;
@@ -762,7 +902,7 @@ namespace LightMMORPG.Player
             _knockback = velocity;
             _freezeTimer = Mathf.Max(_freezeTimer, freezeSeconds);
             _stunTimer = Mathf.Max(_stunTimer, stunSeconds + freezeSeconds);
-            _dashTimer = 0f;
+            _dashTimer = _stepTimer = 0f;
             _lungeTimer = 0f;
             _evadeTimer = 0f;
             _moveVelocity = Vector3.zero;
@@ -785,7 +925,7 @@ namespace LightMMORPG.Player
             _knockback = flat;
             _freezeTimer = Mathf.Max(_freezeTimer, freezeSeconds);
             _stunTimer = Mathf.Max(_stunTimer, stunSeconds + freezeSeconds);
-            _dashTimer = 0f;
+            _dashTimer = _stepTimer = 0f;
             _lungeTimer = 0f;
             _evadeTimer = 0f;
             _moveVelocity = Vector3.zero;
@@ -799,7 +939,7 @@ namespace LightMMORPG.Player
         public void ServerStun(float stunSeconds)
         {
             _stunTimer = Mathf.Max(_stunTimer, stunSeconds);
-            _dashTimer = 0f;
+            _dashTimer = _stepTimer = 0f;
             _evadeTimer = 0f;
         }
 
@@ -810,7 +950,7 @@ namespace LightMMORPG.Player
             _knockback = Vector3.zero;
             _verticalVelocity = 0f;
             _moveVelocity = Vector3.zero;
-            _dashTimer = 0f;
+            _dashTimer = _stepTimer = 0f;
             _lungeTimer = 0f;
             _stunTimer = 0f;
             _freezeTimer = 0f;

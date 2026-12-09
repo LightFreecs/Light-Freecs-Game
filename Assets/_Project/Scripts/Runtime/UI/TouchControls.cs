@@ -86,7 +86,7 @@ namespace LightMMORPG.UI
 
             // utility, top-right / left
             var tr = new Vector2(1f, 1f);
-            Button(GameAction.LockOn, "LOCK", tr, new Vector2(-70f, -260f), 90f, Steel, null);
+            Button(GameAction.Step, "STEP", tr, new Vector2(-70f, -260f), 90f, Steel, null);
             Button(GameAction.ToggleFlight, "FLY", tr, new Vector2(-180f, -260f), 90f, Azure, null);
             Button(GameAction.FlyDown, "DOWN", tr, new Vector2(-290f, -260f), 90f, Azure, null);
             var style = Button(GameAction.Style, "STYLE", tr, new Vector2(-400f, -260f), 90f, Indigo, null);

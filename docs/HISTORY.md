@@ -1436,3 +1436,10 @@ clothes, "should have clothes effect". Only the headless compile was checked (ow
 
 ### 2026-12-08 — Duel camera: closer framing
 - Owner: side view felt good but fighters small in empty space. duelMinDistance 4.6 -> 3.3, duelEdgeMargin 1.4 -> 0.8, new duelPivotHeight 1.2 (centres on the body's middle so feet and heads stay in). Compile clean.
+
+### 2026-12-08 — Duel plane D2: Step and side-walk
+- GameAction.LockOn renamed Step (Tab / gamepad LB / touch STEP); flash step moved to R3 on gamepad; saved Lock-on rebinds carry over (GameSettings.LoadBindings renames them).
+- Tap Step = sidestep 1.8 m in 0.3 s (whole ticks, eased), 0.4 s cooldown, 8 energy (server spends it, owner won't step without it). In a duel stick up = into the screen, down / none = towards the camera, bent along the circle's chord so the gap holds; free mode = stick's side on screen. Predicted + reconciled (StepTimer/Duration/Velocity/Cooldown). Dash, flash step, a blow's lunge, knockback, stun and teleport cut it.
+- Hold Step + up / down in a duel = side-walk round the opponent at walk / run speed, chord-corrected, guard dropped; left / right still towards / away. IsSideWalking exposed for D3.
+- Turn lag: in a duel the fighter faces the partner's bearing from 0.3 s ago (PlayerMotor.YawDelay, ReplicateData.DuelFace/FaceYaw); own Step / side-walk faces at once. The training dummy has the lag too. Camera already turns with the axis (D1 framing), no change.
+- Placeholder: sidestep uses the dash pose + dash afterimage trail. No evade window yet (D3 decides linear vs tracking). Headless compile clean; awaiting owner play test.

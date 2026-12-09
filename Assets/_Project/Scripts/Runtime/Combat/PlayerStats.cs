@@ -146,6 +146,7 @@ namespace LightMMORPG.Combat
             _config = GameConfig.Load();
             Identity = GetComponent<PlayerIdentity>();
             Motor = GetComponent<PlayerMotor>();
+            if (Motor != null) Motor.ServerSidestepped += () => ServerTrySpendEnergy(CombatConstants.SidestepEnergy);   // duel plane D2
             Combat = GetComponent<PlayerCombat>();
             LoadoutCode.OnChange += (_, next, _) => Loadout = Loadout.Validated(Loadout.Decode(next), Progression.MaxLevel);
             _health = new HealthPool(_config.maxHealth, _config.knockedOutDuration);

@@ -119,6 +119,7 @@ namespace LightMMORPG.Settings
         {
             string json = PlayerPrefs.GetString(KBindings, "");
             if (string.IsNullOrEmpty(json)) return;
+            json = json.Replace("/LockOn\"", "/Step\"");   // duel plane D2: Lock-on became Step; a saved rebind of it carries over
             try { map.LoadBindingOverridesFromJson(json); }
             catch (Exception e) { Debug.LogWarning("[Settings] Ignoring saved key bindings: " + e.Message); }
         }
