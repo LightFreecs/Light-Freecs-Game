@@ -29,13 +29,18 @@ namespace LightMMORPG.Cameras
         public float fieldOfView = 50f;
         [Header("Duel side view")]
         /// <summary>Closest the side camera comes (the fighters toe to toe).</summary>
-        public float duelMinDistance = 4.6f;
+        public float duelMinDistance = 3.3f;
         /// <summary>Furthest it backs off for a wide gap (the duel breaks at 20 m anyway).</summary>
         public float duelMaxDistance = 18f;
         /// <summary>Metres kept between each fighter and the screen edge.</summary>
-        public float duelEdgeMargin = 1.4f;
+        public float duelEdgeMargin = 0.8f;
         /// <summary>Where the framing centre sits between you (0) and the opponent (1).</summary>
         public float duelPivotShare = 0.5f;
+        /// <summary>
+        /// Height the side view centres on (the middle of the body), so the close framing (owner, 2026-12-08: the fighters felt
+        /// small in a lot of empty space) keeps both feet and heads in.
+        /// </summary>
+        public float duelPivotHeight = 1.2f;
         /// <summary>Degrees the side camera looks down on the pair.</summary>
         public float duelPitch = 5f;
         /// <summary>How fast the camera swings to (and turns with) the side view.</summary>
@@ -249,7 +254,7 @@ namespace LightMMORPG.Cameras
             float rise = Mathf.Abs(theirs.y - mine.y);
             float need = Mathf.Max((gap * 0.5f + duelEdgeMargin) / tanH, (rise * 0.5f + 1.3f) / tanV);
             desiredDistance = Mathf.Clamp(need, duelMinDistance, duelMaxDistance);
-            desiredPivot = Vector3.Lerp(mine, theirs, duelPivotShare) + Vector3.up * (pivotHeight - 1.3f);
+            desiredPivot = Vector3.Lerp(mine, theirs, duelPivotShare) + Vector3.up * (duelPivotHeight - 1.3f);
         }
 
         private static Vector3 TargetPoint(Transform t)

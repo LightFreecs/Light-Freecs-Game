@@ -1433,3 +1433,6 @@ clothes, "should have clothes effect". Only the headless compile was checked (ow
 - PlayerMotor.DuelAxisInput: stick left/right on screen = towards/away, up/down ignored (low/rising modifiers later), faces the opponent; no server rule changes.
 - Melee assist + Rush: duel opponent first, else the stick's direction (camera fwd with no stick), Rush within 8 m. HUD target = duel opponent. Dummy duels its partner.
 - Tab / R3 / touch LOCK now do nothing until D2 makes them Step. Compile clean; awaiting owner play test.
+
+### 2026-12-08 — Duel camera: closer framing
+- Owner: side view felt good but fighters small in empty space. duelMinDistance 4.6 -> 3.3, duelEdgeMargin 1.4 -> 0.8, new duelPivotHeight 1.2 (centres on the body's middle so feet and heads stay in). Compile clean.
