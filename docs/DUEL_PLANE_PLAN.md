@@ -58,10 +58,12 @@ to **ambush** (flank or get behind) an opponent.
 - Flying: the plane is vertical too; Jump / FlyDown fly up and down along it.
 
 ### Step (the third dimension)
-- **Tap Step** = a quick sidestep ~1.8 m off the line (stick up = into the screen, stick down or no stick = towards the
-  camera), ~0.3 s, 8 stamina. A short window where linear blows miss you.
-- **Hold Step + up / down** = **side-walk**: keep stepping sideways, circling the opponent at walk / run speed (guard
-  can't be held). Used to circle, flank and get behind.
+- **Dash + stick up / down** = a quick sidestep ~1.8 m off the line (up = into the screen, down = towards the camera),
+  ~0.3 s, 8 stamina. A short window where linear blows miss you. Dash with the stick left / right or none stays the dash
+  along the line (or the Rush). Changed 2026-12-08 at the owner's ask: Step used to do the sidestep on a tap.
+- **Hold Step** = **run round them**: circling the opponent at run speed (stick up = into the screen, down or none =
+  towards the camera; left / right still closes / opens the gap; guard can't be held). Used to circle, flank and get
+  behind. Tapping Step does nothing else. Outside a duel Step does nothing (Dash already goes where the stick points).
 - The camera **keeps the side view all the time**: as you step or circle, the duel axis turns with you and the camera
   turns with it, so on screen the fighters stay left and right and the arena rotates behind them. The dodge still works:
   a blow already thrown flies along the old line, and you have left it.

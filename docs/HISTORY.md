@@ -1462,3 +1462,8 @@ clothes, "should have clothes effect". Only the headless compile was checked (ow
 - Sidestep: push off in 0.02 s, glide low leaning into the step, land after the travel ends (0.30-0.37 s) with a lean back and a crouch, so feet never skate. Left variants = guard + mirror(move - guard): same orthodox stance, mirrored motion.
 - PlayerProceduralAnimator.UpdateSteps: sidestep start plays side/air to the motor's side (PlayerMotor.SidestepVelocity, legs owned, no hips-keep twist); side-walk loops the lowered guard over the shuffle legs; standing in a duel, turning with the partner 25+ deg off plays turn (120+ cross), StretchTurn bends the 90/180 keys to the real angle. Sword drawn: the sidestep keeps the dash pose.
 - No reference clip in ArtSource/Reference/Motion (none downloaded); keyed from the ANIMATION.md checklist. Compile check only; awaiting the owner's in-game look.
+
+### 2026-12-08 — Duel controls: Dash sidesteps, Step runs round
+- Owner's ask: Step no longer sidesteps. Dash + stick up / down in a duel = the sidestep (into / out of the screen, same move, poses and stamina); Dash left / right or none = dash / Rush as before.
+- Hold Step = run round the opponent at run speed (stick up = into the screen, down or none = towards the camera). Free mode: Step does nothing.
+- PlayerMotor.Update / DuelAxisInput; labels + DUEL_PLANE_PLAN.md updated. Compile check only; awaiting the owner's play test.

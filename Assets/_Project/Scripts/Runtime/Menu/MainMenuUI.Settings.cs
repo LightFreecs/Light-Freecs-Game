@@ -28,7 +28,7 @@ namespace LightMMORPG.Menu
             (GameAction.Charge, "Charge energy"), (GameAction.Blast, "Energy Blast"), (GameAction.Beam, "Charged Beam"),
             (GameAction.Surge, "Power Surge"), (GameAction.Jump, "Jump / fly up"), (GameAction.FlyDown, "Fly down"),
             (GameAction.ToggleFlight, "Toggle flight"), (GameAction.Sprint, "Run (hold)"), (GameAction.Dash, "Dash"),
-            (GameAction.FlashStep, "Flash step"), (GameAction.Step, "Step (sidestep)"),
+            (GameAction.FlashStep, "Flash step"), (GameAction.Step, "Step (hold: run round them)"),
             // the hotbar (overhaul T6); the gamepad's Select (tap / hold radial) isn't rebindable
             (GameAction.Sword, "Other weapon"), (GameAction.NextWeapon, "Other weapon (wheel)"), (GameAction.Style, "Other fighting style"),
             (GameAction.Item1, "Battle item 1"), (GameAction.Item2, "Battle item 2"), (GameAction.Item3, "Battle item 3"),

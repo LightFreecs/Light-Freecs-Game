@@ -34,7 +34,7 @@ namespace LightMMORPG.Player
             public bool Heavy;
             // One-time inputs (accumulated in Update between ticks).
             public bool Jump, Dash, FlashStep, ToggleFlight;
-            /// <summary>One-time (duel plane D2): a tapped Step, a quick sidestep along <see cref="StepYaw"/> (world degrees).</summary>
+            /// <summary>One-time (duel plane D2): Dash + stick up / down in a duel, a quick sidestep along <see cref="StepYaw"/> (world degrees).</summary>
             public bool Step;
             public float StepYaw;
             /// <summary>Step held + up / down in a duel: side-walking round the opponent (no guard; turns at once).</summary>
@@ -322,12 +322,19 @@ namespace LightMMORPG.Player
         {
             if (!IsOwner || _input == null) return;
             if (_input.Pressed(GameAction.Jump)) _jumpQueued = true;
-            // a dash at the opponent replaces the plain dash when PlayerCombat finds one to rush at
-            if (_input.Pressed(GameAction.Dash) && !(OwnerDashOverride != null && OwnerDashOverride())) _dashQueued = true;
+            if (_input.Pressed(GameAction.Dash))
+            {
+                // in a duel, Dash with the stick up / down is the sidestep into / out of the screen (if there's the energy:
+                // the server takes it, the owner just doesn't try without); otherwise a dash at the opponent replaces the
+                // plain dash when PlayerCombat finds one to rush at, else the plain dash where the stick points
+                Vector2 mv = _input.Move;
+                bool aside = Mathf.Abs(mv.y) > 0.5f && Mathf.Abs(mv.y) > Mathf.Abs(mv.x)
+                    && DuelTargetProvider != null && DuelTargetProvider().HasValue;
+                if (aside) { if (_stats == null || _stats.Energy.Value >= CombatConstants.SidestepEnergy) _stepQueued = true; }
+                else if (!(OwnerDashOverride != null && OwnerDashOverride())) _dashQueued = true;
+            }
             if (_input.Pressed(GameAction.FlashStep)) _flashQueued = true;
             if (_input.Pressed(GameAction.ToggleFlight)) _toggleFlightQueued = true;
-            // Step: a sidestep, if there's the energy for it (the server takes it; the owner just doesn't try without)
-            if (_input.Pressed(GameAction.Step) && (_stats == null || _stats.Energy.Value >= CombatConstants.SidestepEnergy)) _stepQueued = true;
         }
 
         protected override void TimeManager_OnTick() => PerformReplicate(BuildReplicateData());
@@ -367,8 +374,7 @@ namespace LightMMORPG.Player
             else
             {
                 _faceLag.Clear();
-                // free mode: Step sidesteps to the stick's side on screen (right with no stick)
-                if (rd.Step) rd.StepYaw = rd.CameraYaw + (rd.Move.x < -0.3f ? -90f : 90f);
+                rd.Step = false;   // free mode: no sidestep (Dash already goes where the stick points)
             }
             rd.Heavy = OwnerHeavyCharging;
             rd.Lunge = _lungeQueued;
@@ -395,9 +401,9 @@ namespace LightMMORPG.Player
         /// towards / away along the line to the opponent (screen-relative: when the fighters cross over, right stays right).
         /// Up / down don't move you (they are the low / rising modifiers; only Step goes into depth). The move is sent as
         /// forward / back relative to the opponent's exact bearing, which the character faces, so the server needs no new rules.
-        /// Step (D2) is the only way into depth: a tap sidesteps (stick up = into the screen, down or none = towards the
-        /// camera), held + up / down side-walks round them. Both bend along the circle round the opponent (its chord), so the
-        /// gap holds. The facing lags the bearing by <see cref="CombatConstants.DuelTurnLag"/> unless you step yourself.
+        /// Depth: Dash + stick up / down is the quick sidestep (up = into the screen, down = towards the camera); holding Step
+        /// runs round them (stick up = into the screen, down or none = towards the camera). Both bend along the circle round
+        /// the opponent (its chord), so the gap holds. The facing lags the bearing by <see cref="CombatConstants.DuelTurnLag"/> unless you step yourself.
         /// </summary>
         private void DuelAxisInput(ref ReplicateData rd, Vector3 opponent)
         {
@@ -429,12 +435,13 @@ namespace LightMMORPG.Player
             if (rd.Step)
                 rd.StepYaw = bearing + 90f * depth - CombatMath.OrbitChordDegrees(CombatConstants.SidestepDistance * depth, r);
 
-            if (_input != null && _input.Held(GameAction.Step) && Mathf.Abs(y) > 0.5f)
+            if (_input != null && _input.Held(GameAction.Step) && !rd.Step)
             {
-                // side-walk: sideways round them (bent along the chord so the gap holds), left / right still towards / away
+                // holding Step: run sideways round them (bent along the chord so the gap holds), left / right still towards / away
                 rd.SideWalk = true;
                 rd.Block = false;
-                float speed = (rd.Sprint ? _config.runSpeed : _config.walkSpeed) * SpeedScale;
+                rd.Sprint = true;
+                float speed = _config.runSpeed * SpeedScale;
                 float chord = Mathf.Abs(CombatMath.OrbitChordDegrees(speed * (float)TimeManager.TickDelta, r)) * Mathf.Deg2Rad;
                 rd.Move = new Vector2(depth * Mathf.Cos(chord), Mathf.Sin(chord) + towards);
             }
