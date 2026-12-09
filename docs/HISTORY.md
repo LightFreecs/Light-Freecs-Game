@@ -1409,3 +1409,8 @@ clothes, "should have clothes effect". Only the headless compile was checked (ow
 
 ### 2026-12-08 — Touch joystick: ki core look
 - Owner: joystick texture away from the ink buttons, cool and easy to see. tools/touch_joystick.py draws Resources/UI/JoystickBase/Knob/Glow.png (preview ArtSource/UI/TouchJoystick/preview.png): glowing azure ring with ticks + 4 chevrons on dark glass, glossy orb knob with a white-cyan rim and glowing core, and a glow arc that TouchJoystick rotates toward the push and fades in with push strength. Idle dims to 70%/85%; knob grows 6% while held. Compile-checked only.
+
+### 2026-12-08 — Targeted combat plan (2026-12-08)
+- Owner's rework: strikes aimed at cheek/chin/stomach/legs/back/crown, each with its own reaction and visible hit
+- Mid/Low/Overhead/Back heights, normal vs down guard; reactions open follow-ups
+- Plan T1-T6 in docs/TARGETED_COMBAT_PLAN.md, nothing built yet
