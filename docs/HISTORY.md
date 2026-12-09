@@ -1422,3 +1422,7 @@ clothes, "should have clothes effect". Only the headless compile was checked (ow
 
 ### 2026-12-08 — Duel plane: 1v1 only
 - Owner: no big crowd fights; group battles may become a separate mode later. DUEL_PLANE_PLAN D6 is now air duels only; third-player ambush and group framing dropped.
+
+### 2026-12-08 — Duel plane: always-side camera
+- Owner: in a fight the camera stays a true 90-degree side view at all times, following the player (2D anime fighter look); left/right only move forwards/back; sidestep = Step + up/down (owner's pick).
+- Free 3D roam and the axis freeze are gone: hold Step = side-walk circling, the camera turns with the duel axis; dodges and flanks come from moving off the old line + turn lag. 70-degree camera question closed.
