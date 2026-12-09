@@ -1406,3 +1406,6 @@ clothes, "should have clothes effect". Only the headless compile was checked (ow
 - TouchControls.cs: every action button uses Resources/UI/TouchButton (ink_a_enso, grayscale, tinted); cooldown sweep is the same shape, Filled vertical; idle alpha 0.9, held = brighter + 0.93 scale
 - Owner dislikes orange: palette is deep blue / indigo / azure / cyan / teal / steel
 - Verified: headless compile only (0 error CS); owner tests on device
+
+### 2026-12-08 — Touch joystick: ki core look
+- Owner: joystick texture away from the ink buttons, cool and easy to see. tools/touch_joystick.py draws Resources/UI/JoystickBase/Knob/Glow.png (preview ArtSource/UI/TouchJoystick/preview.png): glowing azure ring with ticks + 4 chevrons on dark glass, glossy orb knob with a white-cyan rim and glowing core, and a glow arc that TouchJoystick rotates toward the push and fades in with push strength. Idle dims to 70%/85%; knob grows 6% while held. Compile-checked only.

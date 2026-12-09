@@ -20,21 +20,15 @@ namespace LightMMORPG.UI
 
         /// <summary>The ink-brush enso button (Resources/UI/TouchButton = ArtSource/UI/TouchButtons/ink_a_enso.png, made by
         /// tools/touch_buttons.py). Grayscale, so each button's colour comes from the Image tint.</summary>
-        private static Sprite ButtonSprite
+        private static Sprite ButtonSprite => _buttonSprite != null ? _buttonSprite : (_buttonSprite = LoadSprite("UI/TouchButton"));
+
+        /// <summary>A Resources texture as a centred full-rect sprite (null if missing).</summary>
+        internal static Sprite LoadSprite(string path)
         {
-            get
-            {
-                if (_buttonSprite == null)
-                {
-                    var tex = Resources.Load<Texture2D>("UI/TouchButton");
-                    if (tex != null)
-                    {
-                        tex.wrapMode = TextureWrapMode.Clamp;
-                        _buttonSprite = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect);
-                    }
-                }
-                return _buttonSprite;
-            }
+            var tex = Resources.Load<Texture2D>(path);
+            if (tex == null) return null;
+            tex.wrapMode = TextureWrapMode.Clamp;
+            return Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect);
         }
 
         // deep-blue palette (owner: no orange): attacks deep blue, ki moves azure, movement teal-blue, utility pale steel
@@ -213,21 +207,55 @@ namespace LightMMORPG.UI
         }
     }
 
-    /// <summary>Floating joystick: appears where the thumb lands inside its zone.</summary>
+    /// <summary>
+    /// Floating joystick: appears where the thumb lands inside its zone. "Ki core" look (Resources/UI/Joystick*.png,
+    /// made by tools/touch_joystick.py): a glowing ring with chevrons, a glossy orb knob, and a glow arc that turns
+    /// toward the push and brightens with how far the stick is pushed. Dimmed a little while idle.
+    /// </summary>
     public sealed class TouchJoystick : MonoBehaviour, IPointerDownHandler, IDragHandler, IPointerUpHandler
     {
         private const float Radius = 110f;
-        private RectTransform _zone, _base, _knob;
+        private const float RingFrac = 0.86f;  // ring radius / base texture half-size (tools/touch_joystick.py RING)
+        private const float KnobFrac = 0.80f;  // knob body radius / knob texture half-size (KNOB)
+        private const float KnobBody = 100f;   // knob diameter on screen
+        private static readonly Vector2 Rest = new Vector2(220f, 220f);
+        private static Sprite _baseSprite, _knobSprite, _glowSprite;
+        private RectTransform _zone, _base, _knob, _glow;
+        private Image _baseImg, _knobImg, _glowImg;
         private int _pointer = int.MinValue;
         private Vector2 _origin;
 
         public void Build(RectTransform zone)
         {
             _zone = zone;
-            _base = UiKit.Rect("Base", zone, Vector2.zero, new Vector2(0.5f, 0.5f), new Vector2(220f, 220f), new Vector2(Radius * 2f, Radius * 2f));
-            UiKit.Image(_base, new Color(1f, 1f, 1f, 0.12f));
-            _knob = UiKit.Rect("Knob", _base, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(90f, 90f));
-            UiKit.Image(_knob, new Color(1f, 1f, 1f, 0.45f));
+            if (_baseSprite == null) _baseSprite = TouchControls.LoadSprite("UI/JoystickBase");
+            if (_knobSprite == null) _knobSprite = TouchControls.LoadSprite("UI/JoystickKnob");
+            if (_glowSprite == null) _glowSprite = TouchControls.LoadSprite("UI/JoystickGlow");
+            var c = new Vector2(0.5f, 0.5f);
+            float bs = Radius * 2f / RingFrac;
+            _base = UiKit.Rect("Base", zone, Vector2.zero, c, Rest, new Vector2(bs, bs));
+            _baseImg = UiKit.Image(_base, Color.white);
+            _baseImg.sprite = _baseSprite;
+            _glow = UiKit.Rect("Glow", _base, c, c, Vector2.zero, new Vector2(bs, bs));
+            _glowImg = UiKit.Image(_glow, Color.clear);
+            _glowImg.sprite = _glowSprite;
+            float ks = KnobBody / KnobFrac;
+            _knob = UiKit.Rect("Knob", _base, c, c, Vector2.zero, new Vector2(ks, ks));
+            _knobImg = UiKit.Image(_knob, Color.white);
+            _knobImg.sprite = _knobSprite;
+            Show(Vector2.zero, false);
+        }
+
+        /// <summary>Knob offset, glow direction/strength and idle dimming for a stick value d (pixels, |d| &lt;= Radius).</summary>
+        private void Show(Vector2 d, bool active)
+        {
+            _knob.anchoredPosition = d;
+            _knob.localScale = Vector3.one * (active ? 1.06f : 1f);
+            float m = d.magnitude / Radius;
+            if (m > 0.01f) _glow.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(d.y, d.x) * Mathf.Rad2Deg);
+            _glowImg.color = new Color(1f, 1f, 1f, Mathf.Clamp01(m * 1.2f));
+            _baseImg.color = new Color(1f, 1f, 1f, active ? 1f : 0.7f);
+            _knobImg.color = new Color(1f, 1f, 1f, active ? 1f : 0.85f);
         }
 
         private Vector2 Local(PointerEventData e)
@@ -249,7 +277,7 @@ namespace LightMMORPG.UI
         {
             if (e.pointerId != _pointer) return;
             Vector2 d = Vector2.ClampMagnitude(Local(e) - _origin, Radius);
-            _knob.anchoredPosition = d;
+            Show(d, true);
             TouchInputState.Move = d / Radius;
         }
 
@@ -257,8 +285,8 @@ namespace LightMMORPG.UI
         {
             if (e.pointerId != _pointer) return;
             _pointer = int.MinValue;
-            _knob.anchoredPosition = Vector2.zero;
-            _base.anchoredPosition = new Vector2(220f, 220f);
+            _base.anchoredPosition = Rest;
+            Show(Vector2.zero, false);
             TouchInputState.Move = Vector2.zero;
         }
 
@@ -266,6 +294,7 @@ namespace LightMMORPG.UI
         {
             _pointer = int.MinValue;
             TouchInputState.Move = Vector2.zero;
+            if (_base != null) { _base.anchoredPosition = Rest; Show(Vector2.zero, false); }
         }
     }
 
