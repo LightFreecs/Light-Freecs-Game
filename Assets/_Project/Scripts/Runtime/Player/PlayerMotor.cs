@@ -40,8 +40,8 @@ namespace LightMMORPG.Player
             /// <summary>Step held + up / down in a duel: side-walking round the opponent (no guard; turns at once).</summary>
             public bool SideWalk;
             /// <summary>
-            /// Targeted combat T1: crouching (in a duel: stick down, no Step). Stops walking; head strikes pass over; with Block
-            /// held it is the down guard.
+            /// Targeted combat T1 / T2: crouching (the Crouch button, or Block + stick down, in every mode; in a duel also stick down,
+            /// no Step). Stops walking; head strikes pass over; with Block held it is the down guard.
             /// </summary>
             public bool Crouch;
             /// <summary>
@@ -378,6 +378,8 @@ namespace LightMMORPG.Player
                 rd.FlyDown = _input.Held(GameAction.FlyDown);
                 rd.Block = _input.Held(GameAction.Block);
                 rd.Charge = _input.Held(GameAction.Charge);
+                // targeted combat T2: the Crouch button in every mode; Block + stick pulled down is the down guard in every mode
+                rd.Crouch = _input.Held(GameAction.Crouch) || (rd.Block && rd.Move.y < -CombatConstants.CrouchStick);
             }
             if (duel.HasValue) DuelAxisInput(ref rd, duel.Value);
             else
@@ -421,7 +423,7 @@ namespace LightMMORPG.Player
             float y = rd.Move.y;
             rd.Move = new Vector2(x, 0f);
             // targeted combat T1: stick down without Step crouches (with Block: the down guard)
-            rd.Crouch = y < -CombatConstants.CrouchStick && !rd.Step && !(_input != null && _input.Held(GameAction.Step));
+            rd.Crouch |= y < -CombatConstants.CrouchStick && !rd.Step && !(_input != null && _input.Held(GameAction.Step));
             Vector3 to = opponent - transform.position;
             to.y = 0f;
             float r = to.magnitude;

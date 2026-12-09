@@ -70,6 +70,8 @@ namespace LightMMORPG.UI
             Button(GameAction.Light, "LIGHT", br, new Vector2(-150f, 120f), 150f, DeepBlue, null);
             Button(GameAction.Heavy, "HEAVY\n(hold)", br, new Vector2(-320f, 70f), 110f, Indigo, AttackKind.Heavy);
             Button(GameAction.Block, "BLOCK", br, new Vector2(-300f, 220f), 100f, Steel, null);
+            // targeted combat T2: crouch in every mode, next to Block (both = the down guard; so is Block + joystick down)
+            Button(GameAction.Crouch, "CROUCH", br, new Vector2(-300f, 330f), 90f, Steel, null);
             Button(GameAction.Jump, "JUMP", br, new Vector2(-150f, 290f), 110f, Cyan, null);
             Button(GameAction.Dash, "DASH", br, new Vector2(-440f, 60f), 90f, Teal, null);
             Button(GameAction.FlashStep, "FLASH", br, new Vector2(-440f, 170f), 90f, Teal, null);

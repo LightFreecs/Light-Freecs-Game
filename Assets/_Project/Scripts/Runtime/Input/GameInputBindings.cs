@@ -7,7 +7,7 @@ namespace LightMMORPG.Input
     /// PC: WASD move, mouse look, Shift sprint, Space jump/fly up, Ctrl fly down, F flight, Q dash, E flash step,
     /// LMB light, RMB heavy, R block, C charge, 1 blast, 2 beam (hold+release), 3 surge, Tab lock-on.
     /// Gamepad: LS move, RS look, L3 sprint, A jump/fly up, B dash, X light, Y heavy, LT block, RT blast, RB beam,
-    /// LB flash step, R3 lock-on, D-pad up flight / down fly down / left charge / right surge.
+    /// LB flash step, R3 lock-on, D-pad up flight / down fly down (on the ground: crouch) / left charge / right surge. Z crouch.
     /// Hotbar (overhaul T6): X / mouse wheel the other weapon, V the other style, 4 / 5 / 6 items; gamepad Select tap = the other
     /// weapon, Select held = the radial (right stick) for styles and items.
     /// </summary>
@@ -67,6 +67,9 @@ namespace LightMMORPG.Input
             Button(GameAction.Item3, "<Keyboard>/6", null);
             Button(GameAction.NextWeapon, "<Mouse>/scroll/up", null);
             Button(GameAction.QuickMenu, null, "<Gamepad>/select");
+            // targeted combat T2: crouch in every mode (in a duel stick down crouches too). The pad has no free button, so it
+            // shares D-pad down with Fly down: on the ground it crouches, in the air it flies down.
+            Button(GameAction.Crouch, "<Keyboard>/z", "<Gamepad>/dpad/down");
             // Extra keyboard aliases.
             _buttons[(int)GameAction.Sprint].AddBinding("<Keyboard>/rightShift");
             _buttons[(int)GameAction.FlyDown].AddBinding("<Keyboard>/rightCtrl");

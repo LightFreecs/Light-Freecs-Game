@@ -24,10 +24,11 @@ namespace LightMMORPG.Input
         Item3,         // 6
         NextWeapon,    // mouse wheel (either way): the other weapon (overhaul T6)
         QuickMenu,     // gamepad Select: tap = the other weapon, hold = the radial (right stick) for styles and items (overhaul T6)
+        Crouch,        // Z / D-pad down (on the ground; in the air D-pad down still flies down): targeted combat T2, every mode
     }
 
     public static class GameActions
     {
-        public const int Count = (int)GameAction.QuickMenu + 1;
+        public const int Count = (int)GameAction.Crouch + 1;
     }
 }

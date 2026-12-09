@@ -92,6 +92,10 @@ namespace LightMMORPG.Core
         public const float LegsZoneBelow = 0.42f;
         /// <summary>Targeted combat T1: how far down the stick goes (0..1) before a fighter in a duel crouches.</summary>
         public const float CrouchStick = 0.5f;
+        /// <summary>Targeted combat T2: how far up / down the stick goes (0..1) when an attack is pressed to aim it at the head / legs.</summary>
+        public const float AimStick = 0.5f;
+        /// <summary>Targeted combat T2: the overhead hammer (Up + Heavy) swings no sooner than this after the wind-up starts (seconds), so it can be read.</summary>
+        public const float HammerMinWindup = 0.45f;
         /// <summary>Prototype value (not in spec): guard refill rate while not blocking.</summary>
         public const float GuardRecoverPerSecond = 20f;
 

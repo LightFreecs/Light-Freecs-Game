@@ -29,13 +29,14 @@ namespace LightMMORPG.Combat
 
         private AttackMove TechniqueMove(byte tech) => tech == TechSweep ? Moveset.Sweep : tech == TechSpike ? Moveset.Spike : null;
 
-        /// <summary>Owner: the technique a Heavy press makes now (in the air: the spike; holding Block on the ground: the sweep), or null.</summary>
+        /// <summary>Owner: the technique a Heavy press makes now (in the air: the spike; on the ground stick down / crouching or holding Block: the sweep), or null.</summary>
         private AttackMove TechniqueFor(out byte tech)
         {
             tech = 0;
             if (_motor == null || _motor.IsFlying) return null;
             if (!_motor.IsGrounded) tech = TechSpike;
-            else if (_input.Held(GameAction.Block)) tech = TechSweep;
+            // the sweep: Down + Heavy (or from a crouch; targeted T2), Block + Heavy stays as an alias
+            else if (_input.Held(GameAction.Block) || OwnerStrikeAim() == StrikeAim.Legs) tech = TechSweep;
             return TechniqueMove(tech);
         }
 

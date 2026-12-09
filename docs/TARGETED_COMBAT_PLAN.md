@@ -93,7 +93,15 @@ buckle → hammer = crumple to the ground). One link per opening, so it can't lo
    (synced, predicted) and a **crouch** state (head-zone strikes whiff over it); block only when the guard height matches;
    the hit message carries the zone (new byte, the reaction bits are nearly full). Reactions map to the existing poses for
    now. Training dummy gets a guard mode (none / normal / down / crouch / switching) to test mixups. Compile check.
-2. **T2 Input.** The stick picks the zone (Up / Neutral / Down + Light, Up / Down + Heavy; Block + Heavy stays as a sweep
+2. **T2 Input. Done 2026-12-09.** `StrikeAim` (Auto / Body / Head / Legs, `HitZones.AimFromStick`) read from the stick when
+   Light / Heavy is pressed (crouching = Legs, Step held = Body; sword out = Auto until T6) and sent with `CmdLight` /
+   `CmdHeavyRelease`; the server sets the zone (`HitZones.LightZone` / `HeavyZone`): head string cheek R, cheek L, ... last
+   hit the chin; body string the stomach; legs the low kick (Low); a Light from the air = crown, overhead. Up + Heavy = the
+   hammer (crown, overhead), no sooner than `HammerMinWindup` 0.45 s into the wind-up. Down + Heavy (or from a crouch) =
+   the sweep. **Crouch button in every mode** (owner): keyboard Z, gamepad D-pad down (shared with Fly down: crouch on the
+   ground, fly down in the air), touch CROUCH next to BLOCK; Block + stick down = down guard in every mode (owner: the
+   touch default). Placeholder poses (the Rush combo's / charged punch's) until T3.
+   Original scope: The stick picks the zone (Up / Neutral / Down + Light, Up / Down + Heavy; Block + Heavy stays as a sweep
    alias), jump-in Light as an overhead, crouch (stick down in a duel, its own bind out of one) and down guard on keyboard,
    gamepad and touch. Placeholder poses until T3 / T4.
 3. **T3 Strikes in Blender (effort high).** Split the Rush combo into a head string (left hook to the cheek, right hook
@@ -109,7 +117,7 @@ buckle → hammer = crumple to the ground). One link per opening, so it can't lo
 
 ## Open questions (decide when the task comes up)
 
-- Down guard on touch: Block + joystick down (planned) or a separate low-guard button?
-- Crouch out of a duel on gamepad and touch: which button?
+- ~~Down guard on touch~~: Block + joystick down (owner 2026-12-09).
+- ~~Crouch out of a duel~~: its own Crouch button in every mode (owner 2026-12-09; Z / D-pad down / touch CROUCH).
 - Do enemies (the dummy, later NPCs) mix high / low at you, or only players?
 - Ground hit after a sweep: allowed (one stomp) or not?

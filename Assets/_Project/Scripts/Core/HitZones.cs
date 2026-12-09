@@ -21,6 +21,12 @@ namespace LightMMORPG.Core
         Back,
     }
 
+    /// <summary>
+    /// Targeted combat T2: where the stick aimed an attack when it was pressed (up = head, neutral = body, down or crouching =
+    /// legs). <see cref="Auto"/> = the move's own zone (bots, the sword moveset until T6).
+    /// </summary>
+    public enum StrikeAim : byte { Auto, Body, Head, Legs }
+
     /// <summary>Targeted combat T1: the guard a fighter holds. Down = Block held while crouching.</summary>
     public enum GuardHeight : byte { None, Normal, Down }
 
@@ -66,6 +72,60 @@ namespace LightMMORPG.Core
             if (height01 >= CombatConstants.HeadZoneFrom) return side >= 0f ? HitZone.CheekR : HitZone.CheekL;
             if (height01 < CombatConstants.LegsZoneBelow) return HitZone.Legs;
             return HitZone.Stomach;
+        }
+
+        /// <summary>
+        /// Targeted combat T2: the aim from the stick's up / down (<paramref name="stickY"/>, -1..1) when an attack is pressed.
+        /// Crouching throws the low moves; with Step held in a duel up / down is the depth step, so it aims at the body.
+        /// </summary>
+        public static StrikeAim AimFromStick(float stickY, bool crouching, bool stepHeld)
+        {
+            if (crouching) return StrikeAim.Legs;
+            if (stepHeld) return StrikeAim.Body;
+            return stickY > CombatConstants.AimStick ? StrikeAim.Head
+                 : stickY < -CombatConstants.AimStick ? StrikeAim.Legs : StrikeAim.Body;
+        }
+
+        /// <summary>
+        /// Targeted combat T2: the zone and height of light combo hit <paramref name="comboIndex"/> (0-based, of
+        /// <paramref name="comboLength"/>) thrown with <paramref name="aim"/>. From the air (jump-in) it is an overhead to the crown.
+        /// Head string: cheek, other cheek, ... the last hit the chin (the uppercut). Body string: the stomach. Legs: the low kick.
+        /// False = <see cref="StrikeAim.Auto"/>: keep the move's own.
+        /// </summary>
+        public static bool LightZone(StrikeAim aim, int comboIndex, int comboLength, bool fromAir, out HitZone zone, out AttackHeight height)
+        {
+            zone = HitZone.None;
+            height = AttackHeight.Mid;
+            if (aim == StrikeAim.Auto) return false;
+            if (fromAir) { zone = HitZone.Crown; height = AttackHeight.Overhead; return true; }
+            switch (aim)
+            {
+                case StrikeAim.Head:
+                    zone = comboIndex >= comboLength - 1 ? HitZone.Chin : CheekFacing(comboIndex % 2 == 0);
+                    break;
+                case StrikeAim.Legs:
+                    zone = HitZone.Legs;
+                    height = AttackHeight.Low;
+                    break;
+                default:
+                    zone = HitZone.Stomach;
+                    break;
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// Targeted combat T2: the zone and height of a released heavy: Up = the overhead hammer to the crown, otherwise the
+        /// charged punch to the stomach (Down + Heavy is the sweep, a technique of its own). False = keep the move's own.
+        /// </summary>
+        public static bool HeavyZone(StrikeAim aim, out HitZone zone, out AttackHeight height)
+        {
+            zone = HitZone.None;
+            height = AttackHeight.Mid;
+            if (aim == StrikeAim.Auto) return false;
+            if (aim == StrikeAim.Head) { zone = HitZone.Crown; height = AttackHeight.Overhead; }
+            else zone = HitZone.Stomach;
+            return true;
         }
 
         /// <summary>The reaction family a zone maps to until T4 keys its own (true = the high flinch).</summary>

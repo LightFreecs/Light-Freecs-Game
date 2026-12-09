@@ -1479,3 +1479,9 @@ clothes, "should have clothes effect". Only the headless compile was checked (ow
 - PlayerMotor: ReplicateData.Crouch, IsCrouching, Guard; in a duel stick down (no Step) crouches and stands still, + Block = down guard. Crouch borrows the guard's dip (keyed pose in T4).
 - PlayerStats.ServerApplyHit resolves zone + height, height-aware block and parry, wrong-guard / duck feedback (CombatFx callouts Low / Overhead / Duck / Whiff), zone byte in RpcHitFeedback (OnZoneHit, LastHitZone); PickReaction uses the zone.
 - TrainingDummy modes: Down guard, Crouching, Switches guard. Compile check clean; not played. Next: T2 input (stick zones, crouch bind out of a duel).
+
+### 2026-12-09 — Targeted combat T2: stick aims the zone, Crouch button
+- Stick when Light / Heavy is pressed picks the zone (StrikeAim, HitZones.AimFromStick): up = head string (cheek, cheek, chin), neutral = body (stomach), down or crouching = legs low kick (Low); Light from the air = crown overhead. Sent with CmdLight / CmdHeavyRelease; server sets zone + height.
+- Up + Heavy = overhead hammer (crown), min wind-up 0.45 s (HammerMinWindup); Down + Heavy or from a crouch = sweep (Block + Heavy alias kept). Sword out keeps its move zones until T6.
+- Owner: Crouch is its own button in every mode: keyboard Z, gamepad D-pad down (shared with Fly down: ground = crouch, air = fly down), touch CROUCH by BLOCK; Block + stick down = down guard in every mode. Rebindable in Settings.
+- Placeholder poses until T3. Headless compile clean; not played. Next: T3 strikes in Blender (effort high).

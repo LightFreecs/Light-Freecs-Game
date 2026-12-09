@@ -47,6 +47,13 @@ namespace LightMMORPG.Combat
         private bool _heavyCharging;
         private float _heavyChargeStart;
 
+        /// <summary>
+        /// Owner, targeted combat T2: where the stick aims an attack pressed now (up = head, neutral = body, down or crouching =
+        /// legs; Step held = body). Sword out: the move's own zone until T6.
+        /// </summary>
+        private StrikeAim OwnerStrikeAim() => _swordLocal || _input == null || _motor == null ? StrikeAim.Auto
+            : HitZones.AimFromStick(_input.Move.y, _motor.IsCrouching || _input.Held(GameAction.Crouch), _input.Held(GameAction.Step));
+
         // ---- server state ----
         private ComboChain _combo;
         private double _nextLightServer;
@@ -60,6 +67,11 @@ namespace LightMMORPG.Combat
         private double _heavyHitAt;
         private Vector3 _heavyAim;
         private float _heavyChargeTime;
+        // targeted combat T2: the released heavy's zone (the hammer = crown / overhead; None = the move's own)
+        private HitZone _heavyZone;
+        private AttackHeight _heavyHeight;
+        // owner: the stick's aim when the wind-up started (Up = the hammer)
+        private StrikeAim _heavyStrikeLocal;
         private struct Projectile { public Vector3 Pos, Dir; public float Speed, Life, Radius, Damage; }
         private readonly List<Projectile> _projectiles = new();
         private readonly Collider[] _overlap = new Collider[16];
@@ -256,7 +268,7 @@ namespace LightMMORPG.Combat
                 if (!assisted) _motor.FaceAimFor(0.6f);
                 _motor.QueueLunge(lunge);
                 if (_anim != null) _anim.PlayAttack(AttackKind.Light, idx);
-                CmdLight(aim, lunge);
+                CmdLight(aim, lunge, (byte)OwnerStrikeAim());
                 ArmBarrage(_swordLocal ? -1 : idx, now);
             }
             else if (!_heavyCharging && !_beamCharging && now - _heavyBufferedAt <= BufferTime && now >= _heavyReadyLocal
@@ -270,6 +282,7 @@ namespace LightMMORPG.Combat
                 // hold to wind up: the fist is pulled back and the charge builds until the button is let go
                 _heavyCharging = true;
                 _heavyChargeStart = now;
+                _heavyStrikeLocal = OwnerStrikeAim();   // targeted T2: Up + Heavy = the overhead hammer
                 _heavyBufferedAt = -10f;
                 _motor.FaceAimFor(0.3f);
                 if (_anim != null) _anim.PlayHeavyWindUp();
@@ -278,7 +291,9 @@ namespace LightMMORPG.Combat
             if (_heavyCharging)
             {
                 _motor.FaceAimFor(0.3f);
-                if (!_input.Held(GameAction.Heavy))
+                // the hammer (Up + Heavy) can't come out before HammerMinWindup: slow enough to see coming and stand up to block
+                bool hammerHeld = _heavyStrikeLocal == StrikeAim.Head && now - _heavyChargeStart < CombatConstants.HammerMinWindup;
+                if (!_input.Held(GameAction.Heavy) && !hammerHeld)
                 {
                     // let go: swing. The charge (seconds held, capped) sets damage, knockback and hitstun on the server.
                     float charge = Mathf.Min(now - _heavyChargeStart, _config.heavyMaxChargeTime);
@@ -294,7 +309,7 @@ namespace LightMMORPG.Combat
                         if (!assisted) _motor.FaceAimFor(0.8f);
                         _motor.QueueLunge(lunge);
                         if (_anim != null) _anim.PlayHeavySwing(CombatMath.Charge01(charge, _config.heavyMaxChargeTime));
-                        CmdHeavyRelease(aim, charge, lunge);
+                        CmdHeavyRelease(aim, charge, lunge, (byte)_heavyStrikeLocal);
                     }
                 }
             }
@@ -550,9 +565,10 @@ namespace LightMMORPG.Combat
             return d.normalized;
         }
 
-        [ServerRpc] private void CmdLight(Vector3 aim, Vector3 lunge) => ServerLight(aim, lunge);
+        [ServerRpc] private void CmdLight(Vector3 aim, Vector3 lunge, byte strike) => ServerLight(aim, lunge, (StrikeAim)strike);
         [ServerRpc] private void CmdHeavyCharge(bool on) => ServerHeavyCharge(on);
-        [ServerRpc] private void CmdHeavyRelease(Vector3 aim, float claimedCharge, Vector3 lunge) => ServerHeavyRelease(aim, claimedCharge, lunge);
+        [ServerRpc] private void CmdHeavyRelease(Vector3 aim, float claimedCharge, Vector3 lunge, byte strike) =>
+            ServerHeavyRelease(aim, claimedCharge, lunge, (StrikeAim)strike);
         [ServerRpc] private void CmdSwordSkill(Vector3 aim, float claimedCharge, Vector3 lunge, byte tier) => ServerSwordSkill(aim, claimedCharge, lunge, tier);
         [ServerRpc] private void CmdSetWeapon(byte code) => ServerSetWeapon(code);
 
@@ -602,16 +618,21 @@ namespace LightMMORPG.Combat
         /// Server: the next light combo hit towards aim. The blow lands when its fist / foot / blade arrives (the move's
         /// <see cref="AttackMove.Hit"/> after the swing starts, like the heavy), sweeping the dash from where it started; struck
         /// before then, it is lost (<see cref="ServerLightHits"/>). False when it was refused (down, stunned, too soon).
+        /// Targeted combat T2: <paramref name="strike"/> = where the stick aimed it (head / body / legs string; from the air an
+        /// overhead to the crown); <see cref="StrikeAim.Auto"/> keeps the move's own zone.
         /// </summary>
         [Server]
-        public bool ServerLight(Vector3 aim, Vector3 lunge = default)
+        public bool ServerLight(Vector3 aim, Vector3 lunge = default, StrikeAim strike = StrikeAim.Auto)
         {
             if (!_stats.ServerCanAct() || Now < _nextLightServer || Now < _serverBusyUntil) return false;
             _nextLightServer = Now + CombatMath.LightAttackInterval * 0.8 * LightRecoveryScale; // small slack for jitter
             aim = SafeDir(aim, _motor.Forward);
             ComboHit hit = _combo.RegisterHit(Now);
             NoteLight(SwordOut ? -1 : hit.Index);
-            QueueLightHit(aim, hit, ClampLunge(lunge, LightLunge));
+            if (SwordOut || strike > StrikeAim.Legs) strike = StrikeAim.Auto;   // the sword's zones come in T6; junk from a client
+            bool fromAir = !_motor.IsGrounded && !_motor.IsFlying;
+            HitZones.LightZone(strike, hit.Index, Mathf.Max(1, _config.lightComboDamage.Length), fromAir, out HitZone zone, out AttackHeight height);
+            QueueLightHit(aim, hit, ClampLunge(lunge, LightLunge), zone, height);
             RpcSwing((byte)AttackKind.Light, (byte)hit.Index);
             return true;
         }
@@ -641,7 +662,7 @@ namespace LightMMORPG.Combat
         /// client sees the impact at contact. False when refused (not wound up, can't act, cooldown).
         /// </summary>
         [Server]
-        public bool ServerHeavyRelease(Vector3 aim, float claimedCharge, Vector3 lunge = default)
+        public bool ServerHeavyRelease(Vector3 aim, float claimedCharge, Vector3 lunge = default, StrikeAim strike = StrikeAim.Auto)
         {
             bool wasCharging = _serverHeavyCharging;
             _serverHeavyCharging = false;
@@ -655,6 +676,10 @@ namespace LightMMORPG.Combat
             _heavyFrom = ServerChest;
             _heavySweep = ClampLunge(lunge, HeavyLunge);
             _heavyChargeTime = CombatMath.ValidateCharge(claimedCharge, (float)(Now - _serverHeavyStart), _config.heavyMaxChargeTime);
+            // targeted combat T2: Up + Heavy = the overhead hammer, only after its slow wind-up (else the charged punch)
+            if (SwordOut || strike > StrikeAim.Legs) strike = StrikeAim.Auto;
+            if (strike == StrikeAim.Head && Now - _serverHeavyStart < CombatConstants.HammerMinWindup * 0.7f) strike = StrikeAim.Body;
+            HitZones.HeavyZone(strike, out _heavyZone, out _heavyHeight);
             var swing = Moveset.Heavy != null ? Moveset.Heavy.Swing : null;
             _heavyHitAt = Now + (swing != null ? swing.Hit : 0f);
             _heavyPending = true;
@@ -674,7 +699,7 @@ namespace LightMMORPG.Combat
             var swing = Moveset.Heavy != null ? Moveset.Heavy.Swing : null;
             Vector3 strike = swing != null ? StrikePoint(_heavyAim, swing) : ToWorld(_heavyAim, new Vector3(0.02f, 1.32f, 1.30f));
             MeleeHits(_heavyAim, damage, stun, CombatMath.HeavyKnockback(_heavyAim, charge01), HitKind.Heavy, strike, charge01, _heavySweep, _heavyFrom,
-                      move: swing);
+                      move: swing, zoneOverride: _heavyZone, heightOverride: _heavyHeight);
         }
 
         private static AttackMove SkillMove(SwordSkill sk, int i) => SwordSkills.StrikeMove(sk, i);
@@ -790,13 +815,15 @@ namespace LightMMORPG.Combat
         /// has just stepped (<see cref="PlayerStats.ServerSidestepDodging"/>), in its zone or in that wider ring round it, is
         /// stepped past: DODGE, and the dodger's counter window opens.
         /// Targeted combat T1: <paramref name="move"/> (when known) gives the blow's zone and height, and whether it tracks.
+        /// T2: <paramref name="zoneOverride"/> (not None) and <paramref name="heightOverride"/> = where the stick aimed it instead.
         /// </summary>
         private void MeleeHits(Vector3 aim, float damage, float stun, Vector3 knockback, HitKind kind, Vector3 strike, float impact = 0f,
-                               Vector3 sweep = default, Vector3? from = null, bool groundedOnly = false, bool tracks = false, AttackMove move = null)
+                               Vector3 sweep = default, Vector3? from = null, bool groundedOnly = false, bool tracks = false, AttackMove move = null,
+                               HitZone zoneOverride = HitZone.None, AttackHeight heightOverride = AttackHeight.Mid)
         {
             tracks |= kind == HitKind.Sweep || (move != null && move.Tracks);
-            HitZone zone = move != null ? move.Zone : HitZone.None;
-            AttackHeight height = move != null ? move.Height : AttackHeight.Mid;
+            HitZone zone = zoneOverride != HitZone.None ? zoneOverride : move != null ? move.Zone : HitZone.None;
+            AttackHeight height = zoneOverride != HitZone.None ? heightOverride : move != null ? move.Height : AttackHeight.Mid;
             bool sword = SwordOut;
             float reach = _config.meleeHitForwardOffset + (sword ? 0.7f * DesignScale : 0f);
             float radius = _config.meleeHitRadius + (sword ? 0.25f : 0f);
