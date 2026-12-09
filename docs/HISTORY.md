@@ -1414,3 +1414,8 @@ clothes, "should have clothes effect". Only the headless compile was checked (ow
 - Owner's rework: strikes aimed at cheek/chin/stomach/legs/back/crown, each with its own reaction and visible hit
 - Mid/Low/Overhead/Back heights, normal vs down guard; reactions open follow-ups
 - Plan T1-T6 in docs/TARGETED_COMBAT_PLAN.md, nothing built yet
+
+### 2026-12-08 — Plan: duel plane replaces lock-on
+- Owner dislikes the generic lock-on; chose a side-view duel camera (option 3) as a hybrid with a Step button into depth for dodges and ambushes.
+- docs/DUEL_PLANE_PLAN.md: duel link (auto on hit exchange, 1v1), ~70 deg side camera, stick left/right = towards/away, down = low modifier, Step tap = sidestep / hold = roam, axis freeze + turn lag, linear vs tracking dodge triangle, Front/Flank/Back angles; D1-D6, not started.
+- TARGETED_COMBAT_PLAN down guard now Block + stick down (side view); D4 needs Targeted T1.

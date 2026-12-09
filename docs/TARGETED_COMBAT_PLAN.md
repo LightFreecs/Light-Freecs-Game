@@ -32,8 +32,10 @@ Decisions taken in the planning session:
 | **Overhead** | normal guard only | anything from the air (jump-in Light, spike), and the follow-up hammer on a buckled fighter |
 | **Back** | nothing | any blow landing from behind (attacker more than ~110 degrees off the victim's facing) |
 
-Down guard = Block held with the stick pulled back (away from the lock-on target / the camera). Holding it stops you moving.
-Touch: the same (Block button + joystick pulled down). Keyboard: Block + S. A blocked blow of the wrong height is a clean hit.
+Down guard = Block held with the stick down (in a duel's side view, see `DUEL_PLANE_PLAN.md`; out of a duel: pulled back
+from the camera). Holding it stops you moving. Touch: Block button + joystick down. Keyboard: Block + S. A blocked blow of
+the wrong height is a clean hit. Lock-on is being replaced by the duel plane, so "the lock-on target" below means the duel
+partner.
 
 ### Target zones and their reactions
 

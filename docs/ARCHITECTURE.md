@@ -132,7 +132,7 @@ Later sessions add to `ProjectBuilder` rather than writing a second builder.
 ## Input
 - Built in code (no .inputactions asset needed): `InputAction`s with keyboard/mouse + gamepad bindings.
   PC: WASD move (walk), mouse look, Shift run (hold), Space jump/fly up, Ctrl fly down, F toggle flight, Q dash, E flash step,
-  LMB light, RMB heavy (hold+release), R block (hold), C charge (hold), 1 Energy Blast, 2 Charged Beam (hold+release), 3 Power Surge, Tab lock-on,
+  LMB light, RMB heavy (hold+release), R block (hold), C charge (hold), 1 Energy Blast, 2 Charged Beam (hold+release), 3 Power Surge, Tab lock-on (being replaced by the side-view duel plane + Step, `docs/DUEL_PLANE_PLAN.md`),
   X sword stance (in sword stance RMB hold+release = sword skills, see `docs/COMBAT_PLAN.md`).
   The hotbar (overhaul T6): X / mouse wheel the other loadout weapon, V the other style, 4 / 5 / 6 battle items 1-3; gamepad Select
   tap = the other weapon, Select held = the radial (right stick picks, let go to use; the stick doesn't look meanwhile).

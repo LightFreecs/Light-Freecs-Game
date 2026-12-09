@@ -1,0 +1,115 @@
+# Duel plane: side-view duels with a Step button into the third dimension
+
+Owner's ask (2026-12-08): drop the generic lock-on (Tab / R3 / touch LOCK picks a target, the camera swings behind you and
+you orbit them). Instead, when two fighters engage the camera goes **side-on** and the fight reads like a 2D fighting game,
+but it is a **hybrid**: a **Step** button lets a fighter leave the line into the third dimension, to **dodge** attacks and
+to **ambush** (flank or get behind) an opponent.
+
+## Where it stands today (so the plan reuses it)
+
+- Lock-on lives in `ThirdPersonCamera.cs` (`CycleTarget`, `ValidateTarget`, lock-on framing ~lines 147-163, the cube
+  `LockOnMarker`). It feeds `PlayerMotor.LockedOnProvider` / `LockTargetProvider`.
+- `PlayerMotor.OrbitLockTarget` turns the input into moves relative to the opponent's bearing (`rd.CameraYaw` = bearing,
+  sideways circles them). That is already the right hook: the duel axis is sent the same way, so the **server needs no new
+  movement rules**; a dodge works because the body really is off the line when the blow sweeps.
+- Rush (Dash at the lock target), pursuit, melee assist (`PlayerCombat.cs:387`) aim at the lock target, else the nearest
+  fighter in front.
+- Dash has a dodge window, flash step is a ~7 m teleport, flight exists (Jump / FlyDown while flying).
+- `GameAction.LockOn` (Tab / R3, touch LOCK button in `TouchControls.cs:89`).
+
+## The rules
+
+### Free mode (no duel)
+- Normal third-person camera, no lock and no button for it.
+- **The attack direction picks the target:** an attack (or Rush) goes at the best enemy within ~8 m in the stick's
+  direction (camera forward with no stick). This replaces the lock target in melee assist and Rush.
+- **Ki sense:** small glowing markers at the screen edge for enemies off screen within ~25 m, brighter for the strongest ki
+  and for anyone winding up a big attack.
+
+### The duel link
+- **Starts** when you land or get blocked by a blow on someone, or they do it to you, or you Rush into them. It is always
+  1v1: hitting a different fighter moves your duel to them.
+- **Ends** on a KO, when the pair is more than 20 m apart for 2 s, or after 4 s with no blow thrown and more than 8 m apart.
+- The server owns the link (`DuelPartner` synced on both fighters, set on the hit exchange); the owner predicts the start
+  the moment its own attack goes out, so the camera doesn't wait for the round trip.
+
+### Side-view camera and input
+- The **duel axis** is the line through both fighters. The camera sits side-on at ~70 degrees (not a flat 90, so depth reads
+  and a sidestep is visible), on the side it was nearer to when the duel started; distance grows with the gap; both
+  fighters always in frame. A slow drift keeps the axis level; no snapping.
+- Stick **left / right = towards / away from** the opponent, as seen on screen (when the fighters cross over, it stays
+  screen-relative, like a 2D fighter).
+- Stick **down** = the low / crouch modifier: Block + down = **down guard**, down + Light / Heavy = the low moves (this
+  replaces "stick pulled back" in `TARGETED_COMBAT_PLAN.md`). Stick **up** = the rising modifier (Up + Heavy = uppercut).
+- Up / down do **not** move you in depth. Only Step does.
+- Flying: the plane is vertical too; Jump / FlyDown fly up and down along it.
+
+### Step (the third dimension)
+- **Tap Step** = a quick sidestep ~1.8 m off the line (stick up = into the screen, stick down or no stick = towards the
+  camera), ~0.3 s, 8 stamina. A short window where linear blows miss you.
+- **Hold Step** = **roam**: move freely in 3D around the opponent (walk / run speed, guard can't be held) while the button
+  is held. Used to circle, flank and get behind.
+- While a fighter is stepping or roaming, the **axis freezes**: they really are off the line. On release the axis
+  re-forms through both fighters and the camera swings round smoothly to the new side view.
+- **Turn lag:** when your duel partner leaves the line, your fighter takes 0.3 s to turn to face them. Pressing Step
+  yourself turns at once (the counter to a flank). That gap is what makes the ambush work.
+- In the air: the same, with an air sidestep.
+
+### Dodge triangle (linear vs tracking)
+Each `AttackMove` gets `Tracks`: **linear** (straights, Rush, charged punch, beams, blasts) or **tracking** (hooks,
+sweep, spinning kicks, the sword's wide slashes: a wider sweep that catches a sidestep).
+- Straight beats hook (it's faster), hook beats sidestep (it tracks), sidestep beats straight (it misses).
+- A sidestep that makes a linear blow miss gives a **counter window** (0.4 s, +20 % damage, the Counter style more).
+
+### Flank and ambush
+The server reads the attacker's angle to the victim's facing when a blow lands:
+
+| Angle | Name | Effect |
+|---|---|---|
+| under 60 degrees | **Front** | normal rules |
+| 60-110 degrees | **Flank** | a block costs double guard; the reaction turns the victim to face the blow |
+| over 110 degrees | **Back** | unblockable (the "Back" height in `TARGETED_COMBAT_PLAN.md`), back-arch reaction, free follow-up |
+
+- Anyone **outside** a duel (a third player) is in free mode, so walking into a duel from the depth is the natural ambush.
+  The duelists see them coming through the ki-sense markers.
+- Roam costs nothing while held but you can't block; a roamer caught by a tracking blow takes a counter hit.
+
+### Inputs
+
+| | Keyboard | Gamepad | Touch |
+|---|---|---|---|
+| Step | Tab (the old lock-on key) | LB (flash step moves to R3) | the LOCK button becomes STEP |
+| Depth side | W / S with Step | left stick up / down with Step | joystick up / down with STEP |
+
+`GameAction.LockOn` is renamed `Step`; saved rebinds of LockOn carry over to it.
+
+## Work split (one session each, in order; the owner tests by hand after each)
+
+1. **D1 Duel link + side camera (code).** `DuelPartner` link (server-owned, owner-predicted), start / end rules; the
+   side-view framing replaces the lock-on framing in `ThirdPersonCamera`; `OrbitLockTarget` becomes the duel-axis
+   mapping (left / right = towards / away, screen-relative); Rush, pursuit and melee assist aim at the duel partner, else
+   by attack direction (free mode). Remove `CycleTarget`, the cube marker and the LOCK button's lock. Training dummy can
+   duel. Compile check.
+2. **D2 Step and roam (code).** `GameAction.Step` (rename LockOn, keep saved binds, touch STEP, gamepad LB with flash
+   step on R3); tap sidestep and hold-to-roam on the motor (predicted, ticks, stamina); axis freeze while off the line and
+   the camera swing back; turn lag + instant turn on Step. Afterimage on sidesteps. Placeholder poses (the dash's).
+3. **D3 Dodge triangle (code).** `Tracks` on `AttackMove`, a wider sweep for tracking moves, the counter window after a
+   sidestep dodge, "DODGE" / "COUNTER" pop text. Dummy option: throws straights or hooks at you.
+4. **D4 Flank and ambush (code, after Targeted T1).** Front / Flank / Back from the angle on the server, double guard
+   cost on a flank, Back unblockable via the targeted plan's `AttackHeight.Back`; ki-sense edge markers in free mode and
+   for third players closing on a duel.
+5. **D5 Moves in Blender (effort high).** Sidestep into / out of the screen (ground and air), roam stance (guard low,
+   side shuffle), quick turn, crossover turn when sides swap. `quality` / `check` clean for each.
+6. **D6 Air and groups.** Duel plane in flight (vertical framing, air sidestep), 3+ fighters close together (camera widens
+   to keep them in frame, the plane stays with your partner), team fights (allies never become duel partners).
+
+### Order with the targeted-combat plan
+D1-D3 can go before or after Targeted T1. D4 needs Targeted T1 (`AttackHeight.Back`). Targeted T2 (inputs) should come
+after D1, so the low moves and down guard use stick **down** in the side view from the start.
+
+## Open questions (decide when the task comes up)
+
+- Gamepad: Step on LB with flash step moved to R3 (planned), or Step on R3?
+- Should a duel also be startable by hand (a "challenge" press), or only by fighting (planned)?
+- Camera: ~70 degrees (planned) or a true 90-degree side view?
+- Roam: free while held (planned) or does it drain stamina?
