@@ -323,7 +323,7 @@ namespace LightMMORPG.Player
         }
 
         /// <summary>
-        /// Procedural punch / cast: light = the moveset's combo hit <paramref name="index"/>; heavy = the charged swing with charge
+        /// Procedural punch / cast: light = the moveset's combo hit (<paramref name="index"/> = <c>HitZones.PackLight</c>); heavy = the charged swing with charge
         /// <paramref name="index"/> / 255 (<see cref="PlayHeavySwing"/>); surge = the moveset's burst; blast, beam = the older cast poses.
         /// </summary>
         public void PlayAttack(AttackKind kind, int index)
@@ -331,8 +331,10 @@ namespace LightMMORPG.Player
             if (kind == AttackKind.Heavy) { PlayHeavySwing(index / 255f); return; }
             if (kind == AttackKind.Light && _proc != null)
             {
-                // basic attack: the moveset's move for this combo hit, cross-faded from the hit before (or from the heavy it cuts into)
-                StartMove(Moveset.Move(index));
+                // basic attack: the moveset's move for this combo hit of the aimed string (targeted combat T3: index is
+                // HitZones.PackLight), cross-faded from the hit before (or from the heavy it cuts into)
+                HitZones.UnpackLight(index, out LightString str, out int comboIndex, out bool last);
+                StartMove(Moveset.Light(str, comboIndex, last));
                 if (_speedLines != null) _speedLines.Begin();
                 return;
             }
@@ -376,10 +378,12 @@ namespace LightMMORPG.Player
         /// Heavy pressed: the moveset's wind-up pulls the fist back and holds it there, coiling deeper and trembling harder as the
         /// charge builds (full after <c>heavyMaxChargeTime</c>, marked by a flash at the fist). Gritted teeth.
         /// </summary>
-        public void PlayHeavyWindUp()
+        public void PlayHeavyWindUp(bool hammer = false)
         {
-            if (_proc == null || Moveset.Heavy == null) return;
-            _heavyAtk = Moveset.Heavy;
+            // targeted combat T3: Up + Heavy winds up the overhead hammer
+            var atk = Moveset.HeavyFor(hammer ? StrikeAim.Head : StrikeAim.Auto);
+            if (_proc == null || atk == null) return;
+            _heavyAtk = atk;
             _move = null; _fromMove = null;   // a fade still running (the power-up being let go) carries on into the wind-up
             _attackT = 1f;
             _heavy = HeavyPhase.WindUp;

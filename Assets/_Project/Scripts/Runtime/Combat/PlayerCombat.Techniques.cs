@@ -83,7 +83,7 @@ namespace LightMMORPG.Combat
             if (m == null || !_stats.ServerCanAct() || Now < _serverBusyUntil || _motor.IsFlying) return false;
             if (tech == TechSpike && _motor.IsGrounded) return false;
             if (!_heavyCd.TryUse(Now)) return false;
-            if (_serverHeavyCharging) { _serverHeavyCharging = false; RpcHeavyCharge(false); }
+            if (_serverHeavyCharging) { _serverHeavyCharging = false; RpcHeavyCharge(false, false); }
             _combo.Reset();
             _techPending = true;
             _techKind = tech;

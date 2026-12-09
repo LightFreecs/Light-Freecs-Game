@@ -104,7 +104,14 @@ buckle → hammer = crumple to the ground). One link per opening, so it can't lo
    Original scope: The stick picks the zone (Up / Neutral / Down + Light, Up / Down + Heavy; Block + Heavy stays as a sweep
    alias), jump-in Light as an overhead, crouch (stick down in a duel, its own bind out of one) and down guard on keyboard,
    gamepad and touch. Placeholder poses until T3 / T4.
-3. **T3 Strikes in Blender (effort high).** Split the Rush combo into a head string (left hook to the cheek, right hook
+3. **T3 Strikes in Blender (effort high). Slots in, placeholder poses 2026-12-09.** `BasicMoveset.Head` (hook L / hook R
+   alternating, last entry = the uppercut on the combo's last hit), `Body` (one per combo hit), `LowKick`, `JumpIn`,
+   `Hammer` (a `HeavyAttack`); picked by `BasicMoveset.Light(LightString, comboIndex, last)` / `HeavyFor(aim)`.
+   `LightString` (Combo / Head / Body / Legs / JumpIn, `HitZones.StringFor`) rides in the light swing byte
+   (`HitZones.PackLight`); the hammer flag rides in `CmdHeavyCharge` / `RpcHeavyCharge` so everyone sees its wind-up.
+   The server times / places each blow from the aimed move. **Every slot is a copy of a Rush combo / charged punch move
+   (`Placeholder(...)` in `BuildRush`, names end "(placeholder)")**; still to do: key each in Blender and swap it in.
+   Original scope: Split the Rush combo into a head string (left hook to the cheek, right hook
    to the other cheek, rising uppercut to the chin) and a body string (straights and blows sinking into the stomach), low
    kick, jump-in strike, the slow overhead hammer. `quality` / `check` clean for each.
 4. **T4 Reactions in Blender (effort high).** Cheek L / R (stronger whip than today's flinch), chin snap, doubled over (deeper

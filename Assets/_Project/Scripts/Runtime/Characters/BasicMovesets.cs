@@ -213,7 +213,35 @@ namespace LightMMORPG.Characters
         /// <summary>The air spike (overhaul T3, Heavy in the air): drives an airborne fighter down into the ground (<see cref="TechniquePoses"/>).</summary>
         public AttackMove Spike;
 
+        /// <summary>
+        /// Targeted combat T3, the aimed strings (null = the set has none: <see cref="Moves"/> plays). Head: the cheek hooks,
+        /// alternating, and last the uppercut (the last entry, played on the combo's last hit). Body: one move per combo hit.
+        /// LowKick = Down + Light, JumpIn = Light from the air, Hammer = Up + Heavy (the slow overhead).
+        /// PLACEHOLDERS for now (copies of the Rush combo / charged punch) until each is keyed in Blender.
+        /// </summary>
+        public AttackMove[] Head, Body;
+        public AttackMove LowKick, JumpIn;
+        public HeavyAttack Hammer;
+
         public AttackMove Move(int comboIndex) => Moves[((comboIndex % Moves.Length) + Moves.Length) % Moves.Length];
+
+        /// <summary>Targeted combat T3: the move light combo hit <paramref name="comboIndex"/> of string <paramref name="s"/> plays.</summary>
+        public AttackMove Light(LightString s, int comboIndex, bool last)
+        {
+            switch (s)
+            {
+                case LightString.Head when Head != null && Head.Length >= 2:
+                    return last ? Head[Head.Length - 1] : Head[Mathf.Max(0, comboIndex) % (Head.Length - 1)];
+                case LightString.Body when Body != null && Body.Length > 0:
+                    return Body[((comboIndex % Body.Length) + Body.Length) % Body.Length];
+                case LightString.Legs when LowKick != null: return LowKick;
+                case LightString.JumpIn when JumpIn != null: return JumpIn;
+                default: return Move(comboIndex);
+            }
+        }
+
+        /// <summary>Targeted combat T3: the heavy a stick aim winds up (Up = the hammer).</summary>
+        public HeavyAttack HeavyFor(StrikeAim aim) => aim == StrikeAim.Head && Hammer != null ? Hammer : Heavy;
     }
 
     /// <summary>Whole-body reactions in attack space (like the moves), played by the victim's animator.</summary>
@@ -2362,8 +2390,39 @@ namespace LightMMORPG.Characters
             {
                 Id = DefaultId, Name = "Rush", Guard = guard, Moves = new[] { left, right, body, power }, Heavy = heavy, Charge = charge, Surge = surge,
                 Sweep = TechniquePoses.Get("sweep"), Spike = TechniquePoses.Get("spike"),
+                // targeted combat T3: PLACEHOLDER poses (the combo's / charged punch's) until each strike is keyed in Blender
+                Head = new[]
+                {
+                    Placeholder(left, "Left hook (placeholder)", HitZone.CheekR, AttackHeight.Mid, tracks: true),
+                    Placeholder(right, "Right hook (placeholder)", HitZone.CheekL, AttackHeight.Mid, tracks: true),
+                    Placeholder(power, "Rising uppercut (placeholder)", HitZone.Chin, AttackHeight.Mid),
+                },
+                Body = new[]
+                {
+                    Placeholder(left, "Left straight to the body (placeholder)", HitZone.Stomach, AttackHeight.Mid),
+                    Placeholder(right, "Right straight to the body (placeholder)", HitZone.Stomach, AttackHeight.Mid),
+                    Placeholder(body, "Left body blow (placeholder)", HitZone.Stomach, AttackHeight.Mid),
+                    Placeholder(power, "Right power blow to the body (placeholder)", HitZone.Stomach, AttackHeight.Mid),
+                },
+                LowKick = Placeholder(body, "Low kick (placeholder)", HitZone.Legs, AttackHeight.Low),
+                JumpIn = Placeholder(left, "Jump-in strike (placeholder)", HitZone.Crown, AttackHeight.Overhead),
+                Hammer = new HeavyAttack
+                {
+                    Name = "Overhead hammer (placeholder)", Limb = heavy.Limb, WindUp = heavy.WindUp, Coiled = heavy.Coiled,
+                    Swing = Placeholder(heavy.Swing, "Overhead hammer (placeholder)", HitZone.Crown, AttackHeight.Overhead),
+                },
             };
         }
+
+        /// <summary>
+        /// Targeted combat T3: a stand-in for a strike not keyed yet: <paramref name="src"/>'s keys and timing under a new name,
+        /// zone and height (the keys are shared, never written).
+        /// </summary>
+        private static AttackMove Placeholder(AttackMove src, string name, HitZone zone, AttackHeight height, bool tracks = false) => new AttackMove
+        {
+            Name = name, Limb = src.Limb, Hit = src.Hit, Streak = src.Streak, Length = src.Length, Big = src.Big,
+            Tracks = tracks || src.Tracks, Zone = zone, Height = height, Keys = src.Keys,
+        };
 
         /// <summary>
         /// "Sword", the sword stance (docs/COMBAT_PLAN.md phase 2, 2026-11-26): posed and keyed in Blender on PlayerRig

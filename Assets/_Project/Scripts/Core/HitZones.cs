@@ -27,6 +27,13 @@ namespace LightMMORPG.Core
     /// </summary>
     public enum StrikeAim : byte { Auto, Body, Head, Legs }
 
+    /// <summary>
+    /// Targeted combat T3: which light string's moves play (<c>BasicMoveset.Light</c>). Combo = the set's own route (bots,
+    /// the sword); Head = hooks to the cheeks ending in the uppercut; Body = blows to the stomach; Legs = the low kick;
+    /// JumpIn = the strike from the air.
+    /// </summary>
+    public enum LightString : byte { Combo, Head, Body, Legs, JumpIn }
+
     /// <summary>Targeted combat T1: the guard a fighter holds. Down = Block held while crouching.</summary>
     public enum GuardHeight : byte { None, Normal, Down }
 
@@ -126,6 +133,31 @@ namespace LightMMORPG.Core
             if (aim == StrikeAim.Head) { zone = HitZone.Crown; height = AttackHeight.Overhead; }
             else zone = HitZone.Stomach;
             return true;
+        }
+
+        /// <summary>Targeted combat T3: the light string a stick aim plays (from the air: the jump-in).</summary>
+        public static LightString StringFor(StrikeAim aim, bool fromAir) => aim switch
+        {
+            StrikeAim.Auto => LightString.Combo,
+            _ when fromAir => LightString.JumpIn,
+            StrikeAim.Head => LightString.Head,
+            StrikeAim.Legs => LightString.Legs,
+            _ => LightString.Body,
+        };
+
+        /// <summary>
+        /// Targeted combat T3: a light swing in one byte for the swing RPC / animator: bits 0-3 the combo hit, 4-6 the string,
+        /// 7 = the combo's last hit (the head string's uppercut).
+        /// </summary>
+        public static byte PackLight(LightString s, int comboIndex, bool last) =>
+            (byte)((comboIndex & 15) | (((int)s & 7) << 4) | (last ? 128 : 0));
+
+        public static void UnpackLight(int packed, out LightString s, out int comboIndex, out bool last)
+        {
+            comboIndex = packed & 15;
+            int si = (packed >> 4) & 7;
+            s = si <= (int)LightString.JumpIn ? (LightString)si : LightString.Combo;
+            last = (packed & 128) != 0;
         }
 
         /// <summary>The reaction family a zone maps to until T4 keys its own (true = the high flinch).</summary>

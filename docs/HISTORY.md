@@ -1485,3 +1485,8 @@ clothes, "should have clothes effect". Only the headless compile was checked (ow
 - Up + Heavy = overhead hammer (crown), min wind-up 0.45 s (HammerMinWindup); Down + Heavy or from a crouch = sweep (Block + Heavy alias kept). Sword out keeps its move zones until T6.
 - Owner: Crouch is its own button in every mode: keyboard Z, gamepad D-pad down (shared with Fly down: ground = crouch, air = fly down), touch CROUCH by BLOCK; Block + stick down = down guard in every mode. Rebindable in Settings.
 - Placeholder poses until T3. Headless compile clean; not played. Next: T3 strikes in Blender (effort high).
+
+### 2026-12-09 — Targeted combat T3 (part 1): aimed strike slots with placeholder poses
+- BasicMoveset gets Head (hooks + uppercut), Body, LowKick, JumpIn and Hammer slots, filled with copies of the Rush combo / charged punch (Placeholder() in BuildRush) until each is keyed in Blender.
+- LightString (HitZones.StringFor) packed into the light swing byte (PackLight / UnpackLight); hammer flag in CmdHeavyCharge / RpcHeavyCharge; server queues each light hit with its aimed move.
+- Compile check clean; not played. Next: key the head string, body string, low kick, jump-in and hammer in Blender (quality / check each) and replace the placeholders.

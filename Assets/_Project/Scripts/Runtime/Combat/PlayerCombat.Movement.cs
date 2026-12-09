@@ -37,6 +37,7 @@ namespace LightMMORPG.Combat
             public double At;
             public Vector3 Aim, From, Sweep;
             public int Index;
+            public AttackMove Move;       // targeted combat T3: the aimed string's move (null = the combo's)
             public float Damage;
             public bool Finisher;
             public HitZone Zone;          // targeted combat T2: where the stick aimed it (None = the move's own)
@@ -66,9 +67,9 @@ namespace LightMMORPG.Combat
         // ---------------- light blows on their impact frame (server) ----------------
 
         /// <summary>Server: a light combo blow, resolved when its fist / foot / blade arrives (<see cref="ServerLightHits"/>).</summary>
-        private void QueueLightHit(Vector3 aim, ComboHit hit, Vector3 sweep, HitZone zone = HitZone.None, AttackHeight height = AttackHeight.Mid)
+        private void QueueLightHit(Vector3 aim, ComboHit hit, Vector3 sweep, AttackMove move = null, HitZone zone = HitZone.None, AttackHeight height = AttackHeight.Mid)
         {
-            AttackMove m = Moveset.Move(hit.Index);
+            AttackMove m = move ?? Moveset.Move(hit.Index);
             float delay = m != null ? Mathf.Clamp(m.Hit, 0f, 0.3f) : 0f;
             _lightHits.Add(new PendingLight
             {
@@ -77,6 +78,7 @@ namespace LightMMORPG.Combat
                 From = ServerChest,
                 Sweep = sweep,
                 Index = hit.Index,
+                Move = m,
                 Damage = hit.Damage * Weapon.Damage * Style.LightDamage,   // the weapon's and the style's share
                 Finisher = hit.Knockback,
                 Zone = zone,
@@ -101,7 +103,8 @@ namespace LightMMORPG.Combat
                     ? CombatMath.Knockback(h.Aim, CombatMath.FinisherKnockbackSpeed, CombatMath.FinisherLift)
                     : CombatMath.Knockback(h.Aim, CombatMath.LightKnockbackSpeed, 0f);
                 float stun = h.Finisher ? _config.heavyHitstun : _config.lightHitstun;
-                MeleeHits(h.Aim, h.Damage, stun, kb, kind, StrikePoint(h.Aim, h.Index), 0f, h.Sweep, h.From, move: Moveset.Move(h.Index),
+                AttackMove hm = h.Move ?? Moveset.Move(h.Index);
+                MeleeHits(h.Aim, h.Damage, stun, kb, kind, StrikePoint(h.Aim, hm), 0f, h.Sweep, h.From, move: hm,
                           zoneOverride: h.Zone, heightOverride: h.Height);
             }
         }
