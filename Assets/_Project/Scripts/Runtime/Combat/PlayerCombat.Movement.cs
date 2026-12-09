@@ -118,7 +118,7 @@ namespace LightMMORPG.Combat
         /// <summary>
         /// Owner, Dash pressed (<see cref="Player.PlayerMotor.OwnerDashOverride"/>): rush at the opponent instead of the plain
         /// dash. The target is the one this fighter just sent flying (pursuit, for <see cref="PursuitWindow"/>), else the
-        /// lock-on target. Only with no stick or the stick towards them (within <see cref="RushAimAngle"/>), only when they
+        /// duel opponent, else (free mode) the best fighter within <see cref="FreeRushRange"/> in the stick's direction. Only with no stick or the stick towards them (within <see cref="RushAimAngle"/>), only when they
         /// are out of reach, and only when the dash is ready. Aims where they will be on arrival. True = a rush was queued.
         /// </summary>
         private bool TryRush()
@@ -128,7 +128,7 @@ namespace LightMMORPG.Combat
             float now = Time.time;
             if (now < _busyUntilLocal || now < _motor.OwnerFrozenUntil) return false;
             bool pursuit = _pursuit != null && now < _pursuitUntil && _pursuit.isActiveAndEnabled && !_pursuit.IsDown.Value;
-            PlayerStats target = pursuit ? _pursuit : LockedTarget();
+            PlayerStats target = pursuit ? _pursuit : RushTarget();
             if (target == null || target == _stats) return false;
 
             Vector3 to = target.transform.position - transform.position;
@@ -168,18 +168,21 @@ namespace LightMMORPG.Combat
             if (rush.sqrMagnitude < 0.25f) return false;
 
             _motor.QueueRush(rush);
+            _stats.OwnerPredictDuel(target);   // rushing into someone starts the duel (duel plane D1)
             if (pursuit) _pursuitUntil = 0f;   // one chase per launch
             AnimeScreenFx.SpeedBurst(pursuit ? 0.9f : 0.7f, 0.35f);
             ThirdPersonCamera.Punch(pursuit ? 4f : 3f, 0.3f);   // on top of the dash's own widening
             return true;
         }
 
-        private static PlayerStats LockedTarget()
+        /// <summary>Free mode: how far away a Rush looks for someone in the stick's direction (duel plane D1, ~8 m).</summary>
+        private const float FreeRushRange = 8f;
+
+        private PlayerStats RushTarget()
         {
-            var cam = ThirdPersonCamera.Instance;
-            if (cam == null || cam.CurrentTarget == null) return null;
-            var s = cam.CurrentTarget.GetComponent<PlayerStats>();
-            return s != null && !s.IsDown.Value ? s : null;
+            var duel = _stats.DuelOpponent;
+            if (duel != null) return duel;
+            return AssistTarget(transform.position + Vector3.up * 1.3f, Aim(), FreeRushRange * DesignScale);
         }
     }
 }

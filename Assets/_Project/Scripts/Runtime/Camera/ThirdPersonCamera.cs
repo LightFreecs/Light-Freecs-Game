@@ -1,17 +1,16 @@
-using System.Collections.Generic;
-using LightMMORPG.Config;
-using LightMMORPG.Input;
+using LightMMORPG.Combat;
 using LightMMORPG.Player;
 using UnityEngine;
 
 namespace LightMMORPG.Cameras
 {
     /// <summary>
-    /// Third-person orbit camera for the local owner. Follows the player's FishNet graphical object ("Graphics", smoothed),
-    /// orbits with mouse / right stick / touch drag, pulls in on collision. Lock-on (Tab / R3): picks the best enemy player
-    /// in front, Tab again cycles, camera frames both, a glowing marker floats over the target.
-    /// <see cref="CurrentTarget"/> / <see cref="AimDirection"/> are what combat should aim with.
-    /// Lives on the scene's Main Camera.
+    /// Third-person camera for the local owner. Follows the player's FishNet graphical object ("Graphics", smoothed), orbits
+    /// with mouse / right stick / touch drag in free mode, pulls in on collision. In a duel (duel plane D1,
+    /// <see cref="PlayerStats.DuelOpponent"/>) it is a true side view like a 2D fighter: at right angles to the line through
+    /// both fighters, on the side it was nearer to when the duel started, framing both (further out as the gap grows), and it
+    /// never leaves that view while the duel lasts. <see cref="DuelOpponent"/> / <see cref="AimDirection"/> are what combat
+    /// aims with. Lives on the scene's Main Camera.
     /// </summary>
     [DefaultExecutionOrder(100)]
     public sealed class ThirdPersonCamera : MonoBehaviour
@@ -28,33 +27,30 @@ namespace LightMMORPG.Cameras
         public float followSharpness = 18f;
         /// <summary>Base field of view (degrees) before the speed widening and impact punches.</summary>
         public float fieldOfView = 50f;
-        [Header("Lock-on framing")]
-        /// <summary>Camera distance while locked on with the opponent right in front (an exchange).</summary>
-        public float lockOnDistance = 3.4f;
-        /// <summary>Extra distance per metre between the two fighters, so a far opponent stays in view ...</summary>
-        public float lockOnDistancePerMetre = 0.18f;
-        /// <summary>... up to this much.</summary>
-        public float lockOnMaxExtra = 4f;
-        /// <summary>How far the framing centre moves from you towards the opponent (0 = you, 1 = them).</summary>
-        public float lockOnPivotShare = 0.25f;
-        /// <summary>Degrees the camera looks down on the pair (low = the fighters loom bigger).</summary>
-        public float lockOnPitch = 6f;
+        [Header("Duel side view")]
+        /// <summary>Closest the side camera comes (the fighters toe to toe).</summary>
+        public float duelMinDistance = 4.6f;
+        /// <summary>Furthest it backs off for a wide gap (the duel breaks at 20 m anyway).</summary>
+        public float duelMaxDistance = 18f;
+        /// <summary>Metres kept between each fighter and the screen edge.</summary>
+        public float duelEdgeMargin = 1.4f;
+        /// <summary>Where the framing centre sits between you (0) and the opponent (1).</summary>
+        public float duelPivotShare = 0.5f;
+        /// <summary>Degrees the side camera looks down on the pair.</summary>
+        public float duelPitch = 5f;
+        /// <summary>How fast the camera swings to (and turns with) the side view.</summary>
+        public float duelTurnSharpness = 6f;
         [Header("Collision")]
         public float collisionRadius = 0.3f;
         public float minDistance = 0.8f;
-        [Header("Lock-on")]
-        public float lockOnRange = 45f;
-        public float lockOnMaxAngle = 75f;
-        public float lockOnBreakRange = 60f;
-        public float lockOnTurnSharpness = 10f;
-
-        /// <summary>Locked-on enemy player root, or null.</summary>
-        public PlayerIdentity CurrentTarget { get; private set; }
         public float Yaw => _yaw;
         public float Pitch => _pitch;
-        public bool IsLockedOn => CurrentTarget != null;
+        /// <summary>The fighter the local player is dueling (the side view frames them), or null in free mode.</summary>
+        public PlayerStats DuelOpponent => _stats != null ? _stats.DuelOpponent : null;
+        public bool InDuel => DuelOpponent != null;
 
         private PlayerMotor _player;
+        private PlayerStats _stats;
         private static float _shakeAmp, _shakeUntil, _shakeDuration = 0.1f;
 
         /// <summary>Camera shake (metres of jitter, seconds). Stronger calls override weaker ones.</summary>
@@ -80,18 +76,21 @@ namespace LightMMORPG.Cameras
         private float _yaw, _pitch = 12f;
         private Vector3 _pivot;
         private float _currentDistance;
-        private Transform _marker;
         private readonly RaycastHit[] _hits = new RaycastHit[16];
-        private readonly List<PlayerIdentity> _candidates = new();
+        private float _shoulder;
+        // duel: the line through the fighters (flat), the side the camera sits on (flat, at right angles to it), whose duel it is
+        private Vector3 _duelAxis = Vector3.right, _duelSide = Vector3.back;
+        private PlayerStats _duelFramed;
 
         /// <summary>Unit vector the local player should aim along (chest → target, else camera forward).</summary>
         public Vector3 AimDirection
         {
             get
             {
-                if (CurrentTarget != null && _player != null)
+                var opp = DuelOpponent;
+                if (opp != null && _player != null)
                 {
-                    Vector3 d = TargetPoint(CurrentTarget.transform) - (_player.transform.position + Vector3.up * 1.3f);
+                    Vector3 d = TargetPoint(opp.transform) - (_player.transform.position + Vector3.up * 1.3f);
                     if (d.sqrMagnitude > 0.01f) return d.normalized;
                 }
                 return transform.forward;
@@ -103,9 +102,12 @@ namespace LightMMORPG.Cameras
             Instance = this;
             _currentDistance = distance;
             PlayerMotor.CameraYawProvider = () => _yaw;
-            PlayerMotor.LockedOnProvider = () => CurrentTarget != null;
-            // locked on, the motor moves relative to the opponent's exact bearing (sideways circles them)
-            PlayerMotor.LockTargetProvider = () => CurrentTarget != null ? CurrentTarget.transform.position : (Vector3?)null;
+            // in a duel the motor runs left / right on screen along the line to the opponent, facing them
+            PlayerMotor.DuelTargetProvider = () =>
+            {
+                var opp = DuelOpponent;
+                return opp != null ? opp.transform.position : (Vector3?)null;
+            };
             PlayerMotor.OnLocalPlayerStarted += Attach;
             if (PlayerMotor.Local != null) Attach(PlayerMotor.Local);
         }
@@ -119,57 +121,44 @@ namespace LightMMORPG.Cameras
         public void Attach(PlayerMotor player)
         {
             _player = player;
+            _stats = player.GetComponent<PlayerStats>();
             var gfx = player.transform.Find("Graphics");
             _follow = gfx != null ? gfx : player.transform;
             _yaw = player.transform.eulerAngles.y;
             _pivot = _follow.position + Vector3.up * pivotHeight;
-            CurrentTarget = null;
+            _shoulder = shoulderOffset;
+            _duelFramed = null;
         }
 
         private void LateUpdate()
         {
-            if (_player == null || _follow == null)
-            {
-                SetMarker(null);
-                return;
-            }
+            if (_player == null || _follow == null) return;
             var input = _player.Input;
             float dt = Time.deltaTime;
-
-            if (input != null && input.Pressed(GameAction.LockOn)) CycleTarget();
-            ValidateTarget();
 
             Vector2 look = input != null ? input.Look : Vector2.zero;
             Vector3 self = _follow.position;
             Vector3 desiredPivot = self + Vector3.up * pivotHeight;
             float desiredDistance = distance;
 
-            if (CurrentTarget != null)
+            float wantShoulder = shoulderOffset;
+            var opp = DuelOpponent;
+            if (opp != null)
             {
-                Vector3 tp = TargetPoint(CurrentTarget.transform);
-                Vector3 to = tp - desiredPivot;
-                Vector3 flat = new Vector3(to.x, 0f, to.z);
-                if (flat.sqrMagnitude > 0.01f)
-                {
-                    float wantYaw = Mathf.Atan2(flat.x, flat.z) * Mathf.Rad2Deg;
-                    _yaw = Mathf.LerpAngle(_yaw, wantYaw, 1f - Mathf.Exp(-lockOnTurnSharpness * dt));
-                }
-                // Look slightly down at the pair, a bit more when the target is above/below.
-                float sep = to.magnitude;
-                float wantPitch = Mathf.Clamp(lockOnPitch + Mathf.Atan2(-to.y, Mathf.Max(flat.magnitude, 1f)) * Mathf.Rad2Deg * 0.5f, minPitch, maxPitch);
-                _pitch = Mathf.Lerp(_pitch, wantPitch + look.y * -0.5f, 1f - Mathf.Exp(-6f * dt));
-                desiredDistance = lockOnDistance + Mathf.Clamp(sep * lockOnDistancePerMetre, 0f, lockOnMaxExtra);
-                desiredPivot = Vector3.Lerp(desiredPivot, tp, lockOnPivotShare);
+                FrameDuel(opp, self, dt, ref desiredPivot, ref desiredDistance);
+                wantShoulder = 0f;
             }
             else
             {
+                _duelFramed = null;
                 _yaw += look.x;
                 _pitch = Mathf.Clamp(_pitch - look.y, minPitch, maxPitch);
             }
+            _shoulder = Mathf.Lerp(_shoulder, wantShoulder, 1f - Mathf.Exp(-6f * dt));
 
             _pivot = Vector3.Lerp(_pivot, desiredPivot, 1f - Mathf.Exp(-followSharpness * dt));
             Quaternion rot = Quaternion.Euler(_pitch, _yaw, 0f);
-            Vector3 origin = _pivot + rot * new Vector3(shoulderOffset, 0f, 0f);
+            Vector3 origin = _pivot + rot * new Vector3(_shoulder, 0f, 0f);
             Vector3 back = rot * Vector3.back;
 
             float allowed = CollisionDistance(origin, back, desiredDistance);
@@ -185,7 +174,6 @@ namespace LightMMORPG.Cameras
                 shake = rot * new Vector3((Mathf.PerlinNoise(t, 0.1f) - 0.5f) * 2f, (Mathf.PerlinNoise(0.7f, t) - 0.5f) * 2f, 0f) * a;
             }
             transform.SetPositionAndRotation(origin + back * _currentDistance + shake, rot);
-            SetMarker(CurrentTarget);
 
             // field of view: widens with speed (dash, lunge, being sent flying) and punches in on big impacts
             if (_cam == null) TryGetComponent(out _cam);
@@ -226,80 +214,48 @@ namespace LightMMORPG.Cameras
             return Mathf.Max(minDistance, best);
         }
 
-        // ---------------- lock-on ----------------
+        // ---------------- duel side view ----------------
 
-        /// <summary>Tab: lock the best candidate; again → next candidate; if none other → release.</summary>
-        public void CycleTarget()
+        /// <summary>
+        /// The side view: the camera looks at right angles across the duel axis, from the side it was nearer to when this duel
+        /// started (kept through crossovers: the side is carried over frame to frame, never re-picked from the axis' sign), centred
+        /// between the pair and backed off until both fit with a margin, across the screen and in height.
+        /// </summary>
+        private void FrameDuel(PlayerStats opp, Vector3 self, float dt, ref Vector3 desiredPivot, ref float desiredDistance)
         {
-            _candidates.Clear();
-            Vector3 camPos = transform.position;
-            Vector3 camFwd = transform.forward;
-            foreach (var p in PlayerIdentity.All)
+            Vector3 mine = self + Vector3.up * 1.3f;
+            Vector3 theirs = TargetPoint(opp.transform);
+            Vector3 axis = theirs - mine;
+            axis.y = 0f;
+            if (axis.sqrMagnitude > 0.09f) _duelAxis = axis.normalized;   // right on top of each other: keep the last line
+            Vector3 n = Vector3.Cross(Vector3.up, _duelAxis);
+            if (opp != _duelFramed)
             {
-                if (p == null || p.Motor == _player) continue;
-                Vector3 to = TargetPoint(p.transform) - _player.transform.position;
-                if (to.magnitude > lockOnRange) continue;
-                Vector3 fromCam = TargetPoint(p.transform) - camPos;
-                if (Vector3.Angle(camFwd, fromCam) > lockOnMaxAngle) continue;
-                _candidates.Add(p);
+                Vector3 fromMid = transform.position - (mine + theirs) * 0.5f;
+                _duelSide = Vector3.Dot(fromMid, n) >= 0f ? n : -n;
+                _duelFramed = opp;
             }
-            Vector3 me = _player.transform.position;
-            _candidates.Sort((a, b) => Score(a).CompareTo(Score(b)));
+            else _duelSide = Vector3.Dot(n, _duelSide) >= 0f ? n : -n;
 
-            float Score(PlayerIdentity p)
-            {
-                Vector3 to = TargetPoint(p.transform) - me;
-                return to.magnitude + Vector3.Angle(camFwd, TargetPoint(p.transform) - camPos) * 0.3f;
-            }
+            Vector3 fwd = -_duelSide;
+            float k = 1f - Mathf.Exp(-duelTurnSharpness * dt);
+            _yaw = Mathf.LerpAngle(_yaw, Mathf.Atan2(fwd.x, fwd.z) * Mathf.Rad2Deg, k);
+            _pitch = Mathf.Lerp(_pitch, duelPitch, k);
 
-            if (_candidates.Count == 0) { CurrentTarget = null; return; }
-            if (CurrentTarget == null) { CurrentTarget = _candidates[0]; return; }
-            int idx = _candidates.IndexOf(CurrentTarget);
-            if (idx < 0) CurrentTarget = _candidates[0];
-            else if (_candidates.Count == 1) CurrentTarget = null;
-            else CurrentTarget = _candidates[(idx + 1) % _candidates.Count];
-        }
-
-        public void ClearTarget() => CurrentTarget = null;
-
-        private void ValidateTarget()
-        {
-            if (CurrentTarget == null) return;
-            if (!CurrentTarget.isActiveAndEnabled || !PlayerIdentity.All.Contains(CurrentTarget) ||
-                Vector3.Distance(CurrentTarget.transform.position, _player.transform.position) > lockOnBreakRange)
-                CurrentTarget = null;
+            if (_cam == null) TryGetComponent(out _cam);
+            float tanV = Mathf.Tan(fieldOfView * 0.5f * Mathf.Deg2Rad);
+            float tanH = tanV * (_cam != null ? _cam.aspect : 16f / 9f);
+            float gap = new Vector3(theirs.x - mine.x, 0f, theirs.z - mine.z).magnitude;
+            float rise = Mathf.Abs(theirs.y - mine.y);
+            float need = Mathf.Max((gap * 0.5f + duelEdgeMargin) / tanH, (rise * 0.5f + 1.3f) / tanV);
+            desiredDistance = Mathf.Clamp(need, duelMinDistance, duelMaxDistance);
+            desiredPivot = Vector3.Lerp(mine, theirs, duelPivotShare) + Vector3.up * (pivotHeight - 1.3f);
         }
 
         private static Vector3 TargetPoint(Transform t)
         {
             var gfx = t.Find("Graphics");
             return (gfx != null ? gfx.position : t.position) + Vector3.up * 1.3f;
-        }
-
-        private void SetMarker(PlayerIdentity target)
-        {
-            if (target == null)
-            {
-                if (_marker != null) _marker.gameObject.SetActive(false);
-                return;
-            }
-            if (_marker == null)
-            {
-                var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                go.name = "LockOnMarker";
-                Destroy(go.GetComponent<Collider>());
-                var r = go.GetComponent<Renderer>();
-                var cfg = GameConfig.Load();
-                r.sharedMaterial = cfg.impactMaterial != null ? cfg.impactMaterial : cfg.auraMaterial;
-                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                r.receiveShadows = false;
-                go.transform.localScale = new Vector3(0.35f, 0.35f, 0.35f);
-                _marker = go.transform;
-            }
-            _marker.gameObject.SetActive(true);
-            var gfx = target.transform.Find("Graphics");
-            Vector3 top = (gfx != null ? gfx.position : target.transform.position) + Vector3.up * (3.1f + Mathf.Sin(Time.time * 4f) * 0.12f);
-            _marker.SetPositionAndRotation(top, Quaternion.Euler(45f, Time.time * 180f, 45f));
         }
     }
 }

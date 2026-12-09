@@ -251,10 +251,11 @@ namespace LightMMORPG.Player
 
         /// <summary>Owner-side: optional camera yaw provider (set by the third-person camera). Falls back to facing.</summary>
         public static System.Func<float> CameraYawProvider;
-        /// <summary>Owner-side: true while locked on (set by the camera); character then faces camera yaw.</summary>
-        public static System.Func<bool> LockedOnProvider;
-        /// <summary>Owner-side: where the locked-on opponent is (set by the camera), or null; movement then turns about them.</summary>
-        public static System.Func<Vector3?> LockTargetProvider;
+        /// <summary>
+        /// Owner-side: where the duel opponent is (set by the camera, duel plane D1), or null in free mode. In a duel the
+        /// character faces them and left / right on screen move towards / away along the line to them (<see cref="DuelAxisInput"/>).
+        /// </summary>
+        public static System.Func<Vector3?> DuelTargetProvider;
 
         private void Awake()
         {
@@ -307,11 +308,11 @@ namespace LightMMORPG.Player
         private ReplicateData BuildReplicateData()
         {
             if (!IsOwner) return IsServerStarted && !Owner.IsValid && ServerBotInput != null ? ServerBotInput() : default;
-            bool locked = LockedOnProvider != null && LockedOnProvider();
+            Vector3? duel = DuelTargetProvider != null ? DuelTargetProvider() : null;
             var rd = new ReplicateData
             {
                 CameraYaw = CameraYawProvider != null ? CameraYawProvider() : _yaw,
-                FaceAim = locked || Time.time < _faceAimUntil,
+                FaceAim = duel.HasValue || Time.time < _faceAimUntil,
                 Jump = _jumpQueued,
                 Dash = _dashQueued,
                 FlashStep = _flashQueued,
@@ -329,7 +330,7 @@ namespace LightMMORPG.Player
                 rd.Block = _input.Held(GameAction.Block);
                 rd.Charge = _input.Held(GameAction.Charge);
             }
-            if (locked) OrbitLockTarget(ref rd);
+            if (duel.HasValue) DuelAxisInput(ref rd, duel.Value);
             rd.Heavy = OwnerHeavyCharging;
             rd.Lunge = _lungeQueued;
             if (_lungeQueued.sqrMagnitude <= 1e-4f && _rushQueued.sqrMagnitude > 1e-4f)
@@ -351,26 +352,26 @@ namespace LightMMORPG.Player
         }
 
         /// <summary>
-        /// Owner, locked on: move relative to the exact bearing of the opponent (the camera only eases towards it), and turn
-        /// a sideways step towards them by half its arc, so walking or running sideways circles them at the same distance
-        /// instead of spiralling away.
+        /// Owner, in a duel (duel plane D1): the camera is side-on, so the stick's left / right is read on screen and becomes
+        /// towards / away along the line to the opponent (screen-relative: when the fighters cross over, right stays right).
+        /// Up / down don't move you (they are the low / rising modifiers; only Step goes into depth). The move is sent as
+        /// forward / back relative to the opponent's exact bearing, which the character faces, so the server needs no new rules.
         /// </summary>
-        private void OrbitLockTarget(ref ReplicateData rd)
+        private void DuelAxisInput(ref ReplicateData rd, Vector3 opponent)
         {
-            Vector3? target = LockTargetProvider != null ? LockTargetProvider() : null;
-            if (!target.HasValue) return;
-            Vector3 to = target.Value - transform.position;
+            float screenYaw = rd.CameraYaw;
+            float x = Mathf.Clamp(rd.Move.x, -1f, 1f);
+            rd.Move = new Vector2(x, 0f);
+            Vector3 to = opponent - transform.position;
             to.y = 0f;
-            float r = to.magnitude;
-            if (r < 1f) return;   // right on top of them: the bearing swings about, keep the camera's
+            if (to.magnitude < 0.6f)
+            {
+                rd.FaceAim = Time.time < _faceAimUntil;   // right on top of them: the bearing swings about, stay screen-relative
+                return;
+            }
             rd.CameraYaw = Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg;
-            Vector2 m = Vector2.ClampMagnitude(rd.Move, 1f);
-            float len = m.magnitude;
-            if (len < 0.05f) return;
-            float step = new Vector2(_moveVelocity.x, _moveVelocity.z).magnitude * (float)TimeManager.TickDelta;
-            float a = CombatMath.OrbitChordDegrees(step * m.x / len, r) * Mathf.Deg2Rad;
-            float c = Mathf.Cos(a), s = Mathf.Sin(a);
-            rd.Move = new Vector2(m.x * c - m.y * s, m.x * s + m.y * c);
+            Vector3 screenRight = Quaternion.Euler(0f, screenYaw, 0f) * Vector3.right;
+            rd.Move = new Vector2(0f, Vector3.Dot(screenRight, to) >= 0f ? x : -x);
         }
 
         public override void CreateReconcile()

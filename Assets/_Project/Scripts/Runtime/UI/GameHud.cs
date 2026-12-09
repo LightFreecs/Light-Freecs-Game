@@ -190,7 +190,7 @@ namespace LightMMORPG.UI
 
             // target
             var cam = ThirdPersonCamera.Instance;
-            PlayerStats target = cam != null && cam.CurrentTarget != null ? cam.CurrentTarget.GetComponent<PlayerStats>() : null;
+            PlayerStats target = cam != null ? cam.DuelOpponent : null;
             _targetRoot.gameObject.SetActive(target != null);
             if (target != null)
             {

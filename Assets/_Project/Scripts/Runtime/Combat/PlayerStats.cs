@@ -50,7 +50,7 @@ namespace LightMMORPG.Combat
     /// the aura reserve, guard recovery, Power Surge, KO → down →
     /// respawn and the KO/death score all run here. Name and palette live on <see cref="PlayerIdentity"/>.
     /// </summary>
-    public sealed class PlayerStats : NetworkBehaviour
+    public sealed partial class PlayerStats : NetworkBehaviour
     {
         public static readonly List<PlayerStats> All = new();
         /// <summary>
@@ -338,6 +338,7 @@ namespace LightMMORPG.Combat
         public override void OnStopServer()
         {
             if (TimeManager != null) TimeManager.OnTick -= ServerTick;
+            ServerDuelEnd();
         }
 
         private void OnHealthChanged(float prev, float next, bool asServer)
@@ -352,6 +353,7 @@ namespace LightMMORPG.Combat
         private void ServerTick()
         {
             float dt = (float)TimeManager.TickDelta;
+            ServerDuelTick();
             if (_health.IsKnockedOut)
             {
                 if (_health.Tick(dt)) ServerRespawn();
@@ -517,8 +519,10 @@ namespace LightMMORPG.Combat
                     RpcDodge(attacker != null ? attacker.NetworkObject : null, point);
                 }
                 Debug.Log("[Combat] " + DisplayName + " dodged " + (attacker != null ? attacker.DisplayName : "?") + "'s " + kind);
+                ServerDuelRefresh(attacker);
                 return false;
             }
+            ServerDuelLink(attacker);   // duel plane D1: a blow that lands or meets the guard links the pair 1v1
             if (TryParry(attacker, kind, point)) return false;   // Counter (overhaul T4): nothing lands, the attacker is staggered
             bool surging = attacker != null && attacker._surge.IsActive;
             float dmgBase = surging ? baseDamage * attacker._surgeDamageMultiplier / CombatConstants.SurgeDamageMultiplier : baseDamage;
@@ -616,6 +620,7 @@ namespace LightMMORPG.Combat
         private void ServerKnockout()
         {
             EndSurge();
+            ServerDuelEnd();
             Deaths.Value++;
             PlayerStats killer = _lastAttacker;
             if (killer != null && killer != this && killer.IsSpawned) killer.Kos.Value++;

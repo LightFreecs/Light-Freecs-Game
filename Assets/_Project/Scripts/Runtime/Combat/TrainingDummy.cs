@@ -141,7 +141,8 @@ namespace LightMMORPG.Combat
             else _calm += Time.deltaTime;
             _lastHealth = hp;
 
-            var target = NearestPlayer();
+            var target = _stats.DuelPartner;   // duel plane D1: the dummy duels whoever it's linked with, else the nearest
+            if (target == null || target.IsDown.Value) target = NearestPlayer();
             _rd = default;
             if (target != null) Face(target);
 

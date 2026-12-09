@@ -384,9 +384,11 @@ namespace LightMMORPG.Combat
         // ---------------- melee assist + sword skills (owner / all clients) ----------------
 
         /// <summary>
-        /// Owner: melee assist. Aims at the lock-on target, else the nearest standing fighter in front within reach, and
-        /// gives the dash that carries this fighter into striking range of it — anime fighters cross the gap with every blow.
-        /// With no one in reach: a short step along the camera aim. <paramref name="assisted"/> = a target was found.
+        /// Owner: melee assist. Aims at the duel opponent (duel plane D1), else the best standing fighter in the attack's
+        /// direction within reach (<see cref="AttackDirection"/>: the stick, else the camera), and gives the dash that carries
+        /// this fighter into striking range of it — anime fighters cross the gap with every blow. A blow sent at someone
+        /// predicts the duel with them at once. With no one in reach: a short step along the camera aim.
+        /// <paramref name="assisted"/> = a target was found.
         /// </summary>
         private Vector3 MeleeAim(float maxLunge, float idleStep, out Vector3 lunge, out bool assisted)
         {
@@ -396,6 +398,7 @@ namespace LightMMORPG.Combat
             assisted = target != null;
             if (assisted)
             {
+                _stats.OwnerPredictDuel(target);
                 Vector3 to = target.transform.position + Vector3.up * 1.3f - me;
                 if (!_motor.IsFlying) to.y = 0f;
                 float dist = to.magnitude;
@@ -413,14 +416,9 @@ namespace LightMMORPG.Combat
 
         private PlayerStats AssistTarget(Vector3 me, Vector3 aim, float range)
         {
-            var cam = ThirdPersonCamera.Instance;
-            if (cam != null && cam.CurrentTarget != null)
-            {
-                var locked = cam.CurrentTarget.GetComponent<PlayerStats>();
-                if (locked != null && !locked.IsDown.Value && (locked.transform.position + Vector3.up * 1.3f - me).magnitude <= range * 1.5f)
-                    return locked;
-            }
-            Vector3 flatAim = new Vector3(aim.x, 0f, aim.z).normalized;
+            var duel = _stats != null ? _stats.DuelOpponent : null;
+            if (duel != null && (duel.transform.position + Vector3.up * 1.3f - me).magnitude <= range * 1.5f) return duel;
+            Vector3 flatAim = AttackDirection(aim);
             PlayerStats best = null;
             float bestScore = float.MaxValue;
             foreach (var s in PlayerStats.All)
@@ -436,6 +434,23 @@ namespace LightMMORPG.Combat
                 if (score < bestScore) { bestScore = score; best = s; }
             }
             return best;
+        }
+
+        /// <summary>
+        /// Owner, free mode (duel plane D1): the direction an attack or rush looks for its target in: the stick's, read against the
+        /// camera, else the flat camera aim.
+        /// </summary>
+        private Vector3 AttackDirection(Vector3 aim)
+        {
+            Vector2 mv = _input != null ? _input.Move : Vector2.zero;
+            if (mv.sqrMagnitude > 0.04f)
+            {
+                var cam = ThirdPersonCamera.Instance;
+                float yaw = cam != null ? cam.Yaw : _motor.FacingYaw;
+                return (Quaternion.Euler(0f, yaw, 0f) * new Vector3(mv.x, 0f, mv.y)).normalized;
+            }
+            Vector3 flat = new Vector3(aim.x, 0f, aim.z);
+            return flat.sqrMagnitude > 1e-6f ? flat.normalized : _motor.Forward;
         }
 
         /// <summary>Owner, sword stance: the held pre-motion fires the skill it readied. False = not enough energy (plain heavy).</summary>

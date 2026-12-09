@@ -1426,3 +1426,10 @@ clothes, "should have clothes effect". Only the headless compile was checked (ow
 ### 2026-12-08 — Duel plane: always-side camera
 - Owner: in a fight the camera stays a true 90-degree side view at all times, following the player (2D anime fighter look); left/right only move forwards/back; sidestep = Step + up/down (owner's pick).
 - Free 3D roam and the axis freeze are gone: hold Step = side-walk circling, the camera turns with the duel axis; dodges and flanks come from moving off the old line + turn lag. 70-degree camera question closed.
+
+### 2026-12-08 — Duel plane D1: duel link + side camera
+- Lock-on removed (Tab cycle, cube marker, behind-the-back framing). PlayerStats.Duel.cs: server-owned DuelPartnerObject SyncVar, linked when a blow lands or is blocked (1v1, moves to the new fighter), ends on KO / >20 m for 2 s / 4 s idle and >8 m; owner predicts on its own attack or Rush (1 s).
+- ThirdPersonCamera: true side view in a duel (perpendicular to the axis, side kept from the start through crossovers, distance fits both fighters by FOV/aspect, no shoulder offset); free orbit otherwise.
+- PlayerMotor.DuelAxisInput: stick left/right on screen = towards/away, up/down ignored (low/rising modifiers later), faces the opponent; no server rule changes.
+- Melee assist + Rush: duel opponent first, else the stick's direction (camera fwd with no stick), Rush within 8 m. HUD target = duel opponent. Dummy duels its partner.
+- Tab / R3 / touch LOCK now do nothing until D2 makes them Step. Compile clean; awaiting owner play test.
