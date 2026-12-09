@@ -107,7 +107,7 @@ namespace LightMMORPG.Combat
             {
                 Vector3 kb = CombatMath.Knockback(_techAim, CombatConstants.SweepPush, CombatConstants.SweepLift);
                 MeleeHits(_techAim, CombatConstants.SweepDamage * mul, CombatConstants.SweepHitstun, kb, HitKind.Sweep, strike, 0f,
-                    _techSweep, _techFrom, groundedOnly: true);
+                    _techSweep, _techFrom, groundedOnly: true, move: _techMove);
             }
             else
             {
@@ -116,7 +116,7 @@ namespace LightMMORPG.Combat
                 Vector3 kb = flat * CombatConstants.SpikePush + Vector3.down * CombatConstants.SpikeSpeed;
                 // the hammer comes down: the strike reaches below the attacker too
                 MeleeHits(_techAim, CombatConstants.SpikeDamage * mul, CombatConstants.SpikeHitstun, kb, HitKind.Spike, strike, 0f,
-                    _techSweep + Vector3.down * (1.6f * DesignScale), _techFrom);
+                    _techSweep + Vector3.down * (1.6f * DesignScale), _techFrom, move: _techMove);
             }
         }
 

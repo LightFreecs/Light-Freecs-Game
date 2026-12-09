@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using LightMMORPG.Core;
 using UnityEngine;
 
 namespace LightMMORPG.Characters
@@ -131,6 +132,12 @@ namespace LightMMORPG.Characters
         /// sidestep; a linear one (false: straights, thrusts, the charged punch) is faster but a sidestep slips it.
         /// </summary>
         public bool Tracks;
+        /// <summary>
+        /// Targeted combat T1: where the blow goes (<see cref="HitZone.None"/> = read from where it lands) and which guard
+        /// stops it (Mid also covers a legs / crown zone: <see cref="HitZones.ResolveHeight"/> takes theirs).
+        /// </summary>
+        public HitZone Zone;
+        public AttackHeight Height;
         public AttackKey[] Keys;
 
         public static float Ease(KeyEase e, float u) => e switch
@@ -909,7 +916,7 @@ namespace LightMMORPG.Characters
 
             var sweep = new AttackMove
             {
-                Name = "Sweep kick", Limb = StrikeLimb.FootR, Hit = 0.38f, Streak = new Vector2(0.28f, 0.48f), Length = 0.84f, Big = true,
+                Name = "Sweep kick", Zone = HitZone.Legs, Height = AttackHeight.Low, Limb = StrikeLimb.FootR, Hit = 0.38f, Streak = new Vector2(0.28f, 0.48f), Length = 0.84f, Big = true,
                 Keys = new[]
                 {
                     K(0f, KeyEase.Smooth, new AttackPose
@@ -971,7 +978,7 @@ namespace LightMMORPG.Characters
 
             var swordSweep = new AttackMove
             {
-                Name = "Sweeping slash", Limb = StrikeLimb.HandR, Hit = 0.38f, Streak = new Vector2(0.3f, 0.5f), Length = 0.86f, Big = true,
+                Name = "Sweeping slash", Zone = HitZone.Legs, Height = AttackHeight.Low, Limb = StrikeLimb.HandR, Hit = 0.38f, Streak = new Vector2(0.3f, 0.5f), Length = 0.86f, Big = true,
                 Keys = new[]
                 {
                     K(0f, KeyEase.Smooth, new AttackPose
@@ -1028,7 +1035,7 @@ namespace LightMMORPG.Characters
 
             var spike = new AttackMove
             {
-                Name = "Axe-handle spike", Limb = StrikeLimb.HandR, Hit = 0.18f, Streak = new Vector2(0.12f, 0.28f), Length = 0.56f, Big = true,
+                Name = "Axe-handle spike", Zone = HitZone.Crown, Height = AttackHeight.Overhead, Limb = StrikeLimb.HandR, Hit = 0.18f, Streak = new Vector2(0.12f, 0.28f), Length = 0.56f, Big = true,
                 Keys = new[]
                 {
                     K(0f, KeyEase.Smooth, new AttackPose
@@ -1071,7 +1078,7 @@ namespace LightMMORPG.Characters
 
             var swordSpike = new AttackMove
             {
-                Name = "Downward cleave", Limb = StrikeLimb.HandR, Hit = 0.18f, Streak = new Vector2(0.12f, 0.28f), Length = 0.56f, Big = true,
+                Name = "Downward cleave", Zone = HitZone.Crown, Height = AttackHeight.Overhead, Limb = StrikeLimb.HandR, Hit = 0.18f, Streak = new Vector2(0.12f, 0.28f), Length = 0.56f, Big = true,
                 Keys = new[]
                 {
                     K(0f, KeyEase.Smooth, new AttackPose
@@ -2007,7 +2014,7 @@ namespace LightMMORPG.Characters
 
             var left = new AttackMove
             {
-                Name = "Left straight", Limb = StrikeLimb.HandL, Hit = 0.07f, Streak = new Vector2(0.025f, 0.11f), Length = 0.28f,
+                Name = "Left straight", Zone = HitZone.CheekR, Limb = StrikeLimb.HandL, Hit = 0.07f, Streak = new Vector2(0.025f, 0.11f), Length = 0.28f,
                 Keys = new[]
                 {
                     K(0f, KeyEase.Smooth, P()),
@@ -2029,7 +2036,7 @@ namespace LightMMORPG.Characters
             };
             var right = new AttackMove
             {
-                Name = "Right straight", Limb = StrikeLimb.HandR, Hit = 0.07f, Streak = new Vector2(0.025f, 0.11f), Length = 0.28f,
+                Name = "Right straight", Zone = HitZone.CheekL, Limb = StrikeLimb.HandR, Hit = 0.07f, Streak = new Vector2(0.025f, 0.11f), Length = 0.28f,
                 Keys = new[]
                 {
                     K(0f, KeyEase.Smooth, P()),
@@ -2051,7 +2058,7 @@ namespace LightMMORPG.Characters
             };
             var body = new AttackMove
             {
-                Name = "Left body blow", Limb = StrikeLimb.HandL, Hit = 0.08f, Streak = new Vector2(0.03f, 0.12f), Length = 0.30f,
+                Name = "Left body blow", Zone = HitZone.Stomach, Limb = StrikeLimb.HandL, Hit = 0.08f, Streak = new Vector2(0.03f, 0.12f), Length = 0.30f,
                 Keys = new[]
                 {
                     K(0f, KeyEase.Smooth, P()),
@@ -2075,7 +2082,7 @@ namespace LightMMORPG.Characters
             };
             var power = new AttackMove
             {
-                Name = "Right power straight", Limb = StrikeLimb.HandR, Hit = 0.10f, Streak = new Vector2(0.04f, 0.14f), Length = 0.40f, Big = true,
+                Name = "Right power straight", Zone = HitZone.Chin, Limb = StrikeLimb.HandR, Hit = 0.10f, Streak = new Vector2(0.04f, 0.14f), Length = 0.40f, Big = true,
                 Keys = new[]
                 {
                     K(0f, KeyEase.Smooth, P()),
@@ -2189,7 +2196,7 @@ namespace LightMMORPG.Characters
                 },
                 Swing = new AttackMove
                 {
-                    Name = "Charged punch", Limb = StrikeLimb.HandR, Hit = 0.10f, Streak = new Vector2(0.03f, 0.20f), Length = 1.02f, Big = true,
+                    Name = "Charged punch", Zone = HitZone.Stomach, Limb = StrikeLimb.HandR, Hit = 0.10f, Streak = new Vector2(0.03f, 0.20f), Length = 1.02f, Big = true,
                     Keys = new[]
                     {
                         K(0f, KeyEase.Smooth, cock),

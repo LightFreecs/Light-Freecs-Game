@@ -30,6 +30,32 @@ namespace LightMMORPG.VFX
             PlayerStats.OnArmor += OnArmor;
             PlayerStats.OnStyleChanged += OnStyleChanged;
             PlayerStats.OnAngleHit += OnAngleHit;
+            PlayerStats.OnZoneHit += OnZoneHit;
+            PlayerStats.OnDuck += OnDuck;
+        }
+
+        private static readonly Color LowGlow = new(0.5f, 0.85f, 1f), OverheadGlow = new(1f, 0.8f, 0.35f), DuckGlow = new(0.7f, 1f, 0.7f);
+
+        /// <summary>
+        /// Targeted combat T1: a blow that beat the guard by its height (a low under a standing guard, an overhead over a down
+        /// guard): a callout for both, so the mixup reads while the zone reactions are still the old flinches.
+        /// </summary>
+        private static void OnZoneHit(PlayerStats victim, PlayerStats attacker, Vector3 point, HitZone zone, AttackHeight height, bool wrongGuard)
+        {
+            if (Headless || !wrongGuard) return;
+            bool low = height == AttackHeight.Low;
+            string text = low ? "Low" : height == AttackHeight.Overhead ? "Overhead" : null;
+            if (text == null) return;
+            if ((attacker != null && attacker.IsOwner) || (victim != null && victim.IsOwner))
+                AnimeScreenFx.Callout(text, low ? LowGlow : OverheadGlow);
+        }
+
+        /// <summary>Targeted combat T1: a head strike passed over a crouch: the croucher sees "Duck", the attacker "Whiff".</summary>
+        private static void OnDuck(PlayerStats croucher, PlayerStats attacker, Vector3 point)
+        {
+            if (Headless || croucher == null) return;
+            if (croucher.IsOwner) AnimeScreenFx.Callout("Duck", DuckGlow);
+            else if (attacker != null && attacker.IsOwner) AnimeScreenFx.Callout("Whiff", DuckGlow);
         }
 
         private static readonly Color FlankGlow = new(1f, 0.7f, 0.35f), BackGlow = new(1f, 0.35f, 0.3f);

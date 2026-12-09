@@ -40,6 +40,11 @@ namespace LightMMORPG.Player
             /// <summary>Step held + up / down in a duel: side-walking round the opponent (no guard; turns at once).</summary>
             public bool SideWalk;
             /// <summary>
+            /// Targeted combat T1: crouching (in a duel: stick down, no Step). Stops walking; head strikes pass over; with Block
+            /// held it is the down guard.
+            /// </summary>
+            public bool Crouch;
+            /// <summary>
             /// In a duel: face <see cref="FaceYaw"/>, the bearing to the partner <see cref="CombatConstants.DuelTurnLag"/> ago (the
             /// turn lag), instead of <see cref="CameraYaw"/>; stepping or side-walking faces <see cref="CameraYaw"/> at once.
             /// </summary>
@@ -140,6 +145,10 @@ namespace LightMMORPG.Player
         public Vector3 SidestepVelocity => _stepTimer > 0f ? _stepVelocity : Vector3.zero;
         /// <summary>Step held + up / down in a duel: circling the opponent, guard down.</summary>
         public bool IsSideWalking { get; private set; }
+        /// <summary>Targeted combat T1: crouching on the ground (replicated input): standing still, head strikes pass over.</summary>
+        public bool IsCrouching { get; private set; }
+        /// <summary>Targeted combat T1: the guard held now (Block while crouching = the down guard).</summary>
+        public GuardHeight Guard => HitZones.Guard(IsBlocking, IsCrouching);
         /// <summary>Server: a tapped Step started (PlayerStats takes its energy).</summary>
         public event System.Action ServerSidestepped;
         /// <summary>Frozen by a blow's hit-stop: the knockback starts once it is over.</summary>
@@ -411,6 +420,8 @@ namespace LightMMORPG.Player
             float x = Mathf.Clamp(rd.Move.x, -1f, 1f);
             float y = rd.Move.y;
             rd.Move = new Vector2(x, 0f);
+            // targeted combat T1: stick down without Step crouches (with Block: the down guard)
+            rd.Crouch = y < -CombatConstants.CrouchStick && !rd.Step && !(_input != null && _input.Held(GameAction.Step));
             Vector3 to = opponent - transform.position;
             to.y = 0f;
             float r = to.magnitude;
@@ -439,7 +450,7 @@ namespace LightMMORPG.Player
             {
                 // holding Step: run sideways round them (bent along the chord so the gap holds), left / right still towards / away
                 rd.SideWalk = true;
-                rd.Block = false;
+                rd.Block = rd.Crouch = false;
                 rd.Sprint = true;
                 float speed = _config.runSpeed * SpeedScale;
                 float chord = Mathf.Abs(CombatMath.OrbitChordDegrees(speed * (float)TimeManager.TickDelta, r)) * Mathf.Deg2Rad;
@@ -604,7 +615,7 @@ namespace LightMMORPG.Player
             {
                 rd.Move = Vector2.zero;
                 rd.Jump = rd.Dash = rd.FlashStep = rd.ToggleFlight = rd.Rush = rd.Step = rd.SideWalk = false;
-                rd.Sprint = rd.FlyUp = rd.FlyDown = rd.Block = rd.Charge = rd.Heavy = false;
+                rd.Sprint = rd.FlyUp = rd.FlyDown = rd.Block = rd.Charge = rd.Heavy = rd.Crouch = false;
                 rd.Lunge = Vector3.zero;
                 _dashTimer = 0f;
                 _stepTimer = 0f;
@@ -646,9 +657,10 @@ namespace LightMMORPG.Player
             bool grounded = _cc.isGrounded;
             IsSideWalking = rd.SideWalk;
             IsBlocking = rd.Block && !rd.SideWalk;   // side-walking: no guard
+            IsCrouching = rd.Crouch && grounded && !_flying && !rd.SideWalk;   // targeted T1
             IsCharging = rd.Charge && !IsBlocking;
             IsChargingHeavy = rd.Heavy && !IsBlocking && !IsCharging;
-            IsSprinting = rd.Sprint && !IsBlocking && !IsCharging && !IsChargingHeavy && rd.Move.sqrMagnitude > 0.01f;
+            IsSprinting = rd.Sprint && !IsBlocking && !IsCrouching && !IsCharging && !IsChargingHeavy && rd.Move.sqrMagnitude > 0.01f;
 
             if (rd.ToggleFlight && !IsCharging)
             {
@@ -664,7 +676,7 @@ namespace LightMMORPG.Player
             speed *= SpeedScale;
             if (IsBlocking) speed *= _config.blockMoveMultiplier;
             if (IsChargingHeavy) speed *= _config.heavyChargeMoveMultiplier;   // planted for the big swing: a slow shuffle
-            if (IsCharging) speed = 0f;
+            if (IsCharging || IsCrouching) speed = 0f;   // crouching holds its spot
 
             Vector3 moveDir = wish.sqrMagnitude > 0.0001f ? wish.normalized : Forward;
 

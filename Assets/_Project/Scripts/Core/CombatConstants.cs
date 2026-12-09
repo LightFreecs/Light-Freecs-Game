@@ -86,6 +86,12 @@ namespace LightMMORPG.Core
         public const float GuardBreakStun = 1.0f;
         /// <summary>Hit reactions (overhaul T2): a blow landing this high on the body (share of its height) or higher flinches the head; lower folds the body.</summary>
         public const float FlinchHighFrom = 0.62f;
+        /// <summary>Targeted combat T1: a blow whose move names no zone is a head (cheek) hit from this share of the body's height up.</summary>
+        public const float HeadZoneFrom = 0.78f;
+        /// <summary>Targeted combat T1: ... and a legs hit below this share (between the two: the stomach).</summary>
+        public const float LegsZoneBelow = 0.42f;
+        /// <summary>Targeted combat T1: how far down the stick goes (0..1) before a fighter in a duel crouches.</summary>
+        public const float CrouchStick = 0.5f;
         /// <summary>Prototype value (not in spec): guard refill rate while not blocking.</summary>
         public const float GuardRecoverPerSecond = 20f;
 

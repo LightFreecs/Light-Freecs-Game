@@ -24,7 +24,12 @@ namespace LightMMORPG.Combat
     public sealed class TrainingDummy : MonoBehaviour
     {
         /// <summary>Straights / Hooks (duel plane D3): walks into reach and throws only linear blows (straights) or only tracking ones (the sweep), to practise the dodge triangle.</summary>
-        public enum Behaviour { Spar, Stand, Block, Straights, Hooks }
+        /// <summary>
+        /// Targeted combat T1: <see cref="DownGuard"/> holds the low guard (lows blocked, overheads land), <see cref="Crouch"/>
+        /// crouches without guarding (head strikes pass over), <see cref="GuardMix"/> switches between the standing and the down
+        /// guard every second or so, to practise reading and mixing high / low.
+        /// </summary>
+        public enum Behaviour { Spar, Stand, Block, DownGuard, Crouch, GuardMix, Straights, Hooks }
 
         /// <summary>The dummy of the running training session (server / host only), else null.</summary>
         public static TrainingDummy Instance { get; private set; }
@@ -40,6 +45,9 @@ namespace LightMMORPG.Combat
         {
             Behaviour.Spar => "Dummy: Sparring",
             Behaviour.Block => "Dummy: Blocking",
+            Behaviour.DownGuard => "Dummy: Down guard",
+            Behaviour.Crouch => "Dummy: Crouching",
+            Behaviour.GuardMix => "Dummy: Switches guard",
             Behaviour.Straights => "Dummy: Throws straights",
             Behaviour.Hooks => "Dummy: Throws hooks",
             _ => "Dummy: Standing",
@@ -59,12 +67,18 @@ namespace LightMMORPG.Combat
             _stats.ServerSetStyle(FightingStyles.Next(Style), force: true);
         }
 
-        /// <summary>Next mode for the pause menu toggle: Sparring → Standing → Blocking → Straights → Hooks → Sparring.</summary>
+        /// <summary>
+        /// Next mode for the pause menu toggle: Sparring → Standing → Blocking → Down guard → Crouching → Switches guard →
+        /// Straights → Hooks → Sparring.
+        /// </summary>
         public void CycleMode() => Mode = Mode switch
         {
             Behaviour.Spar => Behaviour.Stand,
             Behaviour.Stand => Behaviour.Block,
-            Behaviour.Block => Behaviour.Straights,
+            Behaviour.Block => Behaviour.DownGuard,
+            Behaviour.DownGuard => Behaviour.Crouch,
+            Behaviour.Crouch => Behaviour.GuardMix,
+            Behaviour.GuardMix => Behaviour.Straights,
             Behaviour.Straights => Behaviour.Hooks,
             _ => Behaviour.Spar,
         };
@@ -168,14 +182,29 @@ namespace LightMMORPG.Combat
 
             if (Mode == Behaviour.Spar) Spar(target, hurt);
             else if (Mode == Behaviour.Straights || Mode == Behaviour.Hooks) { CancelHeavy(); Drill(target, Mode == Behaviour.Hooks); }
-            else { CancelHeavy(); _rd.Block = Mode == Behaviour.Block; }
+            else { CancelHeavy(); HoldGuard(); }
 
             if (_calm >= RecoverAfter && hp < _stats.MaxHealth - 0.01f && !InFight(target)) _stats.ServerRestore();
             Vector3 off = transform.position - _home;
             off.y = 0f;
-            float leash = Mode == Behaviour.Stand || Mode == Behaviour.Block ? WanderLimit : SparLeash;
+            float leash = Mode == Behaviour.Spar || Mode == Behaviour.Straights || Mode == Behaviour.Hooks ? SparLeash : WanderLimit;
             if (off.sqrMagnitude > leash * leash && !_motor.IsStunned) _motor.ServerTeleport(_home);
         }
+
+        /// <summary>The standing modes' guard (targeted combat T1): none, standing, down, a bare crouch, or switching.</summary>
+        private void HoldGuard()
+        {
+            if (Mode == Behaviour.GuardMix && Time.time >= _mixSwitchAt)
+            {
+                _mixLow = !_mixLow;
+                _mixSwitchAt = Time.time + Random.Range(0.7f, 1.6f);
+            }
+            _rd.Block = Mode == Behaviour.Block || Mode == Behaviour.DownGuard || Mode == Behaviour.GuardMix;
+            _rd.Crouch = Mode == Behaviour.DownGuard || Mode == Behaviour.Crouch || (Mode == Behaviour.GuardMix && _mixLow);
+        }
+
+        private float _mixSwitchAt;
+        private bool _mixLow;
 
         private void Face(PlayerStats target)
         {

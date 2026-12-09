@@ -97,7 +97,7 @@ namespace LightMMORPG.Combat
                     ? CombatMath.Knockback(h.Aim, CombatMath.FinisherKnockbackSpeed, CombatMath.FinisherLift)
                     : CombatMath.Knockback(h.Aim, CombatMath.LightKnockbackSpeed, 0f);
                 float stun = h.Finisher ? _config.heavyHitstun : _config.lightHitstun;
-                MeleeHits(h.Aim, h.Damage, stun, kb, kind, StrikePoint(h.Aim, h.Index), 0f, h.Sweep, h.From, tracks: Moveset.Move(h.Index).Tracks);
+                MeleeHits(h.Aim, h.Damage, stun, kb, kind, StrikePoint(h.Aim, h.Index), 0f, h.Sweep, h.From, move: Moveset.Move(h.Index));
             }
         }
 

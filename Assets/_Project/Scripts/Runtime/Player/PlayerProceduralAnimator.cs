@@ -1326,7 +1326,9 @@ namespace LightMMORPG.Player
             float stepBob = _proc != null ? 0f : Mathf.Abs(Mathf.Sin(_phase)) * 0.12f;
             float bob = Mathf.Lerp(Mathf.Sin(_phase) * 0.04f, stepBob, _proc != null ? _locoW : speed01 * (1f - _flightBlend));
             bob = Mathf.Lerp(bob, Mathf.Sin(Time.time * 2f) * 0.15f + 0.2f, _flightBlend);
-            float crouch = blocking ? -0.12f : 0f;
+            // targeted combat T1: a crouch borrows the guard's dip and squash until its keyed pose (targeted T4, Blender)
+            bool crouching = _motor != null && _motor.IsCrouching && !flying;
+            float crouch = blocking || crouching ? -0.12f : 0f;
 
             Vector3 offset = new Vector3(0f, bob + crouch, _lunge * 0.35f);
             if (charging) offset += new Vector3(Mathf.Sin(Time.time * 61f), 0f, Mathf.Cos(Time.time * 53f)) * 0.025f;
@@ -1335,7 +1337,7 @@ namespace LightMMORPG.Player
             // Dash stretch: longer along travel, thinner across. Block squashes slightly.
             float s = _stretch;
             Vector3 scale = new Vector3(1f - 0.25f * s, 1f - 0.12f * s, 1f + 0.6f * s);
-            if (blocking) scale = Vector3.Scale(scale, new Vector3(1.05f, 0.92f, 1.05f));
+            if (blocking || crouching) scale = Vector3.Scale(scale, new Vector3(1.05f, 0.92f, 1.05f));
 
             AnimateLimbs(dt);
 

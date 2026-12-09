@@ -1471,3 +1471,11 @@ clothes, "should have clothes effect". Only the headless compile was checked (ow
 ### 2026-12-08 — Charged punch: shoulder no longer drops in the follow-through
 - Owner: in some attacks a shoulder sinks below the chest. Measured every move in Blender: in the chest's frame the shoulder cap never sinks more than ~2-4 cm (same as the guard), so it is not skinning; the charged punch's held follow-through rolled the chest 20-22 deg, tilting the shoulder line 27 deg (next worst move 11 deg).
 - TorsoRoll keyed down in Blender (c.Torso): 0.16 s 12->6, 0.24 s 22->9, held 0.52 s 20->8 (the drop key follows, 10->4); tilt now 15.5 deg. quality unchanged (the existing REACH/SLIDE lines), check OK. Awaiting the owner's in-game look.
+
+### 2026-12-08 — 2026-12-08 Targeted combat T1: zones, heights, down guard, crouch
+- Owner: the stick picks the zone (up = head string, neutral = body, down = legs; Up + Heavy = slow overhead hammer) and stick down crouches; plan updated (TARGETED_COMBAT_PLAN.md: Aiming with the stick, Crouch).
+- Core/HitZones.cs: HitZone / AttackHeight / GuardHeight + rules. Mid blocked by both guards, Low only by the down guard, Overhead only standing, Back by nothing. Head zones whiff over a crouch.
+- AttackMove.Zone/Height on the Rush combo, charged punch, sweeps, spikes; others read the zone from the landing point. Jump-in melee on a grounded fighter = overhead (crown).
+- PlayerMotor: ReplicateData.Crouch, IsCrouching, Guard; in a duel stick down (no Step) crouches and stands still, + Block = down guard. Crouch borrows the guard's dip (keyed pose in T4).
+- PlayerStats.ServerApplyHit resolves zone + height, height-aware block and parry, wrong-guard / duck feedback (CombatFx callouts Low / Overhead / Duck / Whiff), zone byte in RpcHitFeedback (OnZoneHit, LastHitZone); PickReaction uses the zone.
+- TrainingDummy modes: Down guard, Crouching, Switches guard. Compile check clean; not played. Next: T2 input (stick zones, crouch bind out of a duel).

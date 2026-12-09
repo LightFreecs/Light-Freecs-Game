@@ -72,6 +72,16 @@ namespace LightMMORPG.Combat
         /// flank (double guard cost, the victim turned round) or from behind (unblockable, longer stun).
         /// </summary>
         public static event Action<PlayerStats, PlayerStats, Vector3, HitAngle, bool> OnAngleHit;
+        /// <summary>
+        /// Client side, every machine (targeted combat T1): (victim, attacker or null, point, zone, height, wrong guard): where a
+        /// melee blow landed and which guard it beat. Wrong guard = the victim was guarding, but at the other height (a low
+        /// under a standing guard, an overhead over a down guard). Raised right after <see cref="OnHitFeedback"/>.
+        /// </summary>
+        public static event Action<PlayerStats, PlayerStats, Vector3, HitZone, AttackHeight, bool> OnZoneHit;
+        /// <summary>Client side, every machine (targeted combat T1): (croucher, attacker or null, point): a head strike passed over a crouch.</summary>
+        public static event Action<PlayerStats, PlayerStats, Vector3> OnDuck;
+        /// <summary>Every machine (targeted combat T1): the zone of the last blow that landed on this fighter (from the hit message).</summary>
+        public HitZone LastHitZone { get; private set; }
         /// <summary>Client side, every machine: (armored fighter, attacker or null, point): a Breaker's wind-up soaked a light blow.</summary>
         public static event Action<PlayerStats, PlayerStats, Vector3> OnArmor;
         /// <summary>Client side, every machine: (fighter, previous style, new style).</summary>
@@ -545,7 +555,7 @@ namespace LightMMORPG.Combat
         /// </summary>
         [Server]
         public bool ServerApplyHit(PlayerStats attacker, float baseDamage, float hitstun, Vector3 knockback, Vector3 point, HitKind kind, float impact = 0f,
-                                   bool tracks = false)
+                                   bool tracks = false, HitZone moveZone = HitZone.None, AttackHeight moveHeight = AttackHeight.Mid)
         {
             impact = Mathf.Clamp01(impact);
             if (_health.IsKnockedOut) return false;
@@ -562,12 +572,28 @@ namespace LightMMORPG.Combat
                 ServerDuelRefresh(attacker);
                 return false;
             }
-            ServerDuelLink(attacker);   // duel plane D1: a blow that lands or meets the guard links the pair 1v1
             // duel plane D4: the side it came from. Front: normal; flank: double guard cost and the victim is turned round;
             // back: no guard, no parry, a longer stun (the free follow-up)
             Vector3 towards = BlowSource(attacker, knockback, kind);
             HitAngle angle = Motor != null ? CombatMath.BlowAngle(Motor.FacingYaw, towards) : HitAngle.Front;
-            if (angle != HitAngle.Back && TryParry(attacker, kind, point)) return false;   // Counter (overhaul T4): nothing lands, the attacker is staggered
+            // targeted combat T1: the zone (where it lands: the reaction) and the height (which guard stops it)
+            bool melee = HitKinds.IsMelee(kind);
+            HitZone zone = ResolveZone(attacker, melee, moveZone, angle, point, out bool fromAir);
+            AttackHeight height = melee ? HitZones.ResolveHeight(fromAir ? AttackHeight.Overhead : moveHeight, zone, angle)
+                                        : angle == HitAngle.Back ? AttackHeight.Back : AttackHeight.Mid;
+            bool crouching = Motor != null && Motor.IsCrouching;
+            if (melee && attacker != this && HitZones.WhiffsOverCrouch(zone, crouching))
+            {
+                // a head strike over a crouch: nothing lands, nothing is blocked, the attacker's recovery is open
+                RpcDuck(attacker != null ? attacker.NetworkObject : null, point);
+                Debug.Log("[Combat] " + DisplayName + " ducked under " + (attacker != null ? attacker.DisplayName : "?") + "'s " + kind + " (" + zone + ")");
+                return false;
+            }
+            ServerDuelLink(attacker);   // duel plane D1: a blow that lands or meets the guard links the pair 1v1
+            GuardHeight guard = Motor != null && !_guard.IsBroken && angle != HitAngle.Back ? Motor.Guard : GuardHeight.None;
+            bool guardMatches = HitZones.Blocks(guard, height);
+            bool wrongGuard = guard != GuardHeight.None && !guardMatches;   // a low under a standing guard, an overhead over a down one
+            if (guardMatches && TryParry(attacker, kind, point)) return false;   // Counter (overhaul T4): nothing lands, the attacker is staggered
             bool surging = attacker != null && attacker._surge.IsActive;
             float dmgBase = surging ? baseDamage * attacker._surgeDamageMultiplier / CombatConstants.SurgeDamageMultiplier : baseDamage;
             // stat builds: attacker's Power, this player's Defense (both exactly 1 without points)
@@ -577,7 +603,7 @@ namespace LightMMORPG.Combat
             if (attacker != null) dmgBase *= attacker._aura.StrengthMultiplier;
             dmgBase *= _aura.DamageTakenMultiplier;
             // a counter hit (the attacker parried a moment ago): the next fist / foot / blade blow hits x1.5
-            bool blocking = Motor != null && Motor.IsBlocking && !_guard.IsBroken && angle != HitAngle.Back;
+            bool blocking = guardMatches;
             if (angle == HitAngle.Back) hitstun *= CombatConstants.BackHitstunMultiplier;
             bool counterHit = attacker != null && attacker != this && HitKinds.IsMelee(kind) && attacker.ServerCounterReady;
             if (counterHit) { dmgBase *= FightingStyles.CounterHitMultiplier; attacker._counterUntil = -10.0; }
@@ -606,7 +632,7 @@ namespace LightMMORPG.Combat
                 PushAll();
                 Debug.Log("[Combat] " + DisplayName + " ARMOR soaked " + (attacker != null ? attacker.DisplayName : "?") + "'s " + kind
                           + " dmg=" + soaked.ToString("F0", CultureInfo.InvariantCulture));
-                RpcHitFeedback(attacker != null ? attacker.NetworkObject : null, point, soaked, (byte)(1 << 7), (byte)kind, 0, 0);
+                RpcHitFeedback(attacker != null ? attacker.NetworkObject : null, point, soaked, (byte)(1 << 7), (byte)kind, 0, 0, 0);
                 if (koA) ServerKnockout();
                 return true;
             }
@@ -650,14 +676,38 @@ namespace LightMMORPG.Combat
                       (kind == HitKind.Heavy ? " charge=" + impact.ToString("F2", CultureInfo.InvariantCulture) : "") +
                       " dmg=" + r.HealthDamage.ToString("F0", CultureInfo.InvariantCulture) + (blocking ? " (blocked)" : "") +
                       (angle != HitAngle.Front ? " from the " + (angle == HitAngle.Back ? "BACK" : "FLANK") : "") +
+                      (melee ? " zone=" + zone + " " + height : "") + (wrongGuard ? " WRONG GUARD (" + guard + ")" : "") +
                       (guardBroke ? " GUARD BREAK" : "") + " hp=" + _health.Current.ToString("F0", CultureInfo.InvariantCulture));
 
-            byte flags = (byte)((blocking ? 1 : 0) | (guardBroke ? 2 : 0) | ((int)PickReaction(kind, point, blocking, guardBroke, spiked, sweptThrough) << 2)
+            byte flags = (byte)((blocking ? 1 : 0) | (guardBroke ? 2 : 0) | ((int)PickReaction(kind, zone, point, blocking, guardBroke, spiked, sweptThrough) << 2)
                                 | (counterHit ? 1 << 6 : 0));
-            RpcHitFeedback(attacker != null ? attacker.NetworkObject : null, point, r.HealthDamage, flags, (byte)kind, (byte)Mathf.RoundToInt(impact * 255f), (byte)angle);
+            RpcHitFeedback(attacker != null ? attacker.NetworkObject : null, point, r.HealthDamage, flags, (byte)kind, (byte)Mathf.RoundToInt(impact * 255f), (byte)angle,
+                           PackZone(melee ? zone : HitZone.None, height, wrongGuard));
             if (ko) ServerKnockout();
             return true;
         }
+
+        /// <summary>
+        /// Targeted combat T1: where a blow lands. From behind: the back; a move that names its zone: that one; else read from
+        /// the landing point (how high on the body, which side). A melee blow thrown from a jump (not flying) at a fighter on
+        /// the ground is an overhead (<paramref name="fromAir"/>); a head strike from there comes down on the crown.
+        /// </summary>
+        private HitZone ResolveZone(PlayerStats attacker, bool melee, HitZone moveZone, HitAngle angle, Vector3 point, out bool fromAir)
+        {
+            var am = attacker != null && attacker != this ? attacker.Motor : null;
+            fromAir = melee && am != null && !am.IsGrounded && !am.IsFlying && Motor != null && Motor.IsGrounded;
+            var col = Motor != null ? Motor.GetComponent<Collider>() : null;
+            Bounds b = col != null ? col.bounds : new Bounds(transform.position + Vector3.up * 1.15f, new Vector3(1f, 2.3f, 1f));
+            float h = (point.y - b.min.y) / Mathf.Max(0.5f, b.size.y);
+            float side = HitZones.SideOf(point - b.center, Motor != null ? Motor.FacingYaw : transform.eulerAngles.y);
+            HitZone zone = HitZones.ResolveZone(moveZone, angle, h, side);
+            if (fromAir && (HitZones.IsHead(zone) || zone == HitZone.None)) zone = HitZone.Crown;
+            return zone;
+        }
+
+        /// <summary>The hit message's zone byte: zone in bits 0-3, height in bits 4-5, wrong guard in bit 6.</summary>
+        private static byte PackZone(HitZone zone, AttackHeight height, bool wrongGuard) =>
+            (byte)(((int)zone & 15) | (((int)height & 3) << 4) | (wrongGuard ? 1 << 6 : 0));
 
         /// <summary>
         /// Duel plane D4: from this fighter towards where a blow came from. A body blow comes from the attacker; a blast or beam
@@ -678,12 +728,14 @@ namespace LightMMORPG.Combat
         /// victim out (blocked only by a Breaker's, overhaul T4; the knockdown follows the landing), so does a spike that slams an airborne
         /// fighter down.
         /// </summary>
-        private HitReaction PickReaction(HitKind kind, Vector3 point, bool blocked, bool guardBroke, bool spiked, bool sweptThrough)
+        private HitReaction PickReaction(HitKind kind, HitZone zone, Vector3 point, bool blocked, bool guardBroke, bool spiked, bool sweptThrough)
         {
             if ((kind == HitKind.Sweep && (!blocked || sweptThrough)) || spiked) return HitReaction.SpinOut;
             if (guardBroke) return HitReaction.Stagger;
             if (blocked) return HitReaction.None;
             if (kind == HitKind.Heavy) return HitReaction.Launched;
+            // targeted combat T1: a known zone picks the flinch (its own reactions are keyed in targeted T4)
+            if (zone != HitZone.None && zone != HitZone.Back) return HitZones.FlinchesHigh(zone) ? HitReaction.FlinchHigh : HitReaction.FlinchBody;
             var col = Motor != null ? Motor.GetComponent<Collider>() : null;
             Bounds b = col != null ? col.bounds : new Bounds(transform.position + Vector3.up * 1.15f, new Vector3(1f, 2.3f, 1f));
             float h = (point.y - b.min.y) / Mathf.Max(0.5f, b.size.y);
@@ -730,13 +782,16 @@ namespace LightMMORPG.Combat
         // ---------------- observers ----------------
 
         [ObserversRpc]
-        private void RpcHitFeedback(NetworkObject attacker, Vector3 point, float damage, byte flags, byte kind, byte impact, byte angle)
+        private void RpcHitFeedback(NetworkObject attacker, Vector3 point, float damage, byte flags, byte kind, byte impact, byte angle, byte zone)
         {
             PlayerStats a = attacker != null ? attacker.GetComponent<PlayerStats>() : null;
             if ((flags & (1 << 7)) != 0) { OnArmor?.Invoke(this, a, point); return; }   // soaked by a Breaker's armor: no reaction
+            var z = (HitZone)(zone & 15);
+            if (z != HitZone.None) LastHitZone = z;
             OnHitFeedback?.Invoke(this, a, point, damage, (flags & 1) != 0, (flags & 2) != 0, (HitKind)kind, impact / 255f, (HitReaction)((flags >> 2) & 15));
             if ((flags & (1 << 6)) != 0) OnCounterHit?.Invoke(this, a, point);
             if (angle != 0) OnAngleHit?.Invoke(this, a, point, (HitAngle)angle, (flags & 1) != 0);
+            if (z != HitZone.None) OnZoneHit?.Invoke(this, a, point, z, (AttackHeight)((zone >> 4) & 3), (zone & (1 << 6)) != 0);
         }
 
         [ObserversRpc]
@@ -751,6 +806,13 @@ namespace LightMMORPG.Combat
         {
             PlayerStats a = attacker != null ? attacker.GetComponent<PlayerStats>() : null;
             OnKnockout?.Invoke(this, a);
+        }
+
+        [ObserversRpc]
+        private void RpcDuck(NetworkObject attacker, Vector3 point)
+        {
+            PlayerStats a = attacker != null ? attacker.GetComponent<PlayerStats>() : null;
+            OnDuck?.Invoke(this, a, point);
         }
 
         [ObserversRpc]

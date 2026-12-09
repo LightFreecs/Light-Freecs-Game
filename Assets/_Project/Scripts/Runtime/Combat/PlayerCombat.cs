@@ -674,7 +674,7 @@ namespace LightMMORPG.Combat
             var swing = Moveset.Heavy != null ? Moveset.Heavy.Swing : null;
             Vector3 strike = swing != null ? StrikePoint(_heavyAim, swing) : ToWorld(_heavyAim, new Vector3(0.02f, 1.32f, 1.30f));
             MeleeHits(_heavyAim, damage, stun, CombatMath.HeavyKnockback(_heavyAim, charge01), HitKind.Heavy, strike, charge01, _heavySweep, _heavyFrom,
-                      tracks: swing != null && swing.Tracks);
+                      move: swing);
         }
 
         private static AttackMove SkillMove(SwordSkill sk, int i) => SwordSkills.StrikeMove(sk, i);
@@ -747,8 +747,8 @@ namespace LightMMORPG.Combat
             Vector3 strike = m != null ? StrikePoint(_skillAim, m) : ServerChest + _skillAim;
             // the first strike sweeps the whole dash from where the skill started; the rest land where the fighter is now
             bool tracks = m != null && m.Tracks;
-            if (i == 0) MeleeHits(_skillAim, sk.Damage[i], stun, kb, kind, strike, impact, _skillLunge, _skillFrom, tracks: tracks);
-            else MeleeHits(_skillAim, sk.Damage[i], stun, kb, kind, strike, impact, _skillLunge * 0.25f, tracks: tracks);
+            if (i == 0) MeleeHits(_skillAim, sk.Damage[i], stun, kb, kind, strike, impact, _skillLunge, _skillFrom, tracks: tracks, move: m);
+            else MeleeHits(_skillAim, sk.Damage[i], stun, kb, kind, strike, impact, _skillLunge * 0.25f, tracks: tracks, move: m);
         }
 
         /// <summary>Design height scale of this fighter (2.3 m = 1), from the capsule (set from the hero's height everywhere).</summary>
@@ -789,11 +789,14 @@ namespace LightMMORPG.Combat
         /// <see cref="CombatConstants.TrackingExtraRadius"/> wider and catches a sidestep; a linear one that reaches a fighter who
         /// has just stepped (<see cref="PlayerStats.ServerSidestepDodging"/>), in its zone or in that wider ring round it, is
         /// stepped past: DODGE, and the dodger's counter window opens.
+        /// Targeted combat T1: <paramref name="move"/> (when known) gives the blow's zone and height, and whether it tracks.
         /// </summary>
         private void MeleeHits(Vector3 aim, float damage, float stun, Vector3 knockback, HitKind kind, Vector3 strike, float impact = 0f,
-                               Vector3 sweep = default, Vector3? from = null, bool groundedOnly = false, bool tracks = false)
+                               Vector3 sweep = default, Vector3? from = null, bool groundedOnly = false, bool tracks = false, AttackMove move = null)
         {
-            tracks |= kind == HitKind.Sweep;
+            tracks |= kind == HitKind.Sweep || (move != null && move.Tracks);
+            HitZone zone = move != null ? move.Zone : HitZone.None;
+            AttackHeight height = move != null ? move.Height : AttackHeight.Mid;
             bool sword = SwordOut;
             float reach = _config.meleeHitForwardOffset + (sword ? 0.7f * DesignScale : 0f);
             float radius = _config.meleeHitRadius + (sword ? 0.25f : 0f);
@@ -819,7 +822,7 @@ namespace LightMMORPG.Combat
                 }
                 // their blow meets ours (overhaul T3): both bounce off, nothing lands, the rest of this blow is spent
                 if (ServerTryClash(target, kind, point)) break;
-                target.ServerApplyHit(_stats, damage, stun, knockback, point, kind, impact, tracks);
+                target.ServerApplyHit(_stats, damage, stun, knockback, point, kind, impact, tracks, zone, height);
             }
         }
 
