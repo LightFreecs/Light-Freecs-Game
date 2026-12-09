@@ -1467,3 +1467,7 @@ clothes, "should have clothes effect". Only the headless compile was checked (ow
 - Owner's ask: Step no longer sidesteps. Dash + stick up / down in a duel = the sidestep (into / out of the screen, same move, poses and stamina); Dash left / right or none = dash / Rush as before.
 - Hold Step = run round the opponent at run speed (stick up = into the screen, down or none = towards the camera). Free mode: Step does nothing.
 - PlayerMotor.Update / DuelAxisInput; labels + DUEL_PLANE_PLAN.md updated. Compile check only; awaiting the owner's play test.
+
+### 2026-12-08 — Charged punch: shoulder no longer drops in the follow-through
+- Owner: in some attacks a shoulder sinks below the chest. Measured every move in Blender: in the chest's frame the shoulder cap never sinks more than ~2-4 cm (same as the guard), so it is not skinning; the charged punch's held follow-through rolled the chest 20-22 deg, tilting the shoulder line 27 deg (next worst move 11 deg).
+- TorsoRoll keyed down in Blender (c.Torso): 0.16 s 12->6, 0.24 s 22->9, held 0.52 s 20->8 (the drop key follows, 10->4); tilt now 15.5 deg. quality unchanged (the existing REACH/SLIDE lines), check OK. Awaiting the owner's in-game look.

@@ -2165,7 +2165,7 @@ namespace LightMMORPG.Characters
                 p.LegL = new Vector3(-0.24f, 0.105f, 0.80f); p.FootYawL = 0f; p.FootPitchL = 0f;
                 p.LegR = new Vector3(0.30f, 0.105f, -0.02f); p.FootYawR = 14f; p.FootPitchR = 10f;
             });
-            var held = Follow(-12f, 20f, -45f, -34f, new Vector3(-0.323f, 1.797f, 0.30f));
+            var held = Follow(-12f, 8f, -45f, -34f, new Vector3(-0.323f, 1.797f, 0.30f));
             var slump = Slump(-0.27f, 22f, 40f, 40f, new Vector3(0.121f, 0.673f, 1.01f), new Vector3(-0.366f, 0.695f, 0.825f));
             // the arm drops from over the head in an arc out in front (straight across to the slump it folded into the stomach and
             // grazed the chest); the body halfway. Eased in then out (In, Snap) at matched speeds, so it doesn't stall at this key.
@@ -2221,14 +2221,14 @@ namespace LightMMORPG.Characters
                         {
                             p.RootPos = new Vector3(0f, 0f, 0.43f); p.RootYaw = -26f; p.RootPitch = 0f; p.RootRoll = 0f;
                             p.HipsPos = new Vector3(-0.03f, -0.17f, 0f); p.HipsYaw = -8f; p.HipsPitch = 2f; p.HipsRoll = 0f;
-                            p.TorsoYaw = -10f; p.TorsoPitch = -8f; p.TorsoRoll = 12f; p.HeadYaw = -25f; p.HeadPitch = -38f;
+                            p.TorsoYaw = -10f; p.TorsoPitch = -8f; p.TorsoRoll = 6f; p.HeadYaw = -25f; p.HeadPitch = -38f;
                             p.ArmR = new Vector3(-0.191f, 1.836f, 0.851f); p.TwistR = 55f; p.OpenR = 0f;
                             p.ArmL = new Vector3(-0.519f, 1.096f, 0.102f); p.TwistL = -20f; p.OpenL = 0.2f;
                             p.LegL = new Vector3(-0.23f, 0.105f, 0.80f); p.FootYawL = -8f; p.FootPitchL = 0f;
                             p.LegR = new Vector3(0.27f, 0.105f, -0.04f); p.FootYawR = 3f; p.FootPitchR = 34f;
                         })),
                         // the follow-through: the arm straight across the face and over to the left, held while the opponent flies
-                        K(0.24f, KeyEase.Smooth, Follow(-14f, 22f, -50f, -40f, new Vector3(-0.343f, 1.847f, 0.28f))),
+                        K(0.24f, KeyEase.Smooth, Follow(-14f, 9f, -50f, -40f, new Vector3(-0.343f, 1.847f, 0.28f))),
                         K(0.52f, KeyEase.Smooth, held),
                         // the arm drops in an arc out in front, then the slump
                         K(0.57f, KeyEase.In, drop),

@@ -1,0 +1,105 @@
+// swing: paste as this move's Keys in BuildRush (BasicMovesets.cs)
+Keys = new[]
+{
+    K(0f, KeyEase.Smooth, new AttackPose
+    {
+        RootPos = new Vector3(0f, 0f, -0.06f), RootYaw = 28f, RootPitch = 8f,
+        HipsPos = new Vector3(0f, -0.15f, -0.04f), HipsYaw = 8f, HipsPitch = 12f, TorsoYaw = 12f, TorsoPitch = 32f,
+        TorsoRoll = -4f, ArmL = new Vector3(-0.06f, 1.02f, 0.36f), TwistL = -10f, OpenL = 0.15f,
+        ArmR = new Vector3(0.608f, 1.482f, 0.259f), TwistR = 20f, ElbowR = new Vector3(0.298f, -0.49f, 0.819f),
+        LegL = new Vector3(-0.2f, 0.105f, 0.36f), FootYawL = 18f, LegR = new Vector3(0.22f, 0.105f, -0.22f),
+        FootYawR = 40f,
+    }),
+    K(0.05f, KeyEase.In, new AttackPose
+    {
+        RootPos = new Vector3(0f, 0f, 0.12f), RootYaw = 8f, RootPitch = 4f, HipsPos = new Vector3(0f, -0.19f, 0f),
+        HipsYaw = -2f, HipsPitch = 8f, TorsoYaw = 2f, TorsoPitch = 14f, HeadPitch = -8f,
+        ArmL = new Vector3(-0.36f, 1.22f, -0.02f), TwistL = -25f, OpenL = 0.1f,
+        ArmR = new Vector3(0.26f, 1.58f, 0.52f), TwistR = 35f, ElbowR = new Vector3(0.458f, -0.814f, 0.356f),
+        LegL = new Vector3(-0.21f, 0.16f, 0.6f), FootYawL = 8f, LegR = new Vector3(0.22f, 0.105f, -0.22f),
+        FootYawR = 36f, FootPitchR = 15f,
+    }),
+    K(0.1f, KeyEase.Snap, new AttackPose
+    {
+        RootPos = new Vector3(0f, 0f, 0.4f), RootYaw = -22f, RootPitch = 3f, HipsPos = new Vector3(0f, -0.17f, 0f),
+        HipsYaw = -8f, HipsPitch = 4f, TorsoYaw = -10f, TorsoPitch = -2f, TorsoRoll = 4f, HeadPitch = -32f,
+        ArmL = new Vector3(-0.461f, 1.033f, 0.293f), TwistL = -20f, OpenL = 0.3f, ArmR = new Vector3(0f, 1.92f, 1.2f),
+        TwistR = 60f, LegL = new Vector3(-0.22f, 0.105f, 0.8f), FootYawL = -4f,
+        LegR = new Vector3(0.24f, 0.105f, -0.06f), FootYawR = 6f, FootPitchR = 32f,
+    }),
+    K(0.16f, KeyEase.Smooth, new AttackPose
+    {
+        RootPos = new Vector3(0f, 0f, 0.43f), RootYaw = -26f, HipsPos = new Vector3(-0.03f, -0.17f, 0f), HipsYaw = -8f,
+        HipsPitch = 2f, TorsoYaw = -10f, TorsoPitch = -8f, TorsoRoll = 6f, HeadYaw = -25f, HeadPitch = -38f,
+        ArmL = new Vector3(-0.519f, 1.096f, 0.102f), TwistL = -20f, OpenL = 0.2f,
+        ArmR = new Vector3(-0.191f, 1.836f, 0.851f), TwistR = 55f, LegL = new Vector3(-0.23f, 0.105f, 0.8f),
+        FootYawL = -8f, LegR = new Vector3(0.27f, 0.105f, -0.04f), FootYawR = 3f, FootPitchR = 34f,
+    }),
+    K(0.24f, KeyEase.Smooth, new AttackPose
+    {
+        RootPos = new Vector3(0f, 0f, 0.44f), RootYaw = -26f, RootPitch = -3f,
+        HipsPos = new Vector3(-0.06f, -0.16f, 0f), HipsYaw = -8f, TorsoYaw = -10f, TorsoPitch = -14f, TorsoRoll = 9f,
+        HeadYaw = -50f, HeadPitch = -40f, ArmL = new Vector3(-0.589f, 1.171f, -0.047f), TwistL = -20f, OpenL = 0.1f,
+        ArmR = new Vector3(-0.343f, 1.847f, 0.28f), TwistR = 50f, LegL = new Vector3(-0.24f, 0.105f, 0.8f),
+        FootYawL = -10f, LegR = new Vector3(0.3f, 0.105f, -0.02f), FootPitchR = 35f,
+    }),
+    K(0.52f, KeyEase.Smooth, new AttackPose
+    {
+        RootPos = new Vector3(0f, 0f, 0.44f), RootYaw = -26f, RootPitch = -3f,
+        HipsPos = new Vector3(-0.06f, -0.16f, 0f), HipsYaw = -8f, TorsoYaw = -10f, TorsoPitch = -12f, TorsoRoll = 8f,
+        HeadYaw = -45f, HeadPitch = -34f, ArmL = new Vector3(-0.589f, 1.171f, -0.047f), TwistL = -20f, OpenL = 0.1f,
+        ArmR = new Vector3(-0.323f, 1.797f, 0.3f), TwistR = 50f, LegL = new Vector3(-0.24f, 0.105f, 0.8f),
+        FootYawL = -10f, LegR = new Vector3(0.3f, 0.105f, -0.02f), FootPitchR = 35f,
+    }),
+    K(0.57f, KeyEase.In, new AttackPose
+    {
+        RootPos = new Vector3(0f, 0f, 0.4f), RootYaw = -18f, RootPitch = 2.5f,
+        HipsPos = new Vector3(-0.03f, -0.215f, 0f), HipsYaw = -6f, HipsPitch = 11f, TorsoYaw = -7f, TorsoPitch = 14f,
+        TorsoRoll = 4f, HeadYaw = -22.5f, HeadPitch = 3f, ArmL = new Vector3(-0.4775f, 0.933f, 0.389f), TwistL = -20f,
+        OpenL = 0.225f, ArmR = new Vector3(-0.048f, 1.407f, 1.169f), TwistR = 35f, OpenR = 0.175f,
+        LegL = new Vector3(-0.24f, 0.105f, 0.8f), FootYawL = -5f, LegR = new Vector3(0.3f, 0.105f, -0.02f),
+        FootYawR = 7f, FootPitchR = 22.5f,
+    }),
+    K(0.7f, KeyEase.Snap, new AttackPose
+    {
+        RootPos = new Vector3(0f, 0f, 0.36f), RootYaw = -10f, RootPitch = 8f, HipsPos = new Vector3(0f, -0.27f, 0f),
+        HipsYaw = -4f, HipsPitch = 22f, TorsoYaw = -4f, TorsoPitch = 40f, HeadPitch = 40f,
+        ArmL = new Vector3(-0.366f, 0.695f, 0.825f), TwistL = -20f, OpenL = 0.35f,
+        ArmR = new Vector3(0.121f, 0.673f, 1.01f), TwistR = 20f, OpenR = 0.35f,
+        LegL = new Vector3(-0.24f, 0.105f, 0.8f), LegR = new Vector3(0.3f, 0.105f, -0.02f), FootYawR = 14f,
+        FootPitchR = 10f,
+    }),
+    K(0.82f, KeyEase.Smooth, new AttackPose
+    {
+        RootPos = new Vector3(0f, 0f, 0.36f), RootYaw = -10f, RootPitch = 8f, HipsPos = new Vector3(0f, -0.29f, 0f),
+        HipsYaw = -4f, HipsPitch = 24f, TorsoYaw = -4f, TorsoPitch = 43f, HeadPitch = 44f,
+        ArmL = new Vector3(-0.372f, 0.652f, 0.842f), TwistL = -20f, OpenL = 0.35f,
+        ArmR = new Vector3(0.116f, 0.629f, 1.027f), TwistR = 20f, OpenR = 0.35f,
+        LegL = new Vector3(-0.24f, 0.105f, 0.8f), LegR = new Vector3(0.3f, 0.105f, -0.02f), FootYawR = 14f,
+        FootPitchR = 10f,
+    }),
+    K(0.92f, KeyEase.Smooth, new AttackPose
+    {
+        RootPos = new Vector3(0f, 0f, 0.16f), RootYaw = 2f, RootPitch = 2f, HipsPos = new Vector3(0f, -0.14f, 0f),
+        HipsYaw = 2f, HipsPitch = 6f, TorsoYaw = 2f, TorsoPitch = 12f, ArmL = new Vector3(-0.1f, 1.38f, 0.34f),
+        TwistL = -20f, OpenL = 0.05f, ArmR = new Vector3(0.14f, 1.3f, 0.42f), TwistR = 25f, OpenR = 0.1f,
+        LegL = new Vector3(-0.19f, 0.24f, 0.46f), FootYawL = 10f, LegR = new Vector3(0.3f, 0.105f, -0.02f),
+        FootYawR = 14f, FootPitchR = 6f,
+    }),
+    K(0.97f, KeyEase.Smooth, new AttackPose
+    {
+        RootPos = new Vector3(0f, 0f, 0.08f), RootYaw = 7f, RootPitch = 1f, HipsPos = new Vector3(0f, -0.1f, 0f),
+        HipsYaw = 4f, HipsPitch = 4.5f, TorsoYaw = 3f, TorsoPitch = 9f, HeadPitch = -3f,
+        ArmL = new Vector3(-0.085f, 1.465f, 0.33f), TwistL = -20f, OpenL = 0.025f,
+        ArmR = new Vector3(0.13f, 1.395f, 0.31f), TwistR = 22.5f, OpenR = 0.05f,
+        LegL = new Vector3(-0.18f, 0.105f, 0.24f), FootYawL = 14f, LegR = new Vector3(0.24f, 0.17f, -0.12f),
+        FootYawR = 30f,
+    }),
+    K(1.02f, KeyEase.Smooth, new AttackPose
+    {
+        RootYaw = 12f, HipsPos = new Vector3(0f, -0.06f, 0f), HipsYaw = 6f, HipsPitch = 3f, TorsoYaw = 4f,
+        TorsoPitch = 6f, HeadPitch = -6f, ArmL = new Vector3(-0.07f, 1.55f, 0.32f), TwistL = -20f,
+        ArmR = new Vector3(0.12f, 1.49f, 0.2f), TwistR = 20f, LegL = new Vector3(-0.18f, 0.105f, 0.22f),
+        FootYawL = 14f, LegR = new Vector3(0.22f, 0.105f, -0.22f), FootYawR = 34f,
+    }),
+},
