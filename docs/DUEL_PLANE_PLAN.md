@@ -118,8 +118,16 @@ The server reads the attacker's angle to the victim's facing when a blow lands:
    power, red pulse = winding up a heavy or a beam). Targeted T1 wasn't built yet, so Back is its own rule; when T1 adds
    `AttackHeight.Back` it should read `HitAngle.Back` instead of a second check. The back-arch reaction pose is Blender
    work (T4 / D5); for now the normal flinch plays.
-5. **D5 Moves in Blender (effort high).** Sidestep into / out of the screen (ground and air), side-walk loop (guard low,
-   side shuffle), quick turn, crossover turn when sides swap. `quality` / `check` clean for each.
+5. **D5 Moves in Blender (effort high). Done 2026-12-08.** `StepPoses` (Blender actions `Step.*`, `tools/attack_keys_blender.py`
+   group `step`): `side` / `air` (the sidestep on the ground and in the air, over the motor's 1.8 m / 0.3 s travel: push off in
+   the first frames, land after the travel, so no foot skates; `quality` adds that travel), `walk` (the side-walk's lowered,
+   half-open guard, an upper-body loop over the side shuffle gait), `turn` (keyed as 90 degrees) and `cross` (180, a hop-spin
+   when the sides swap). Keyed to the right; each `...L` is the same motion to the left from the same orthodox stance (not a
+   mirror, which would swap the lead foot). The animator plays the step to the motor's side when a sidestep starts, loops
+   `walk` while side-walking, and standing in a duel plays `turn` once the body starts turning with the partner 25+ degrees
+   off the facing (`cross` from 120), stretched to the real angle. With the sword drawn the sidestep still borrows the dash
+   pose (the steps are keyed with fists). All `quality` clean, `check` round trip OK. No reference clip was in the library;
+   keyed from the checklist. The back-arch reaction (D4) is still to key (Targeted T4).
 6. **D6 Air duels.** Duel plane in flight (vertical framing, air sidestep, the camera following height changes).
    No group-fight framing: big battles, if ever, are a separate mode.
 

@@ -136,6 +136,8 @@ namespace LightMMORPG.Player
         public bool IsEvading => _evadeTimer > 0f;
         /// <summary>A tapped Step in progress (duel plane D2): the quick sidestep off the duel line.</summary>
         public bool IsSidestepping => _stepTimer > 0f;
+        /// <summary>The sidestep's travel (m/s, world) while <see cref="IsSidestepping"/>: which way the keyed step goes (duel plane D5).</summary>
+        public Vector3 SidestepVelocity => _stepTimer > 0f ? _stepVelocity : Vector3.zero;
         /// <summary>Step held + up / down in a duel: circling the opponent, guard down.</summary>
         public bool IsSideWalking { get; private set; }
         /// <summary>Server: a tapped Step started (PlayerStats takes its energy).</summary>

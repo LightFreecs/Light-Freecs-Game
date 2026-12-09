@@ -175,6 +175,103 @@ namespace LightMMORPG.Player
 
         private AttackMove _loop;
 
+        // ---- duel plane D5: the keyed steps (StepPoses) ----
+        private bool _wasStepping;
+        private float _lastYaw;
+        private AttackMove _turnMove;
+        /// <summary>The quick / crossover turn: the drawn facing it started from and the angle it turns (+ right), world degrees.</summary>
+        private float _turnFrom, _turnAngle;
+        /// <summary>
+        /// A turn plays when the partner is this far off the facing (degrees) and the body is turning (degrees a second). A 1.8 m
+        /// sidestep at a 2.5-3 m gap moves the partner ~34-41 degrees round you, part of it already turned when this fires.
+        /// </summary>
+        private const float TurnMin = 25f, CrossMin = 120f, TurnRate = 90f, StepWalkFade = 0.15f;
+
+        /// <summary>
+        /// The steps of a duel, keyed in Blender: a sidestep starting plays the ground or air step to its side (legs and all); a
+        /// side-walk loops the lowered guard over the side shuffle; standing in a duel, the body starting to turn towards the
+        /// partner plays the quick turn (from <see cref="TurnMin"/>) or the crossover turn when the sides swap (from <see cref="CrossMin"/>).
+        /// </summary>
+        private void UpdateSteps(float dt, bool flying, bool blocking, bool charging, bool stunned, float planar)
+        {
+            if (_motor == null || _graphics == null) return;
+            float yaw = _graphics.eulerAngles.y;
+            float rate = Mathf.Abs(Mathf.DeltaAngle(_lastYaw, yaw)) / dt;
+            _lastYaw = yaw;
+            bool busy = _heavy != HeavyPhase.None || _powerUp || blocking || charging || stunned || (_stats != null && _stats.IsDown.Value);
+
+            bool stepping = _motor.IsSidestepping;
+            if (stepping && !_wasStepping && !busy)
+            {
+                Vector3 v = _motor.SidestepVelocity;
+                if (v.sqrMagnitude < 1e-4f) v = _smoothedVelocity;
+                bool right = Vector3.Dot(v, _graphics.right) >= 0f;
+                bool air = flying || !_motor.IsGrounded;
+                PlayStep(StepPoses.Get(air ? (right ? "air" : "airL") : (right ? "side" : "sideL")));
+            }
+            _wasStepping = stepping;
+
+            // the side-walk's lowered guard: a loop while nothing else plays, faded in from what's on screen
+            var walk = StepPoses.Get("walk");
+            bool sideWalk = _motor.IsSideWalking && !flying && !busy;
+            if (sideWalk && _move == null && walk != null)
+            {
+                bool shown = _moveWeight > 0f;
+                if (shown) { AttackPose.Lerp(_pose, _pose, 0f, _fadeFrom); _fadeFromHeld = true; }
+                StartMove(walk);
+                _loop = walk;
+                _legsMove = null;
+                if (shown) { _moveBlend = 0f; _fadeTime = StepWalkFade; }
+            }
+            else if (!sideWalk && _move == walk && walk != null) { _loop = null; _move = null; _fromMove = null; HandOver(); }
+
+            // the turn towards the duel partner, standing
+            var opp = _stats != null ? _stats.DuelOpponent : null;
+            if (opp == null || busy || _move != null || stepping || flying || !_motor.IsGrounded || planar > 1f || _react != null) return;
+            Vector3 to = opp.transform.position - transform.position;
+            to.y = 0f;
+            if (to.sqrMagnitude < 0.36f || rate < TurnRate) return;
+            float angle = Mathf.DeltaAngle(yaw, Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg);
+            if (Mathf.Abs(angle) < TurnMin) return;
+            bool cross = Mathf.Abs(angle) >= CrossMin;
+            var m = StepPoses.Get(cross ? (angle > 0f ? "cross" : "crossL") : (angle > 0f ? "turn" : "turnL"));
+            if (m == null) return;
+            PlayStep(m);
+            _turnMove = m;
+            _turnFrom = yaw;
+            _turnAngle = angle;
+        }
+
+        /// <summary>A keyed step: played like a technique (its legs own the legs), no speed lines.</summary>
+        private void PlayStep(AttackMove m)
+        {
+            if (m == null) return;
+            StartMove(m);
+            _legsMove = m;
+            _stepMove = m;
+            _turnMove = null;
+        }
+
+        /// <summary>The keyed step playing (legs and hips its own: no hips kept towards the travel), or null.</summary>
+        private AttackMove _stepMove;
+
+        /// <summary>
+        /// The turns are keyed for 90 / 180 degrees, RootYaw running from the old facing to the new one. This bends the sampled
+        /// pose so the body is drawn at <see cref="_turnFrom"/> + <see cref="_turnAngle"/> times the keyed progress, whatever the
+        /// motor's own facing does meanwhile, and hands back to the motor's facing over the last quarter.
+        /// </summary>
+        private void StretchTurn(AttackPose p)
+        {
+            var keys = _turnMove.Keys;
+            float end = keys[keys.Length - 1].Pose.RootYaw, off0 = keys[0].Pose.RootYaw - end;
+            if (Mathf.Abs(off0) < 1f || _graphics == null) return;
+            float off = p.RootYaw - end;
+            float progress = 1f - off / off0;
+            float want = Mathf.DeltaAngle(_graphics.eulerAngles.y, _turnFrom + _turnAngle * progress);
+            float x = (want - off) * (1f - Smooth01(0.75f, 1f, _moveT / _turnMove.Length));
+            TurnPose(p, x);
+        }
+
         // ---- the fighting style's stance idle (overhaul T4): a keyed loop (StancePoses) under everything else while standing ----
         private float _stanceW, _stanceT;
         private string _stanceKey;
@@ -196,7 +293,7 @@ namespace LightMMORPG.Player
             if (_graphics == null) _graphics = transform.Find("Graphics");
             if (_model == null && _graphics != null) _model = _graphics.Find("Model");
             if (_model != null) _baseScale = _model.localScale;
-            if (_graphics != null) _lastPos = _graphics.position;
+            if (_graphics != null) { _lastPos = _graphics.position; _lastYaw = _graphics.eulerAngles.y; }
             _stats = GetComponent<PlayerStats>();
             _heavyMaxCharge = Mathf.Max(0.01f, GameConfig.Load().heavyMaxChargeTime);
             if (_model != null) _proc = _model.GetComponent<ProceduralCharacter>();
@@ -650,6 +747,7 @@ namespace LightMMORPG.Player
             else if (_move != null)
             {
                 _move.Sample(_moveT, _pose);
+                if (_move == _turnMove) StretchTurn(_pose);
                 if (_fromMove != null && _moveBlend < 1f)
                 {
                     _fromMove.Sample(_fromT, _fromPose);
@@ -664,7 +762,7 @@ namespace LightMMORPG.Player
                 else _fadeFromHeld = false;
             }
             bool ownLegs = _move != null && _move == _legsMove && _heavy == HeavyPhase.None && !_powerUp;
-            BlendOverBase(rig, hs, _pose, w, ownLegs ? w : w * (1f - Mathf.Max(_locoW, _flightBlend)));
+            BlendOverBase(rig, hs, _pose, w, ownLegs ? w : w * (1f - Mathf.Max(_locoW, _flightBlend)), !(ownLegs && _move == _stepMove));
         }
 
         /// <summary>
@@ -672,7 +770,7 @@ namespace LightMMORPG.Player
         /// walk or run, flight) in pose space: the body's turns from the base pose's own, the fists from its wrists, the feet from
         /// its feet; then solves the rig and sets the model's root offset / turn.
         /// </summary>
-        private void BlendOverBase(CharacterRig rig, float hs, AttackPose target, float w, float legW)
+        private void BlendOverBase(CharacterRig rig, float hs, AttackPose target, float w, float legW, bool keepHips = true)
         {
             Vector3 wristL = rig.ModelPosition(CharacterBone.LeftHand), wristR = rig.ModelPosition(CharacterBone.RightHand);
             var bp = _basePose;
@@ -680,7 +778,7 @@ namespace LightMMORPG.Player
             AttackPose.Lerp(bp, target, w, b);
             // locked on, the legs keep stepping towards the travel direction under the attack: the hips keep half of their turn
             // that way (the chest still strikes square), so the legs don't twist round under a pelvis facing the opponent
-            float keep = 0.5f * _warpHips * w;
+            float keep = keepHips ? 0.5f * _warpHips * w : 0f;
             b.HipsYaw += keep; b.TorsoYaw -= keep;
             b.RootPos = target.RootPos * w; b.RootYaw = target.RootYaw * w; b.RootPitch = target.RootPitch * w; b.RootRoll = target.RootRoll * w;
             Quaternion rq = b.RootRotation;
@@ -1185,7 +1283,9 @@ namespace LightMMORPG.Player
             float planar = new Vector2(local.x, local.z).magnitude;
 
             bool flying = _motor != null && _motor.IsFlying;
-            bool dashing = _motor != null && (_motor.IsDashing || _motor.IsSidestepping);   // a sidestep borrows the dash pose until D5
+            // duel plane D5: the steps are keyed (StepPoses); with the sword drawn (keyed with fists) a sidestep borrows the dash pose
+            bool keyedSteps = _proc != null && MovesetId != BasicMovesets.SwordId;
+            bool dashing = _motor != null && (_motor.IsDashing || (_motor.IsSidestepping && !keyedSteps));
             bool blocking = _motor != null && _motor.IsBlocking;
             bool charging = _motor != null && _motor.IsCharging;
             bool stunned = _motor != null && _motor.IsStunned;
@@ -1203,6 +1303,7 @@ namespace LightMMORPG.Player
             _reactT += dt * _reactRate;
             UpdateDown();
             UpdateStance(dt, flying, dashing, blocking, charging, stunned);
+            if (keyedSteps) UpdateSteps(dt, flying, blocking, charging, stunned, planar);
             if (_react != null && !stunned && (_move != null || _heavy != HeavyPhase.None || _blockingNow || _dashingNow || _powerUp))
                 _reactW = Mathf.MoveTowards(_reactW, 0f, dt / ReactCut);
 

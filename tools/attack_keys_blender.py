@@ -15,6 +15,9 @@ sword.thrust, sword.windup, sword.coiled, sword.fang1, sword.fang2, sword.quarte
 Hit reactions (HitPoses.BuildHits, actions Hit.<name>, overhaul T2): hit (= all of them), hit.<name> for each name in HIT_MOVES.
 Techniques (TechniquePoses.BuildTechs, actions Technique.<name>, overhaul T3): tech (= all of them), tech.<name> for each in TECH_MOVES.
 Style stances (StancePoses.BuildStances, actions Stance.<name>, overhaul T4): stance (= all of them), stance.<name> for each in STANCE_MOVES.
+Duel steps (StepPoses.BuildSteps, actions Step.<name>, duel plane D5): step (= all of them), step.<name> for each in STEP_MOVES.
+Keyed to the fighter's right; the game mirrors them for the left. `quality` adds the motor's own travel (STEP_TRAVEL) to the
+sidesteps, so it measures the feet on the floor as the game moves the body.
 `load` and `export` work on ArtSource/Player/player.blend unless --blend says otherwise; `load` saves the file and refuses to
 replace an action that already exists without --force. `export` writes ArtSource/Player/export/<move>.cs.txt (outside Assets,
 so Unity doesn't compile it) and changes nothing in the game. `check` changes no file except --dump.
@@ -427,6 +430,29 @@ def read_stances(path=MOVESETS):
     return {m: e[m[len("stance."):]] for m in STANCE_MOVES if m[len("stance."):] in e}
 
 
+# duel plane D5 (StepPoses.BuildSteps): the sidestep on the ground and in the air, the side-walk's upper-body loop, the quick
+# turn (keyed as a 90 degree turn to the right: RootYaw -90 -> 0) and the crossover turn when the sides swap (-180 -> 0)
+# and the same to the left (<name>L: the stance kept, the motion mirrored, so a left sidestep doesn't swap the lead foot)
+STEP_MOVES = ("step.side", "step.sideL", "step.air", "step.airL", "step.walk", "step.turn", "step.turnL", "step.cross",
+              "step.crossL")
+# what the motor does to the body meanwhile (PlayerMotor, CombatConstants.SidestepDistance / SidestepTime): metres along the
+# fighter's right (game x) between two times, at an even speed
+STEP_TRAVEL = {"step.side": (1.8, 0.0, 0.3), "step.air": (1.8, 0.0, 0.3), "step.sideL": (-1.8, 0.0, 0.3), "step.airL": (-1.8, 0.0, 0.3)}
+
+
+def read_steps(path=MOVESETS):
+    e = read_builder("BuildSteps", path)
+    return {m: e[m[len("step."):]] for m in STEP_MOVES if m[len("step."):] in e}
+
+
+def travel_at(move, t):
+    """The motor's offset (game space) at t seconds into the move."""
+    if move not in STEP_TRAVEL:
+        return Vector((0, 0, 0))
+    d, t0, t1 = STEP_TRAVEL[move]
+    return Vector((d * min(1.0, max(0.0, (t - t0) / (t1 - t0))), 0, 0))
+
+
 def read_all(path=MOVESETS):
     moves = read_rush(path)
     text = open(path, encoding="utf-8").read()
@@ -438,18 +464,21 @@ def read_all(path=MOVESETS):
         moves.update(read_techs(path))
     if " BuildStances(" in text:
         moves.update(read_stances(path))
+    if " BuildSteps(" in text:
+        moves.update(read_steps(path))
     return moves
 
 
 GROUPS = {"heavy": ("windup", "swing", "coiled"),
           "all": ("guard", "left", "right", "body", "power", "windup", "swing", "coiled", "charge", "surge"),
-          "sword": SWORD_MOVES, "hit": HIT_MOVES, "tech": TECH_MOVES, "stance": STANCE_MOVES}
+          "sword": SWORD_MOVES, "hit": HIT_MOVES, "tech": TECH_MOVES, "stance": STANCE_MOVES,
+          "step": STEP_MOVES}
 
 
 def move_names(arg):
     names = GROUPS.get(arg, (arg,))
     for n in names:
-        if n not in GROUPS["all"] and n not in SWORD_MOVES and n not in HIT_MOVES and n not in TECH_MOVES and n not in STANCE_MOVES:
+        if n not in GROUPS["all"] and n not in SWORD_MOVES and n not in HIT_MOVES and n not in TECH_MOVES and n not in STANCE_MOVES                 and n not in STEP_MOVES:
             sys.exit("unknown move %r (heavy, windup, swing, coiled, guard, left, right, body, power, charge, surge, all; sword, %s)"
                      % (n, ", ".join(SWORD_MOVES)))
     return names
@@ -984,6 +1013,8 @@ def action_name(move):
         return "Technique." + move[len("tech."):]
     if move.startswith("stance."):
         return "Stance." + move[len("stance."):]
+    if move.startswith("step."):
+        return "Step." + move[len("step."):]
     return "Rush." + move
 
 
@@ -1121,7 +1152,7 @@ def cs_pose(P, indent):
 
 
 def cs_move(move, keys):
-    builder = "BuildSword" if move.startswith("sword.") else "BuildHits" if move.startswith("hit.")         else "BuildTechs" if move.startswith("tech.") else "BuildStances" if move.startswith("stance.") else "BuildRush"
+    builder = "BuildSword" if move.startswith("sword.") else "BuildHits" if move.startswith("hit.")         else "BuildTechs" if move.startswith("tech.") else "BuildStances" if move.startswith("stance.")         else "BuildSteps" if move.startswith("step.") else "BuildRush"
     var = move.split(".")[-1]
     if move in SINGLES:
         return "// %s\n%s = %s;\n" % (move, var, cs_pose(keys[0]["Pose"], 0))
@@ -1237,7 +1268,7 @@ def sample_move(arm, move, from_cs=False):
         scene.frame_set(f)
         P = read_controls(arm)
         solve_settled(rig, P)
-        root = root_matrix(P)
+        root = Matrix.Translation(travel_at(move, f / FPS - keys[0])) @ root_matrix(P)
         rq = root.to_quaternion()
         for k, bone in TRACK_BONES.items():
             tracks[k].append(tuple(root @ rig.pos(B[bone])))
@@ -1245,7 +1276,7 @@ def sample_move(arm, move, from_cs=False):
             q = rq @ rig.model[B[b]]
             rots[b].append((q.w, q.x, q.y, q.z))
         for side, s in ((-1, "L"), (1, "R")):
-            reach["Hand" + s].append((root @ fist_centre(rig, side) - Vector(P["Arm" + s])).length)
+            reach["Hand" + s].append((root_matrix(P) @ fist_centre(rig, side) - Vector(P["Arm" + s])).length)
             foot_y["Foot" + s].append(P["Leg" + s][1])
     # a foot counts as planted while its target sits within 2 cm of its lowest point in the move (and under the solver's lift)
     planted = {k: [y < min(v) + 0.02 and y < 0.2 for y in v] for k, v in foot_y.items()}

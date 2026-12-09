@@ -1456,3 +1456,9 @@ clothes, "should have clothes effect". Only the headless compile was checked (ow
 - Ki sense: GameHud edge rings for off-screen fighters within 25 m outside a duel; gold = strongest power, red pulse = heavy windup or beam charge.
 - Targeted T1 not built: Back is its own rule for now; back-arch pose is Blender work later.
 - Owner: the 2D side view is for PvP only; the RPG/world mode gets an Elden Ring-style target lock with multi-player fights in the wild. Written into DUEL_PLANE_PLAN.md as W1. Headless compile clean; awaiting owner play test.
+
+### 2026-12-08 — Duel plane D5: keyed steps in Blender (2026-12-08)
+- StepPoses in BasicMovesets.cs from Blender actions Step.* (player.blend): side/sideL, air/airL, walk, turn/turnL, cross/crossL. Keyed through the MCP on PlayerRig c.* controls; quality clean for all nine (the sidestep's quality includes the motor's 1.8 m / 0.3 s travel, new STEP_TRAVEL in attack_keys_blender.py), check round trip OK.
+- Sidestep: push off in 0.02 s, glide low leaning into the step, land after the travel ends (0.30-0.37 s) with a lean back and a crouch, so feet never skate. Left variants = guard + mirror(move - guard): same orthodox stance, mirrored motion.
+- PlayerProceduralAnimator.UpdateSteps: sidestep start plays side/air to the motor's side (PlayerMotor.SidestepVelocity, legs owned, no hips-keep twist); side-walk loops the lowered guard over the shuffle legs; standing in a duel, turning with the partner 25+ deg off plays turn (120+ cross), StretchTurn bends the 90/180 keys to the real angle. Sword drawn: the sidestep keeps the dash pose.
+- No reference clip in ArtSource/Reference/Motion (none downloaded); keyed from the ANIMATION.md checklist. Compile check only; awaiting the owner's in-game look.
