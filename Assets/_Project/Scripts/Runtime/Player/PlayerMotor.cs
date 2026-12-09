@@ -943,6 +943,15 @@ namespace LightMMORPG.Player
             _evadeTimer = 0f;
         }
 
+        /// <summary>Server (duel plane D4): turn at once to face along <paramref name="direction"/> (a flank blow wrenches the victim round).</summary>
+        [Server]
+        public void ServerFace(Vector3 direction)
+        {
+            if (_downKind != 0 || direction.x * direction.x + direction.z * direction.z < 1e-4f) return;
+            _yaw = Mathf.Atan2(direction.x, direction.z) * Mathf.Rad2Deg;
+            transform.rotation = Quaternion.Euler(0f, _yaw, 0f);
+        }
+
         /// <summary>Server: instantly move the player (respawn). Clears velocities, flight and stun.</summary>
         [Server]
         public void ServerTeleport(Vector3 position)

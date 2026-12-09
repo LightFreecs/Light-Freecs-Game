@@ -62,6 +62,7 @@ namespace LightMMORPG.UI
         private RectTransform _abilityRow, _targetRoot;
         private readonly List<AbilityIcon> _icons = new();
         private readonly Dictionary<PlayerStats, Plate> _plateMap = new();
+        private readonly Dictionary<PlayerStats, RingShape> _kiMap = new();   // duel plane D4: ki-sense edge markers
         private readonly List<PlayerStats> _remove = new();
         private readonly StringBuilder _sb = new();
         private float _feedUntil;
@@ -208,7 +209,9 @@ namespace LightMMORPG.UI
             _feed.gameObject.SetActive(Time.time < _feedUntil);
 
             UpdateScoreboard();
-            UpdatePlates(cam != null ? cam.GetComponent<UnityEngine.Camera>() : UnityEngine.Camera.main, me);
+            var view = cam != null ? cam.GetComponent<UnityEngine.Camera>() : UnityEngine.Camera.main;
+            UpdatePlates(view, me);
+            UpdateKiSense(view, me, cam != null && cam.DuelOpponent != null);
         }
 
         // ---------------- player cluster ----------------
@@ -353,6 +356,67 @@ namespace LightMMORPG.UI
                 _sb.Append('\n');
             }
             _score.text = _sb.ToString();
+        }
+
+        // ---------------- ki sense (duel plane D4) ----------------
+
+        private static readonly Color KiColor = new(0.7f, 0.9f, 1f), KiStrongest = new(1f, 0.85f, 0.3f), KiWindUp = new(1f, 0.35f, 0.2f);
+
+        /// <summary>
+        /// Outside a duel: a small glowing ring at the screen edge, in their direction, for each fighter off screen within
+        /// <see cref="Core.CombatConstants.KiSenseRange"/>. Nearer = brighter; the strongest ki (highest power) is gold and larger;
+        /// anyone winding up a heavy or charging a beam pulses red.
+        /// </summary>
+        private void UpdateKiSense(UnityEngine.Camera cam, PlayerStats me, bool inDuel)
+        {
+            _remove.Clear();
+            foreach (var kv in _kiMap) if (kv.Key == null || !PlayerStats.All.Contains(kv.Key)) _remove.Add(kv.Key);
+            foreach (var k in _remove) { if (_kiMap[k] != null) Destroy(_kiMap[k].transform.parent.gameObject); _kiMap.Remove(k); }
+            if (cam == null) return;
+
+            float range = Core.CombatConstants.KiSenseRange;
+            PlayerStats strongest = null;
+            foreach (var p in PlayerStats.All)
+                if (p != null && p != me && !p.IsDown.Value && (p.transform.position - me.transform.position).sqrMagnitude < range * range
+                    && (strongest == null || p.Power.Value > strongest.Power.Value)) strongest = p;
+
+            Vector2 canvasSize = ((RectTransform)_canvas.transform).rect.size;
+            Vector2 half = new Vector2(Screen.width, Screen.height) * 0.5f;
+            const float margin = 42f;
+            foreach (var p in PlayerStats.All)
+            {
+                if (p == null || p == me) continue;
+                if (!_kiMap.TryGetValue(p, out var ring))
+                {
+                    var rt = UiKit.Rect("KiSense", _plates, Vector2.zero, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(30f, 30f));
+                    ring = RingShape.Create(rt, "Ring", 0.5f, 1f, KiColor);
+                    _kiMap[p] = ring;
+                }
+                var root = (RectTransform)ring.transform.parent;
+                float dist = Vector3.Distance(p.transform.position, me.transform.position);
+                Vector3 sp = cam.WorldToScreenPoint(p.transform.position + Vector3.up * 1.2f);
+                bool onScreen = sp.z > 0f && sp.x >= 0f && sp.x <= Screen.width && sp.y >= 0f && sp.y <= Screen.height;
+                bool show = !inDuel && !p.IsDown.Value && dist < range && !onScreen;
+                root.gameObject.SetActive(show);
+                if (!show) continue;
+
+                // towards them from the screen centre (mirrored when they are behind the camera), pushed out to the edge
+                Vector2 d = new Vector2(sp.x, sp.y) - half;
+                if (sp.z <= 0f) d = -d;
+                if (d.sqrMagnitude < 1f) d = Vector2.down;
+                float t = Mathf.Min((half.x - margin) / Mathf.Max(1e-3f, Mathf.Abs(d.x)), (half.y - margin) / Mathf.Max(1e-3f, Mathf.Abs(d.y)));
+                Vector2 pos = half + d * t;
+                root.anchoredPosition = new Vector2(pos.x / Screen.width * canvasSize.x, pos.y / Screen.height * canvasSize.y);
+
+                bool winding = (p.Motor != null && p.Motor.IsChargingHeavy) || (p.Combat != null && p.Combat.IsChargingBeam);
+                bool top = p == strongest;
+                float near = Mathf.Lerp(1f, 0.4f, dist / range);
+                Color c = winding ? KiWindUp : top ? KiStrongest : KiColor;
+                float pulse = winding ? 0.65f + 0.35f * Mathf.Sin(Time.unscaledTime * 14f) : 1f;
+                c.a = Mathf.Clamp01((top || winding ? 1f : near) * pulse);
+                ring.color = c;
+                root.localScale = Vector3.one * ((top ? 1.25f : 1f) * (winding ? 1.15f : 1f) * Mathf.Lerp(1.1f, 0.75f, dist / range));
+            }
         }
 
         private void UpdatePlates(UnityEngine.Camera cam, PlayerStats me)

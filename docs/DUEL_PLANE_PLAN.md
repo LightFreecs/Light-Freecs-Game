@@ -5,6 +5,18 @@ you orbit them). Instead, when two fighters engage the camera goes **side-on** a
 but it is a **hybrid**: a **Step** button lets a fighter leave the line into the third dimension, to **dodge** attacks and
 to **ambush** (flank or get behind) an opponent.
 
+## Two modes, two cameras (owner, 2026-12-08, later the same day)
+
+- **PvP mode (player vs player matches, today's arena `Arena_01`):** everything in this plan: the duel link, the true
+  2D side view, Step into depth. Always 1v1.
+- **RPG / world mode (story and open-world progression, not built yet):** an **Elden Ring-style** third-person camera with
+  a **target lock** (lock onto one enemy, the camera stays behind you looking past you at them, flick to switch targets).
+  Players met **in the wild** are fought here too, and there a fight can be **more than one player at a time**. No side
+  view in this mode.
+- What carries over to the world: the flank / back rules (D4, they matter most with several attackers), ki sense, Step
+  as a dodge (no side view: a plain sidestep relative to the lock target), the dodge triangle.
+- The lock-on that D1 removed comes back for the world mode only (work item W1 below); the arena keeps the duel link.
+
 ## Where it stands today (so the plan reuses it)
 
 - Lock-on lives in `ThirdPersonCamera.cs` (`CycleTarget`, `ValidateTarget`, lock-on framing ~lines 147-163, the cube
@@ -74,9 +86,8 @@ The server reads the attacker's angle to the victim's facing when a blow lands:
 | over 110 degrees | **Back** | unblockable (the "Back" height in `TARGETED_COMBAT_PLAN.md`), back-arch reaction, free follow-up |
 
 - The ambush is the duel partner's own move: sidestep / side-walk round them, use the turn lag, strike from the flank or back.
-- Fights are 1v1 by design (owner, 2026-12-08: no big crowd fights). A rare third fighter joining is in free mode and
-  hits by the same angle rules; nothing more is built for it here. Large group battles would be their own mode later,
-  with their own camera, outside this plan.
+- PvP duels are 1v1 by design. In the RPG world fights can be several players at once (owner, 2026-12-08): that is
+  the world mode's lock-on camera (W1), and the same angle rules make a second attacker behind you dangerous.
 - Side-walking costs nothing while held but you can't block; caught by a tracking blow, you take a counter hit.
 
 ### Inputs
@@ -100,12 +111,23 @@ The server reads the attacker's angle to the victim's facing when a blow lands:
    with the axis as you circle; turn lag + instant turn on Step. Afterimage on sidesteps. Placeholder poses (the dash's).
 3. **D3 Dodge triangle (code).** `Tracks` on `AttackMove`, a wider sweep for tracking moves, the counter window after a
    sidestep dodge, "DODGE" / "COUNTER" pop text. Dummy option: throws straights or hooks at you.
-4. **D4 Flank and ambush (code, after Targeted T1).** Front / Flank / Back from the angle on the server, double guard
-   cost on a flank, Back unblockable via the targeted plan's `AttackHeight.Back`; ki-sense edge markers in free mode.
+4. **D4 Flank and ambush (code). Done 2026-12-08.** `CombatMath.BlowAngle` / `HitAngle` (Core); the server reads the
+   blow's side in `ServerApplyHit` (body blows from the attacker, blasts / beams back along their path): flank = x2 guard
+   drain and the victim is turned round to face it; back = no guard, no parry, x1.35 stun. Callouts ("Flank" /
+   "Back attack", "Flanked" / "From behind"). Ki-sense edge rings in `GameHud` outside a duel (25 m, gold = strongest
+   power, red pulse = winding up a heavy or a beam). Targeted T1 wasn't built yet, so Back is its own rule; when T1 adds
+   `AttackHeight.Back` it should read `HitAngle.Back` instead of a second check. The back-arch reaction pose is Blender
+   work (T4 / D5); for now the normal flinch plays.
 5. **D5 Moves in Blender (effort high).** Sidestep into / out of the screen (ground and air), side-walk loop (guard low,
    side shuffle), quick turn, crossover turn when sides swap. `quality` / `check` clean for each.
 6. **D6 Air duels.** Duel plane in flight (vertical framing, air sidestep, the camera following height changes).
    No group-fight framing: big battles, if ever, are a separate mode.
+
+7. **W1 World camera (RPG mode, code).** A game-mode switch (PvP arena vs world); in the world the duel link and side
+   view stay off and a target lock comes back: Elden Ring-style follow camera behind the player, lock / unlock press,
+   flick the stick / mouse to switch targets, lock breaks on distance or line of sight; movement relative to the camera,
+   strafing round the lock target; Rush / melee assist aim at it. Several attackers at once. Needs a world scene (or a
+   test toggle in the arena) to try it.
 
 ### Order with the targeted-combat plan
 D1-D3 can go before or after Targeted T1. D4 needs Targeted T1 (`AttackHeight.Back`). Targeted T2 (inputs) should come

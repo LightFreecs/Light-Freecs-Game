@@ -47,6 +47,20 @@ namespace LightMMORPG.Core
         /// <summary>Caught side-walking by a tracking blow (no guard while side-walking): a counter hit on the walker.</summary>
         public const float SideWalkCaughtMultiplier = 1.2f;
 
+        // Flank and ambush (duel plane D4): the blow's angle to the victim's facing, read by the server as it lands
+        /// <summary>Degrees off the victim's facing from which a blow is a flank (below it: front).</summary>
+        public const float FlankFromDegrees = 60f;
+        /// <summary>Degrees off the victim's facing from which a blow is from behind (unblockable, no parry).</summary>
+        public const float BackFromDegrees = 110f;
+        /// <summary>A flank blow on a guard drains this much more guard (the guard is turned the wrong way).</summary>
+        public const float FlankGuardMultiplier = 2f;
+        /// <summary>A blow from behind stuns this much longer: the free follow-up.</summary>
+        public const float BackHitstunMultiplier = 1.35f;
+
+        // Ki sense (duel plane D4): screen-edge markers for fighters off screen, outside a duel
+        /// <summary>Metres within which an off-screen fighter shows as a ki-sense marker at the screen edge.</summary>
+        public const float KiSenseRange = 25f;
+
         // Melee
         public static readonly float[] LightComboDamage = { 30f, 30f, 40f, 60f };
         public const int LightComboLength = 4;

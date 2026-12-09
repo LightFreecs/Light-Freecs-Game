@@ -67,6 +67,11 @@ namespace LightMMORPG.Combat
         public static event Action<PlayerStats, PlayerStats, Vector3> OnParry;
         /// <summary>Client side, every machine: (victim, attacker or null, point): the blow was a counter hit (x1.5 after a parry).</summary>
         public static event Action<PlayerStats, PlayerStats, Vector3> OnCounterHit;
+        /// <summary>
+        /// Client side, every machine (duel plane D4): (victim, attacker or null, point, side, blocked): a blow landed from the
+        /// flank (double guard cost, the victim turned round) or from behind (unblockable, longer stun).
+        /// </summary>
+        public static event Action<PlayerStats, PlayerStats, Vector3, HitAngle, bool> OnAngleHit;
         /// <summary>Client side, every machine: (armored fighter, attacker or null, point): a Breaker's wind-up soaked a light blow.</summary>
         public static event Action<PlayerStats, PlayerStats, Vector3> OnArmor;
         /// <summary>Client side, every machine: (fighter, previous style, new style).</summary>
@@ -558,7 +563,11 @@ namespace LightMMORPG.Combat
                 return false;
             }
             ServerDuelLink(attacker);   // duel plane D1: a blow that lands or meets the guard links the pair 1v1
-            if (TryParry(attacker, kind, point)) return false;   // Counter (overhaul T4): nothing lands, the attacker is staggered
+            // duel plane D4: the side it came from. Front: normal; flank: double guard cost and the victim is turned round;
+            // back: no guard, no parry, a longer stun (the free follow-up)
+            Vector3 towards = BlowSource(attacker, knockback, kind);
+            HitAngle angle = Motor != null ? CombatMath.BlowAngle(Motor.FacingYaw, towards) : HitAngle.Front;
+            if (angle != HitAngle.Back && TryParry(attacker, kind, point)) return false;   // Counter (overhaul T4): nothing lands, the attacker is staggered
             bool surging = attacker != null && attacker._surge.IsActive;
             float dmgBase = surging ? baseDamage * attacker._surgeDamageMultiplier / CombatConstants.SurgeDamageMultiplier : baseDamage;
             // stat builds: attacker's Power, this player's Defense (both exactly 1 without points)
@@ -568,7 +577,8 @@ namespace LightMMORPG.Combat
             if (attacker != null) dmgBase *= attacker._aura.StrengthMultiplier;
             dmgBase *= _aura.DamageTakenMultiplier;
             // a counter hit (the attacker parried a moment ago): the next fist / foot / blade blow hits x1.5
-            bool blocking = Motor != null && Motor.IsBlocking && !_guard.IsBroken;
+            bool blocking = Motor != null && Motor.IsBlocking && !_guard.IsBroken && angle != HitAngle.Back;
+            if (angle == HitAngle.Back) hitstun *= CombatConstants.BackHitstunMultiplier;
             bool counterHit = attacker != null && attacker != this && HitKinds.IsMelee(kind) && attacker.ServerCounterReady;
             if (counterHit) { dmgBase *= FightingStyles.CounterHitMultiplier; attacker._counterUntil = -10.0; }
             // duel plane D3: the blow straight after stepping past a linear one (x1.2, the Counter style x1.35)
@@ -596,7 +606,7 @@ namespace LightMMORPG.Combat
                 PushAll();
                 Debug.Log("[Combat] " + DisplayName + " ARMOR soaked " + (attacker != null ? attacker.DisplayName : "?") + "'s " + kind
                           + " dmg=" + soaked.ToString("F0", CultureInfo.InvariantCulture));
-                RpcHitFeedback(attacker != null ? attacker.NetworkObject : null, point, soaked, (byte)(1 << 7), (byte)kind, 0);
+                RpcHitFeedback(attacker != null ? attacker.NetworkObject : null, point, soaked, (byte)(1 << 7), (byte)kind, 0, 0);
                 if (koA) ServerKnockout();
                 return true;
             }
@@ -615,7 +625,8 @@ namespace LightMMORPG.Combat
                 guardBroke = _guard.Drain(r.GuardDamage
                                           * (sweep ? CombatConstants.SweepGuardMultiplier : 1f)
                                           * (attacker != null ? attacker.StyleInfo.GuardDamageDealt : 1f)
-                                          * (attacker != null && attacker.Combat != null ? attacker.Combat.Weapon.GuardDamage : 1f));   // T5: the Bokken batters
+                                          * (attacker != null && attacker.Combat != null ? attacker.Combat.Weapon.GuardDamage : 1f)   // T5: the Bokken batters
+                                          * (angle == HitAngle.Flank ? CombatConstants.FlankGuardMultiplier : 1f));               // D4: guard turned the wrong way
                 float push = CombatMath.BlockedPushSpeed * (1f + 2f * (sweep ? 1f : impact));   // a charged heavy or a sweep shoves the guard back up to 3x
                 float freeze = HitKinds.HitStop(kind, impact, guardBroke);       // block-stop: held for the impact, then pushed back
                 if (spiked) Motor.ServerSpike(knockback, hitstun, freeze);
@@ -629,6 +640,7 @@ namespace LightMMORPG.Combat
                 if (kind == HitKind.Spike) knockback.y = Mathf.Max(0f, knockback.y);   // a spike on someone standing: no slam
                 Motor.ServerApplyKnockback(knockback, hitstun, HitKinds.HitStop(kind, impact));
             }
+            if (angle == HitAngle.Flank && Motor != null) Motor.ServerFace(towards);   // D4: the flank blow wrenches the victim round to face it
 
             if (attacker != null && attacker != this) _lastAttacker = attacker;
             bool ko = _health.ApplyDamage(r.HealthDamage);
@@ -637,13 +649,26 @@ namespace LightMMORPG.Combat
             Debug.Log("[Combat] " + (attacker != null ? attacker.DisplayName : "?") + " hit " + DisplayName + " " + kind +
                       (kind == HitKind.Heavy ? " charge=" + impact.ToString("F2", CultureInfo.InvariantCulture) : "") +
                       " dmg=" + r.HealthDamage.ToString("F0", CultureInfo.InvariantCulture) + (blocking ? " (blocked)" : "") +
+                      (angle != HitAngle.Front ? " from the " + (angle == HitAngle.Back ? "BACK" : "FLANK") : "") +
                       (guardBroke ? " GUARD BREAK" : "") + " hp=" + _health.Current.ToString("F0", CultureInfo.InvariantCulture));
 
             byte flags = (byte)((blocking ? 1 : 0) | (guardBroke ? 2 : 0) | ((int)PickReaction(kind, point, blocking, guardBroke, spiked, sweptThrough) << 2)
                                 | (counterHit ? 1 << 6 : 0));
-            RpcHitFeedback(attacker != null ? attacker.NetworkObject : null, point, r.HealthDamage, flags, (byte)kind, (byte)Mathf.RoundToInt(impact * 255f));
+            RpcHitFeedback(attacker != null ? attacker.NetworkObject : null, point, r.HealthDamage, flags, (byte)kind, (byte)Mathf.RoundToInt(impact * 255f), (byte)angle);
             if (ko) ServerKnockout();
             return true;
+        }
+
+        /// <summary>
+        /// Duel plane D4: from this fighter towards where a blow came from. A body blow comes from the attacker; a blast or beam
+        /// from the way it was travelling (back along its knockback), so a shot from across the field reads by its path.
+        /// </summary>
+        private Vector3 BlowSource(PlayerStats attacker, Vector3 knockback, HitKind kind)
+        {
+            if (attacker == null || attacker == this) return Vector3.zero;   // no source: counts as front
+            var flat = new Vector3(knockback.x, 0f, knockback.z);
+            if (!HitKinds.IsMelee(kind) && flat.sqrMagnitude > 1e-4f) return -flat;
+            return attacker.transform.position - transform.position;
         }
 
         /// <summary>
@@ -705,12 +730,13 @@ namespace LightMMORPG.Combat
         // ---------------- observers ----------------
 
         [ObserversRpc]
-        private void RpcHitFeedback(NetworkObject attacker, Vector3 point, float damage, byte flags, byte kind, byte impact)
+        private void RpcHitFeedback(NetworkObject attacker, Vector3 point, float damage, byte flags, byte kind, byte impact, byte angle)
         {
             PlayerStats a = attacker != null ? attacker.GetComponent<PlayerStats>() : null;
             if ((flags & (1 << 7)) != 0) { OnArmor?.Invoke(this, a, point); return; }   // soaked by a Breaker's armor: no reaction
             OnHitFeedback?.Invoke(this, a, point, damage, (flags & 1) != 0, (flags & 2) != 0, (HitKind)kind, impact / 255f, (HitReaction)((flags >> 2) & 15));
             if ((flags & (1 << 6)) != 0) OnCounterHit?.Invoke(this, a, point);
+            if (angle != 0) OnAngleHit?.Invoke(this, a, point, (HitAngle)angle, (flags & 1) != 0);
         }
 
         [ObserversRpc]

@@ -1449,3 +1449,10 @@ clothes, "should have clothes effect". Only the headless compile was checked (ow
 - Melee check queries a zone 0.6 m wider: tracking blows land in all of it (catch one Step); linear ones only in their own zone, and a fighter who stepped within 0.5 s (0.3 step + 0.2 grace) slips them: DODGE callout, afterimage, no damage. Blasts and beams are linear too.
 - Stepping past a linear blow opens a 0.4 s counter window: next melee blow x1.2 (Counter style x1.35) + the Counter callout. Caught side-walking by a tracking blow: counter hit x1.2 on the walker.
 - Training dummy: two new modes in the pause toggle, Throws straights (combo opener) and Throws hooks (the sweep). Headless compile clean; awaiting owner play test.
+
+### 2026-12-08 — Duel plane D4: flank and ambush + ki sense; two-mode camera split
+- Server reads each blow's side (CombatMath.BlowAngle, HitAngle in Core): flank = x2 guard drain + victim wrenched round (PlayerMotor.ServerFace); back = unblockable, no parry, x1.35 hitstun. Blasts/beams read by their path, body blows by the attacker's position.
+- Callouts Flank / Back attack (attacker), Flanked / Guard turned / From behind (victim) via PlayerStats.OnAngleHit.
+- Ki sense: GameHud edge rings for off-screen fighters within 25 m outside a duel; gold = strongest power, red pulse = heavy windup or beam charge.
+- Targeted T1 not built: Back is its own rule for now; back-arch pose is Blender work later.
+- Owner: the 2D side view is for PvP only; the RPG/world mode gets an Elden Ring-style target lock with multi-player fights in the wild. Written into DUEL_PLANE_PLAN.md as W1. Headless compile clean; awaiting owner play test.

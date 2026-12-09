@@ -29,6 +29,28 @@ namespace LightMMORPG.VFX
             PlayerStats.OnCounterHit += OnCounterHit;
             PlayerStats.OnArmor += OnArmor;
             PlayerStats.OnStyleChanged += OnStyleChanged;
+            PlayerStats.OnAngleHit += OnAngleHit;
+        }
+
+        private static readonly Color FlankGlow = new(1f, 0.7f, 0.35f), BackGlow = new(1f, 0.35f, 0.3f);
+
+        /// <summary>
+        /// Duel plane D4: a blow from the flank or from behind. A second flash where it landed; for the attacker a callout
+        /// ("Flank" / "Back attack"), for the victim theirs ("Flanked" / "From behind") and a small shake.
+        /// </summary>
+        private static void OnAngleHit(PlayerStats victim, PlayerStats attacker, Vector3 point, HitAngle angle, bool blocked)
+        {
+            if (Headless || angle == HitAngle.Front) return;
+            bool back = angle == HitAngle.Back;
+            Color glow = back ? BackGlow : FlankGlow;
+            SpawnFlash(point, back ? 1.8f : 1.3f, GameConfig.Load().impactMaterial, 0.18f);
+            if (attacker != null && attacker.IsOwner)
+                AnimeScreenFx.Callout(back ? "Back attack" : "Flank", glow);
+            else if (victim != null && victim.IsOwner)
+            {
+                AnimeScreenFx.Callout(back ? "From behind" : blocked ? "Guard turned" : "Flanked", glow);
+                ThirdPersonCamera.Shake(back ? 0.14f : 0.08f, 0.12f);
+            }
         }
 
         // ---------------- fighting styles (overhaul T4) ----------------

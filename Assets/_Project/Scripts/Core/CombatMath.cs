@@ -125,5 +125,22 @@ namespace LightMMORPG.Core
             if (pool < count && i >= avoid) i++;
             return i;
         }
+
+        /// <summary>
+        /// Duel plane D4: which side a blow came from. <paramref name="victimYaw"/> = the way the victim faces (degrees),
+        /// <paramref name="towardsAttacker"/> = from the victim towards where the blow came from (only its flat part counts).
+        /// Under <see cref="CombatConstants.FlankFromDegrees"/> front, from <see cref="CombatConstants.BackFromDegrees"/> back.
+        /// </summary>
+        public static HitAngle BlowAngle(float victimYaw, Vector3 towardsAttacker)
+        {
+            var flat = new Vector2(towardsAttacker.x, towardsAttacker.z);
+            if (flat.sqrMagnitude < 1e-6f) return HitAngle.Front;
+            float off = Mathf.Abs(Mathf.DeltaAngle(victimYaw, Mathf.Atan2(flat.x, flat.y) * Mathf.Rad2Deg));
+            return off >= CombatConstants.BackFromDegrees ? HitAngle.Back
+                 : off >= CombatConstants.FlankFromDegrees ? HitAngle.Flank : HitAngle.Front;
+        }
     }
+
+    /// <summary>Duel plane D4: the side a blow lands from (<see cref="CombatMath.BlowAngle"/>).</summary>
+    public enum HitAngle : byte { Front, Flank, Back }
 }
