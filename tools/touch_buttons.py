@@ -215,19 +215,23 @@ STYLES = [
     ("ink_c_slash", "C  INK SLASH", ink_slash),
 ]
 
+# deep-blue palette, same as TouchControls.cs (owner: no orange)
+DEEP, INDIGO, AZURE = (.12, .32, 1), (.30, .26, 1), (.22, .62, 1)
+CYAN, TEAL, STEEL = (.30, .82, 1), (.20, .78, .92), (.55, .68, 1)
+
 # (label, x, y, size, rgb, held) from TouchControls.cs, anchored bottom-right
 LAYOUT = [
-    ("LIGHT", -150, 120, 150, (1, .55, .2), False),
-    ("HEAVY\n(hold)", -320, 70, 110, (1, .35, .2), False),
-    ("BLOCK", -300, 220, 100, (.9, .8, .3), False),
-    ("JUMP", -150, 290, 110, (.5, .85, 1), True),
-    ("DASH", -440, 60, 90, (.6, .9, .7), False),
-    ("FLASH", -440, 170, 90, (.6, .9, .7), False),
-    ("WEAPON", -440, 280, 90, (.7, .85, 1), False),
-    ("BLAST", -60, 440, 96, (.3, .75, 1), False),
-    ("BEAM\n(hold)", -170, 440, 96, (.3, .6, 1), False),
-    ("SURGE", -280, 440, 96, (1, .6, .2), False),
-    ("CHARGE", -390, 440, 96, (.4, .9, 1), False),
+    ("LIGHT", -150, 120, 150, DEEP, False),
+    ("HEAVY\n(hold)", -320, 70, 110, INDIGO, False),
+    ("BLOCK", -300, 220, 100, STEEL, False),
+    ("JUMP", -150, 290, 110, CYAN, True),
+    ("DASH", -440, 60, 90, TEAL, False),
+    ("FLASH", -440, 170, 90, TEAL, False),
+    ("WEAPON", -440, 280, 90, STEEL, False),
+    ("BLAST", -60, 440, 96, AZURE, False),
+    ("BEAM\n(hold)", -170, 440, 96, DEEP, False),
+    ("SURGE", -280, 440, 96, INDIGO, False),
+    ("CHARGE", -390, 440, 96, CYAN, False),
 ]
 
 FONT = "C:/Windows/Fonts/arialbd.ttf"
@@ -272,8 +276,8 @@ def panel(tex, title, W=620, H=580, close=340):
     for label, x, y, size, rgb, held in LAYOUT:
         put_button(im, tex, label, W - 10 + x, H - 10 - y, size, rgb, held)
     # close-ups: the texture big, in two tints
-    put_button(im, tex, "LIGHT", W * 0.28, H + close / 2, 300, (1, .55, .2), False)
-    put_button(im, tex, "BEAM", W * 0.75, H + close / 2, 300, (.3, .6, 1), False)
+    put_button(im, tex, "LIGHT", W * 0.28, H + close / 2, 300, DEEP, False)
+    put_button(im, tex, "JUMP", W * 0.75, H + close / 2, 300, CYAN, False)
     return im
 
 

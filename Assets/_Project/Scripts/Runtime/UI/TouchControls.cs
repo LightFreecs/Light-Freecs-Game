@@ -16,6 +16,34 @@ namespace LightMMORPG.UI
     {
         private Canvas _canvas;
         private RectTransform _safe;
+        private static Sprite _buttonSprite;
+
+        /// <summary>The ink-brush enso button (Resources/UI/TouchButton = ArtSource/UI/TouchButtons/ink_a_enso.png, made by
+        /// tools/touch_buttons.py). Grayscale, so each button's colour comes from the Image tint.</summary>
+        private static Sprite ButtonSprite
+        {
+            get
+            {
+                if (_buttonSprite == null)
+                {
+                    var tex = Resources.Load<Texture2D>("UI/TouchButton");
+                    if (tex != null)
+                    {
+                        tex.wrapMode = TextureWrapMode.Clamp;
+                        _buttonSprite = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect);
+                    }
+                }
+                return _buttonSprite;
+            }
+        }
+
+        // deep-blue palette (owner: no orange): attacks deep blue, ki moves azure, movement teal-blue, utility pale steel
+        private static readonly Color DeepBlue = new Color(0.12f, 0.32f, 1f);
+        private static readonly Color Indigo = new Color(0.30f, 0.26f, 1f);
+        private static readonly Color Azure = new Color(0.22f, 0.62f, 1f);
+        private static readonly Color Cyan = new Color(0.30f, 0.82f, 1f);
+        private static readonly Color Teal = new Color(0.20f, 0.78f, 0.92f);
+        private static readonly Color Steel = new Color(0.55f, 0.68f, 1f);
 
         private void Awake()
         {
@@ -45,35 +73,35 @@ namespace LightMMORPG.UI
 
             // action cluster bottom-right: big light/heavy, ring of others
             var br = new Vector2(1f, 0f);
-            Button(GameAction.Light, "LIGHT", br, new Vector2(-150f, 120f), 150f, new Color(1f, 0.55f, 0.2f), null);
-            Button(GameAction.Heavy, "HEAVY\n(hold)", br, new Vector2(-320f, 70f), 110f, new Color(1f, 0.35f, 0.2f), AttackKind.Heavy);
-            Button(GameAction.Block, "BLOCK", br, new Vector2(-300f, 220f), 100f, new Color(0.9f, 0.8f, 0.3f), null);
-            Button(GameAction.Jump, "JUMP", br, new Vector2(-150f, 290f), 110f, new Color(0.5f, 0.85f, 1f), null);
-            Button(GameAction.Dash, "DASH", br, new Vector2(-440f, 60f), 90f, new Color(0.6f, 0.9f, 0.7f), null);
-            Button(GameAction.FlashStep, "FLASH", br, new Vector2(-440f, 170f), 90f, new Color(0.6f, 0.9f, 0.7f), null);
+            Button(GameAction.Light, "LIGHT", br, new Vector2(-150f, 120f), 150f, DeepBlue, null);
+            Button(GameAction.Heavy, "HEAVY\n(hold)", br, new Vector2(-320f, 70f), 110f, Indigo, AttackKind.Heavy);
+            Button(GameAction.Block, "BLOCK", br, new Vector2(-300f, 220f), 100f, Steel, null);
+            Button(GameAction.Jump, "JUMP", br, new Vector2(-150f, 290f), 110f, Cyan, null);
+            Button(GameAction.Dash, "DASH", br, new Vector2(-440f, 60f), 90f, Teal, null);
+            Button(GameAction.FlashStep, "FLASH", br, new Vector2(-440f, 170f), 90f, Teal, null);
             // the hotbar (overhaul T6): the other weapon (its name and the draw), the other style (its cooldown), items 1-3 (charges, cooldown)
-            var weapon = Button(GameAction.Sword, "WEAPON", br, new Vector2(-440f, 280f), 90f, new Color(0.7f, 0.85f, 1f), null);
+            var weapon = Button(GameAction.Sword, "WEAPON", br, new Vector2(-440f, 280f), 90f, Steel, null);
             weapon.LabelFn = () => PlayerCombat.Local != null ? "WEAPON\n<size=13>" + PlayerCombat.Local.WeaponInHand.Name + "</size>" : "WEAPON";
             weapon.CooldownFn = () => PlayerCombat.Local != null ? PlayerCombat.Local.Draw01 : 0f;
 
             // powers column above
-            Button(GameAction.Blast, "BLAST", br, new Vector2(-60f, 440f), 96f, new Color(0.3f, 0.75f, 1f), AttackKind.Blast);
-            Button(GameAction.Beam, "BEAM\n(hold)", br, new Vector2(-170f, 440f), 96f, new Color(0.3f, 0.6f, 1f), AttackKind.Beam);
-            Button(GameAction.Surge, "SURGE", br, new Vector2(-280f, 440f), 96f, new Color(1f, 0.6f, 0.2f), AttackKind.Surge);
-            Button(GameAction.Charge, "CHARGE", br, new Vector2(-390f, 440f), 96f, new Color(0.4f, 0.9f, 1f), null);
+            Button(GameAction.Blast, "BLAST", br, new Vector2(-60f, 440f), 96f, Azure, AttackKind.Blast);
+            Button(GameAction.Beam, "BEAM\n(hold)", br, new Vector2(-170f, 440f), 96f, DeepBlue, AttackKind.Beam);
+            Button(GameAction.Surge, "SURGE", br, new Vector2(-280f, 440f), 96f, Indigo, AttackKind.Surge);
+            Button(GameAction.Charge, "CHARGE", br, new Vector2(-390f, 440f), 96f, Cyan, null);
 
             // utility, top-right / left
             var tr = new Vector2(1f, 1f);
-            Button(GameAction.LockOn, "LOCK", tr, new Vector2(-70f, -260f), 90f, new Color(1f, 1f, 1f), null);
-            Button(GameAction.ToggleFlight, "FLY", tr, new Vector2(-180f, -260f), 90f, new Color(0.7f, 0.9f, 1f), null);
-            Button(GameAction.FlyDown, "DOWN", tr, new Vector2(-290f, -260f), 90f, new Color(0.7f, 0.9f, 1f), null);
-            var style = Button(GameAction.Style, "STYLE", tr, new Vector2(-400f, -260f), 90f, new Color(1f, 0.85f, 0.5f), null);
+            Button(GameAction.LockOn, "LOCK", tr, new Vector2(-70f, -260f), 90f, Steel, null);
+            Button(GameAction.ToggleFlight, "FLY", tr, new Vector2(-180f, -260f), 90f, Azure, null);
+            Button(GameAction.FlyDown, "DOWN", tr, new Vector2(-290f, -260f), 90f, Azure, null);
+            var style = Button(GameAction.Style, "STYLE", tr, new Vector2(-400f, -260f), 90f, Indigo, null);
             style.LabelFn = () => PlayerStats.Local != null ? "STYLE\n<size=13>" + PlayerStats.Local.StyleInfo.Name + "</size>" : "STYLE";
             style.CooldownFn = () => PlayerCombat.Local != null ? PlayerCombat.Local.StyleCooldown01 : 0f;
             for (int i = 0; i < 3; i++)
             {
                 int slot = i;
-                var item = Button(GameAction.Item1 + i, "ITEM " + (i + 1), tr, new Vector2(-70f - 110f * i, -370f), 90f, new Color(0.45f, 1f, 0.75f), null);
+                var item = Button(GameAction.Item1 + i, "ITEM " + (i + 1), tr, new Vector2(-70f - 110f * i, -370f), 90f, Teal, null);
                 item.LabelFn = () =>
                 {
                     var g = PlayerStats.Local != null ? PlayerStats.Local.Loadout.GearAt(Core.GearKind.Item, slot) : null;
@@ -83,7 +111,7 @@ namespace LightMMORPG.UI
                 item.ReadyFn = () => PlayerCombat.Local != null && PlayerStats.Local != null
                                      && PlayerStats.Local.Loadout.GearAt(Core.GearKind.Item, slot) != null && PlayerCombat.Local.ItemCharges(slot) > 0;
             }
-            Button(GameAction.Sprint, "RUN", new Vector2(0f, 0f), new Vector2(90f, 330f), 90f, new Color(0.8f, 0.8f, 0.8f), null);
+            Button(GameAction.Sprint, "RUN", new Vector2(0f, 0f), new Vector2(90f, 330f), 90f, Steel, null);
 
             _canvas.gameObject.SetActive(false);
         }
@@ -91,18 +119,21 @@ namespace LightMMORPG.UI
         private TouchActionButton Button(GameAction action, string label, Vector2 anchor, Vector2 pos, float size, Color color, AttackKind? cooldownKind)
         {
             var rt = UiKit.Rect(action.ToString(), _safe, anchor, new Vector2(0.5f, 0.5f), pos, new Vector2(size, size));
-            var bg = UiKit.Image(rt, new Color(color.r, color.g, color.b, 0.35f), true);
+            var bg = UiKit.Image(rt, new Color(color.r, color.g, color.b, 0.9f), true);
+            bg.sprite = ButtonSprite;
             var b = rt.gameObject.AddComponent<TouchActionButton>();
             b.Action = action;
             b.Background = bg;
             b.BaseColor = color;
             b.CooldownKind = cooldownKind;
             var sweep = UiKit.Rect("Cooldown", rt, Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero);
-            sweep.anchorMin = Vector2.zero;
-            sweep.anchorMax = new Vector2(1f, 0f);
-            sweep.offsetMin = sweep.offsetMax = Vector2.zero;
-            UiKit.Image(sweep, new Color(0f, 0f, 0f, 0.55f));
-            b.Sweep = sweep;
+            UiKit.Stretch(sweep);
+            var sweepImg = UiKit.Image(sweep, new Color(0f, 0f, 0f, 0.6f));
+            sweepImg.sprite = ButtonSprite;
+            sweepImg.type = Image.Type.Filled;
+            sweepImg.fillMethod = Image.FillMethod.Vertical;
+            sweepImg.fillAmount = 0f;
+            b.Sweep = sweepImg;
             b.Label = UiKit.Text(rt, label, size > 120f ? 26 : 17, TextAnchor.MiddleCenter, Color.white);
             return b;
         }
@@ -124,7 +155,7 @@ namespace LightMMORPG.UI
         public Image Background;
         public Color BaseColor;
         public AttackKind? CooldownKind;
-        public RectTransform Sweep;
+        public Image Sweep;
         public Text Label;
         /// <summary>Hotbar buttons (overhaul T6): a live label, a cooldown sweep 1 -> 0, and whether it can be used (dimmed otherwise).</summary>
         public System.Func<string> LabelFn;
@@ -166,16 +197,19 @@ namespace LightMMORPG.UI
             if (CooldownFn != null) cd = CooldownFn();
             if (ReadyFn != null) afford = ReadyFn();
             if (LabelFn != null && Label != null) Label.text = LabelFn();
-            Sweep.anchorMin = Vector2.zero;
-            Sweep.anchorMax = new Vector2(1f, cd);
+            // the sweep is the enso shape filled from the bottom: dark part = cooldown left
+            Sweep.fillOrigin = (int)Image.OriginVertical.Bottom;
+            Sweep.fillAmount = cd;
             if (CooldownKind == AttackKind.Heavy && combat != null && combat.IsChargingHeavy)
             {
-                // held heavy: the button fills up from the bottom with the charge
-                Sweep.anchorMin = new Vector2(0f, combat.HeavyCharge01);
-                Sweep.anchorMax = Vector2.one;
+                // held heavy: the button fills up from the bottom with the charge (dark = not charged yet)
+                Sweep.fillOrigin = (int)Image.OriginVertical.Top;
+                Sweep.fillAmount = 1f - combat.HeavyCharge01;
             }
-            float a = held ? 0.8f : (afford ? 0.4f : 0.15f);
-            Background.color = new Color(BaseColor.r, BaseColor.g, BaseColor.b, a);
+            float a = held ? 1f : (afford ? 0.9f : 0.4f);
+            var c = held ? Color.Lerp(BaseColor, Color.white, 0.35f) : BaseColor;
+            Background.color = new Color(c.r, c.g, c.b, a);
+            transform.localScale = Vector3.one * (held ? 0.93f : 1f);
         }
     }
 

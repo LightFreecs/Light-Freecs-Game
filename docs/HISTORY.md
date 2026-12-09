@@ -1401,3 +1401,8 @@ clothes, "should have clothes effect". Only the headless compile was checked (ow
 ### 2026-12-08 — Touch buttons round 2: ink brush only
 - Owner rejected 5 geometric styles; kept the ink enso idea. tools/touch_buttons.py now simulates ~110 bristles drying out at their own rates
 - 3 candidates in ArtSource/UI/TouchButtons: ink_a_enso, ink_b_sumi_paper, ink_c_slash; awaiting pick, not wired into TouchControls.cs yet
+
+### 2026-12-08 — Touch buttons: Ink Enso (A) in deep blue, wired in
+- TouchControls.cs: every action button uses Resources/UI/TouchButton (ink_a_enso, grayscale, tinted); cooldown sweep is the same shape, Filled vertical; idle alpha 0.9, held = brighter + 0.93 scale
+- Owner dislikes orange: palette is deep blue / indigo / azure / cyan / teal / steel
+- Verified: headless compile only (0 error CS); owner tests on device
