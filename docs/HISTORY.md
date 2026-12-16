@@ -1497,3 +1497,10 @@ clothes, "should have clothes effect". Only the headless compile was checked (ow
 - PoseInertializer (bone-level, critically damped): the move layer switches on/off at once and the gap + its speed settle in 0.1 s (start, cancel), 0.15 s (handover to walking), 0.2 s (guard relax). Replaces the fixed _moveWeight fades. Upper-body-only blend while walking kept.
 - Proof: right jab re-exported from Rush.right in player.blend (not reposed). quality right --cs before: POP 0, FLIP 0, SNAP 1 (HandR 60 cm in one frame), TOO FAST 0; after: POP 0, FLIP 0, SNAP 0, TOO FAST 2 (HandR 30 m/s, ElbowR 29 m/s at 0.03 s; peak 60 -> 30 m/s). Anticipation 6.9 -> 2.2 cm: the 0.03 s pull-back is shorter than a 60 Hz sample.
 - Compile clean (batchmode). Not played; owner tests by hand. Next: key new moves in Blender with Bezier curves; the jab's impact wants a frame more of travel.
+
+### 2026-12-16 — Charged punch redo (2026-12-16)
+- New heavy from the owner's references (turned-away crouch wind-up, straight lunge, anime cheek hit), keyed headless on PlayerRig (actions Rush.windup / Rush.coiled / Rush.swing in player.blend; the MCP was not connected) and exported baked (60 Hz) into BuildRush.
+- Wind-up 0.28 s: back to the opponent, deep hunched crouch, fist behind the hip, elbow down, head looking back; lead foot steps. Coiled = deeper. Swing 0.72 s: hips lead, lunge, straight right into the opponent's left cheek at Hit 0.18 (Zone CheekL), sink + hold, two-step recovery.
+- quality: windup clean; swing clean except FootR SLIDE 16.6 cm (deliberate back-foot drag with the lunge). check heavy round trip OK. Compile clean. Not played.
+- CLAUDE.md: key with the Blender MCP when connected, otherwise headless; no more stop-and-ask.
+- Next: the cheek-impact reaction on the opponent (cheek squash face shape, head snap, hit-stop, flash) to go with this punch.

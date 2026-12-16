@@ -24,8 +24,9 @@ These rules come from the repo owner and apply to every session.
 ## Animations: always use Blender (workflow + checklist: `docs/ANIMATION.md`)
 - Every new or changed animation is made in Blender: posed and keyed on the character's rig (the player is `PlayerRig` in
   `ArtSource/Player/player.blend`, built by `tools/basebody_blender.py`). Don't write pose numbers by hand.
-- Use the `blender` MCP server for keying (Blender 4.5 in `D:\Blender`); headless runs (`blender.exe --background --python ...`)
-  for the checks. If Blender can't be reached, stop and ask the owner; don't fall back to another method.
+- Key with the `blender` MCP server when it is connected (Blender 4.5 in `D:\Blender`); when it isn't, don't wait for it: key
+  headless (`blender.exe --background --python ...`, building the actions in player.blend from a script). Checks run headless
+  either way. (Owner, 2026-12-16: the old "stop and ask if Blender can't be reached" rule is dropped.)
 - The player's moves play as keyed poses through the game's IK (`BasicMovesets.cs`, `AttackPoseSolver`); Blender runs a copy of
   that solver (`tools/attack_keys_blender.py`). Before a move goes in: `quality <move>` is clean (text report: pops, flips, reach,
   foot slides, timing) and `check <move>` passes. There are no web benches any more (retired 2026-12-08); don't build new ones.
