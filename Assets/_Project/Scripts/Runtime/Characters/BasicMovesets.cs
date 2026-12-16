@@ -2304,10 +2304,12 @@ namespace LightMMORPG.Characters
             // with tools/attack_keys_blender.py (export heavy) as baked 60 Hz curves.
             // Wind-up: the hips and chest turn away until the back faces the opponent, a deep hunched crouch, the right fist drawn back
             // past the hip with the elbow down, the head looking back over the shoulder at the target; the lead foot steps out.
-            // Full charge coils deeper (lower, more turn, the fist further back). Release: the hips lead (the fist still back), the
-            // body untwists into a long lunge and the arm drives straight into the opponent's left cheek (0.18 s), sinks a little and
-            // holds, then the lead foot steps back and the back foot follows into the guard. The back foot drags ~10 cm forward
-            // with the lunge (heel up): that SLIDE in `quality swing` is deliberate.
+            // Full charge coils deeper (lower, more turn, the fist further back). Release: the hips lead, the fist swings out round
+            // the side, then (owner 2026-12-16: "the fist goes straight") from 0.11 s it is keyed every 0.01 s with the forearm
+            // aimed at the cheek, the elbow rising from low behind it onto the shoulder->cheek line, and lands on the opponent's
+            // left cheek at speed (0.22 s). Then the slow punch-out ("when it connects ... a slow punch out"): the fist keeps
+            // pushing ~12 cm through the cheek over 0.36 s as the body leans in, before the two-step recovery into the guard.
+            // The back foot drags forward with the lunge (heel up): that SLIDE in `quality swing` is deliberate.
             var coiled = new AttackPose
             {
                 RootPos = new Vector3(0f, 0f, -0.1f), RootYaw = 70f, RootPitch = 8f, HipsPos = new Vector3(0f, -0.42f, -0.05f),
@@ -2489,8 +2491,8 @@ namespace LightMMORPG.Characters
                 },
                 Swing = new AttackMove
                 {
-                    Name = "Charged punch", Zone = HitZone.CheekL, Limb = StrikeLimb.HandR, Hit = 0.18f, Streak = new Vector2(0.06f, 0.24f), Length = 0.72f, Big = true,
-                    KeyTimes = new[] { 0f, 0.085f, 0.18f, 0.26f, 0.36f, 0.5f, 0.62f, 0.72f },
+                    Name = "Charged punch", Zone = HitZone.CheekL, Limb = StrikeLimb.HandR, Hit = 0.22f, Streak = new Vector2(0.08f, 0.30f), Length = 1.08f, Big = true,
+                    KeyTimes = new[] { 0f, 0.05f, 0.11f, 0.12f, 0.13f, 0.14f, 0.15f, 0.16f, 0.17f, 0.18f, 0.19f, 0.2f, 0.21f, 0.22f, 0.4f, 0.58f, 0.72f, 0.86f, 0.98f, 1.08f },
                     Baked = new[]
                     {
                         new AttackPose
@@ -2504,395 +2506,585 @@ namespace LightMMORPG.Characters
                         }, // 0.000 s
                         new AttackPose
                         {
-                            RootPos = new Vector3(0f, 0f, -0.0694f), RootYaw = 59.752f, RootPitch = 8f,
-                            HipsPos = new Vector3(0f, -0.3513f, -0.036f), HipsYaw = 13.096f, HipsPitch = 11.927f, TorsoYaw = 23.791f,
-                            TorsoPitch = 29.59f, TorsoRoll = -5.795f, HeadPitch = -6f, ArmL = new Vector3(-0.0336f, 1.0084f, 0.469f),
-                            TwistL = -15.281f, OpenL = 0.1472f, ArmR = new Vector3(0.21f, 0.9792f, -0.4036f), TwistR = 35.038f,
-                            ElbowR = new Vector3(0.205f, -0.71f, -0.4907f), LegL = new Vector3(-0.219f, 0.1165f, 0.452f),
-                            FootYawL = 23.365f, LegR = new Vector3(0.22f, 0.105f, -0.2199f), FootYawR = 64.131f, FootPitchR = 0.459f,
+                            RootPos = new Vector3(0f, 0f, -0.0592f), RootYaw = 59.082f, RootPitch = 8f,
+                            HipsPos = new Vector3(0f, -0.3497f, -0.0369f), HipsYaw = 13.048f, HipsPitch = 11.481f, TorsoYaw = 23.287f,
+                            TorsoPitch = 29.304f, TorsoRoll = -4.963f, HeadPitch = -6f, ArmL = new Vector3(-0.0322f, 0.9967f, 0.4607f),
+                            TwistL = -16.296f, OpenL = 0.137f, ArmR = new Vector3(0.2778f, 0.9894f, -0.3815f), TwistR = 35.728f,
+                            ElbowR = new Vector3(0.2022f, -0.713f, -0.4981f), LegL = new Vector3(-0.2174f, 0.1134f, 0.4523f),
+                            FootYawL = 22.96f, LegR = new Vector3(0.22f, 0.105f, -0.22f), FootYawR = 63.898f, FootPitchR = 0.63f,
                         }, // 0.017 s
                         new AttackPose
                         {
-                            RootPos = new Vector3(0f, 0f, -0.0396f), RootYaw = 53.7f, RootPitch = 8f,
-                            HipsPos = new Vector3(0f, -0.3291f, -0.0264f), HipsYaw = 10.74f, HipsPitch = 11.703f, TorsoYaw = 22.991f,
-                            TorsoPitch = 28.459f, TorsoRoll = -5.229f, HeadPitch = -6f, ArmL = new Vector3(-0.0686f, 1.0772f, 0.4926f),
-                            TwistL = -16.037f, OpenL = 0.1396f, ArmR = new Vector3(0.2341f, 1.0323f, -0.3516f), TwistR = 35.302f,
-                            ElbowR = new Vector3(0.217f, -0.7341f, -0.4644f), LegL = new Vector3(-0.2166f, 0.1442f, 0.4845f),
-                            FootYawL = 21.629f, LegR = new Vector3(0.22f, 0.105f, -0.2194f), FootYawR = 61.62f, FootPitchR = 1.838f,
+                            RootPos = new Vector3(0f, 0f, -0.0118f), RootYaw = 52.164f, RootPitch = 8f,
+                            HipsPos = new Vector3(0f, -0.3261f, -0.0293f), HipsYaw = 10.762f, HipsPitch = 10.519f, TorsoYaw = 21.684f,
+                            TorsoPitch = 27.719f, TorsoRoll = -3.037f, HeadPitch = -6f, ArmL = new Vector3(-0.0621f, 1.0401f, 0.4659f),
+                            TwistL = -18.704f, OpenL = 0.113f, ArmR = new Vector3(0.4222f, 1.0588f, -0.2763f), TwistR = 37.566f,
+                            ElbowR = new Vector3(0.2156f, -0.737f, -0.4852f), LegL = new Vector3(-0.2126f, 0.134f, 0.4823f),
+                            FootYawL = 20.587f, LegR = new Vector3(0.22f, 0.105f, -0.22f), FootYawR = 61.241f, FootPitchR = 2.149f,
                         }, // 0.033 s
                         new AttackPose
                         {
-                            RootPos = new Vector3(0f, 0f, 0.0062f), RootYaw = 44.885f, RootPitch = 8f,
-                            HipsPos = new Vector3(0f, -0.2996f, -0.0148f), HipsYaw = 7.468f, HipsPitch = 11.325f, TorsoYaw = 21.347f,
-                            TorsoPitch = 26.758f, TorsoRoll = -4.379f, HeadPitch = -6f, ArmL = new Vector3(-0.1164f, 1.1616f, 0.5253f),
-                            TwistL = -17.139f, OpenL = 0.1286f, ArmR = new Vector3(0.2631f, 1.1127f, -0.2599f), TwistR = 36.018f,
-                            ElbowR = new Vector3(0.2315f, -0.7631f, -0.4235f), LegL = new Vector3(-0.2137f, 0.1776f, 0.5323f),
-                            FootYawL = 19.046f, LegR = new Vector3(0.22f, 0.105f, -0.218f), FootYawR = 57.616f, FootPitchR = 4.141f,
+                            RootPos = new Vector3(0f, 0f, 0.04f), RootYaw = 44f, RootPitch = 8f, HipsPos = new Vector3(0f, -0.3f, -0.02f),
+                            HipsYaw = 8f, HipsPitch = 10f, TorsoYaw = 20f, TorsoPitch = 26f, TorsoRoll = -2f, HeadPitch = -6f,
+                            ArmL = new Vector3(-0.1f, 1.1f, 0.48f), TwistL = -20f, OpenL = 0.1f, ArmR = new Vector3(0.5f, 1.14f, -0.12f),
+                            TwistR = 40f, ElbowR = new Vector3(0.25f, -0.75f, -0.45f), LegL = new Vector3(-0.21f, 0.16f, 0.52f),
+                            FootYawL = 18f, LegR = new Vector3(0.22f, 0.105f, -0.22f), FootYawR = 58f, FootPitchR = 4f,
                         }, // 0.050 s
                         new AttackPose
                         {
-                            RootPos = new Vector3(0f, 0f, 0.0647f), RootYaw = 34.345f, RootPitch = 8f,
-                            HipsPos = new Vector3(0f, -0.2686f, -0.0048f), HipsYaw = 3.816f, HipsPitch = 10.785f, TorsoYaw = 18.6f,
-                            TorsoPitch = 24.637f, TorsoRoll = -3.319f, HeadPitch = -6f, ArmL = new Vector3(-0.1684f, 1.237f, 0.5618f),
-                            TwistL = -18.457f, OpenL = 0.1154f, ArmR = new Vector3(0.2881f, 1.2135f, -0.1244f), TwistR = 37.412f,
-                            ElbowR = new Vector3(0.244f, -0.7881f, -0.3701f), LegL = new Vector3(-0.2112f, 0.2063f, 0.5904f),
-                            FootYawL = 15.872f, LegR = new Vector3(0.22f, 0.105f, -0.2152f), FootYawR = 52.266f, FootPitchR = 7.372f,
+                            RootPos = new Vector3(0f, 0f, 0.0791f), RootYaw = 36.767f, RootPitch = 8f,
+                            HipsPos = new Vector3(0f, -0.2797f, -0.0114f), HipsYaw = 5.46f, HipsPitch = 10f, TorsoYaw = 18.789f,
+                            TorsoPitch = 24.723f, TorsoRoll = -2f, HeadPitch = -6f, ArmL = new Vector3(-0.1375f, 1.1659f, 0.5067f),
+                            TwistL = -20f, OpenL = 0.1f, ArmR = new Vector3(0.4819f, 1.2098f, 0.0697f), TwistR = 42.605f,
+                            ElbowR = new Vector3(0.3111f, -0.7092f, -0.2103f), LegL = new Vector3(-0.21f, 0.1851f, 0.5574f),
+                            FootYawL = 16.057f, LegR = new Vector3(0.22f, 0.105f, -0.2198f), FootYawR = 54.9f, FootPitchR = 5.78f,
                         }, // 0.067 s
                         new AttackPose
                         {
-                            RootPos = new Vector3(0f, 0f, 0.1328f), RootYaw = 23.12f, RootPitch = 8f,
-                            HipsPos = new Vector3(0f, -0.2422f, 0f), HipsYaw = 0.32f, HipsPitch = 10.08f, TorsoYaw = 14.495f,
-                            TorsoPitch = 22.248f, TorsoRoll = -2.124f, HeadPitch = -6f, ArmL = new Vector3(-0.2158f, 1.2786f, 0.5968f),
-                            TwistL = -19.86f, OpenL = 0.1014f, ArmR = new Vector3(0.2999f, 1.328f, 0.0589f), TwistR = 39.712f,
-                            ElbowR = new Vector3(0.2499f, -0.7999f, -0.3068f), LegL = new Vector3(-0.21f, 0.2199f, 0.6536f),
-                            FootYawL = 12.36f, LegR = new Vector3(0.22f, 0.105f, -0.2106f), FootYawR = 45.715f, FootPitchR = 11.533f,
+                            RootPos = new Vector3(0f, 0f, 0.1092f), RootYaw = 30.342f, RootPitch = 8f,
+                            HipsPos = new Vector3(0f, -0.2642f, -0.0047f), HipsYaw = 3.212f, HipsPitch = 10f, TorsoYaw = 17.602f,
+                            TorsoPitch = 23.746f, TorsoRoll = -2f, HeadPitch = -6f, ArmL = new Vector3(-0.1722f, 1.226f, 0.5422f),
+                            TwistL = -20f, OpenL = 0.1f, ArmR = new Vector3(0.4407f, 1.265f, 0.2659f), TwistR = 45.324f,
+                            ElbowR = new Vector3(0.3871f, -0.6239f, 0.2302f), LegL = new Vector3(-0.21f, 0.2054f, 0.5947f),
+                            FootYawL = 14.568f, LegR = new Vector3(0.22f, 0.105f, -0.2183f), FootYawR = 51.679f, FootPitchR = 7.704f,
                         }, // 0.083 s
                         new AttackPose
                         {
-                            RootPos = new Vector3(0f, 0f, 0.2069f), RootYaw = 12.188f, RootPitch = 7.866f,
-                            HipsPos = new Vector3(0f, -0.2239f, 0f), HipsYaw = -2.557f, HipsPitch = 9.217f, TorsoYaw = 8.915f,
-                            TorsoPitch = 19.745f, TorsoRoll = -0.873f, HeadPitch = -6.134f, ArmL = new Vector3(-0.2515f, 1.2881f, 0.6256f),
-                            TwistL = -21.227f, OpenL = 0.0877f, ArmR = new Vector3(0.2846f, 1.4493f, 0.2899f), TwistR = 43.885f,
-                            ElbowR = new Vector3(0.25f, -0.8f, -0.2363f), LegL = new Vector3(-0.2107f, 0.2123f, 0.7169f),
-                            FootYawL = 8.764f, LegR = new Vector3(0.2207f, 0.105f, -0.2002f), FootYawR = 38.193f, FootPitchR = 16.552f,
+                            RootPos = new Vector3(0f, 0f, 0.1388f), RootYaw = 24.027f, RootPitch = 8f,
+                            HipsPos = new Vector3(0f, -0.2497f, -0.0007f), HipsYaw = 1.166f, HipsPitch = 10f, TorsoYaw = 15.737f,
+                            TorsoPitch = 22.745f, TorsoRoll = -2f, HeadPitch = -6f, ArmL = new Vector3(-0.2034f, 1.2683f, 0.5796f),
+                            TwistL = -20f, OpenL = 0.1f, ArmR = new Vector3(0.3963f, 1.307f, 0.4392f), TwistR = 48.192f,
+                            ElbowR = new Vector3(0.4617f, -0.5496f, 0.6031f), LegL = new Vector3(-0.21f, 0.2178f, 0.6342f),
+                            FootYawL = 13.08f, LegR = new Vector3(0.22f, 0.105f, -0.2142f), FootYawR = 47.826f, FootPitchR = 10.139f,
                         }, // 0.100 s
                         new AttackPose
                         {
-                            RootPos = new Vector3(0f, 0f, 0.2815f), RootYaw = 2.189f, RootPitch = 7.481f,
-                            HipsPos = new Vector3(0f, -0.2119f, 0f), HipsYaw = -4.749f, HipsPitch = 8.281f, TorsoYaw = 2.492f,
-                            TorsoPitch = 17.309f, TorsoRoll = 0.345f, HeadPitch = -6.519f, ArmL = new Vector3(-0.2754f, 1.2941f, 0.6475f),
-                            TwistL = -22.476f, OpenL = 0.0752f, ArmR = new Vector3(0.2404f, 1.5683f, 0.5457f), TwistR = 50.261f,
-                            ElbowR = new Vector3(0.25f, -0.8f, -0.1645f), LegL = new Vector3(-0.2126f, 0.1902f, 0.7762f),
-                            FootYawL = 5.328f, LegR = new Vector3(0.2226f, 0.105f, -0.1817f), FootYawR = 30.36f, FootPitchR = 21.95f,
+                            RootPos = new Vector3(0f, 0f, 0.1766f), RootYaw = 17.137f, RootPitch = 7.979f,
+                            HipsPos = new Vector3(0f, -0.2327f, 0f), HipsYaw = -0.762f, HipsPitch = 9.958f, TorsoYaw = 12.506f,
+                            TorsoPitch = 21.406f, TorsoRoll = -1.947f, HeadPitch = -6.021f, ArmL = new Vector3(-0.2301f, 1.2834f, 0.612f),
+                            TwistL = -20.053f, OpenL = 0.0995f, ArmR = new Vector3(0.3676f, 1.3384f, 0.5634f), TwistR = 51.245f,
+                            ElbowR = new Vector3(0.52f, -0.5429f, 0.659f), LegL = new Vector3(-0.2101f, 0.2188f, 0.6783f),
+                            FootYawL = 11.15f, LegR = new Vector3(0.2201f, 0.105f, -0.2062f), FootYawR = 42.846f, FootPitchR = 13.447f,
                         }, // 0.117 s
                         new AttackPose
                         {
-                            RootPos = new Vector3(0f, 0f, 0.3504f), RootYaw = -6.35f, RootPitch = 6.974f,
-                            HipsPos = new Vector3(0f, -0.2047f, 0f), HipsYaw = -6.322f, HipsPitch = 7.382f, TorsoYaw = -3.89f,
-                            TorsoPitch = 15.13f, TorsoRoll = 1.435f, HeadPitch = -7.026f, ArmL = new Vector3(-0.2897f, 1.2976f, 0.6632f),
-                            TwistL = -23.544f, OpenL = 0.0646f, ArmR = new Vector3(0.182f, 1.6753f, 0.7953f), TwistR = 57.453f,
-                            ElbowR = new Vector3(0.25f, -0.8f, -0.0982f), LegL = new Vector3(-0.2151f, 0.161f, 0.8279f), FootYawL = 2.295f,
-                            LegR = new Vector3(0.2251f, 0.105f, -0.1597f), FootYawR = 23.024f, FootPitchR = 27.106f,
+                            RootPos = new Vector3(0f, 0f, 0.2253f), RootYaw = 9.536f, RootPitch = 7.768f,
+                            HipsPos = new Vector3(0f, -0.2122f, 0f), HipsYaw = -2.596f, HipsPitch = 9.536f, TorsoYaw = 7.807f,
+                            TorsoPitch = 19.638f, TorsoRoll = -1.421f, HeadPitch = -6.232f, ArmL = new Vector3(-0.2521f, 1.2902f, 0.636f),
+                            TwistL = -20.579f, OpenL = 0.0942f, ArmR = new Vector3(0.3407f, 1.3783f, 0.6893f), TwistR = 54.458f,
+                            ElbowR = new Vector3(0.5867f, -0.5275f, 0.6137f), LegL = new Vector3(-0.2112f, 0.2067f, 0.7266f),
+                            FootYawL = 8.648f, LegR = new Vector3(0.2212f, 0.105f, -0.1936f), FootYawR = 36.731f, FootPitchR = 17.629f,
                         }, // 0.133 s
                         new AttackPose
                         {
-                            RootPos = new Vector3(0f, 0f, 0.4073f), RootYaw = -12.901f, RootPitch = 6.472f,
-                            HipsPos = new Vector3(0f, -0.2013f, 0f), HipsYaw = -7.342f, HipsPitch = 6.631f, TorsoYaw = -9.344f,
-                            TorsoPitch = 13.396f, TorsoRoll = 2.302f, HeadPitch = -7.528f, ArmL = new Vector3(-0.297f, 1.2994f, 0.6734f),
-                            TwistL = -24.363f, OpenL = 0.0564f, ArmR = new Vector3(0.1243f, 1.7609f, 1.0081f), TwistR = 64.058f,
-                            ElbowR = new Vector3(0.25f, -0.8f, -0.0443f), LegL = new Vector3(-0.2176f, 0.1322f, 0.8682f),
-                            FootYawL = -0.094f, LegR = new Vector3(0.2276f, 0.105f, -0.139f), FootYawR = 16.992f, FootPitchR = 31.404f,
+                            RootPos = new Vector3(0f, 0f, 0.2802f), RootYaw = 1.803f, RootPitch = 7.399f,
+                            HipsPos = new Vector3(0f, -0.1901f, 0f), HipsYaw = -4.27f, HipsPitch = 8.798f, TorsoYaw = 2.288f,
+                            TorsoPitch = 17.649f, TorsoRoll = -0.497f, HeadPitch = -6.601f, ArmL = new Vector3(-0.2696f, 1.2948f, 0.6529f),
+                            TwistL = -21.503f, OpenL = 0.085f, ArmR = new Vector3(0.3016f, 1.4365f, 0.8255f), TwistR = 57.739f,
+                            ElbowR = new Vector3(0.6849f, -0.4611f, 0.5642f), LegL = new Vector3(-0.213f, 0.1854f, 0.7755f),
+                            FootYawL = 5.859f, LegR = new Vector3(0.223f, 0.105f, -0.1779f), FootYawR = 30.113f, FootPitchR = 22.226f,
                         }, // 0.150 s
                         new AttackPose
                         {
-                            RootPos = new Vector3(0f, 0f, 0.4462f), RootYaw = -16.936f, RootPitch = 6.107f,
-                            HipsPos = new Vector3(0f, -0.2001f, 0f), HipsYaw = -7.877f, HipsPitch = 6.136f, TorsoYaw = -12.986f,
-                            TorsoPitch = 12.296f, TorsoRoll = 2.852f, HeadPitch = -7.893f, ArmL = new Vector3(-0.2997f, 1.2999f, 0.6788f),
-                            TwistL = -24.867f, OpenL = 0.0513f, ArmR = new Vector3(0.0823f, 1.8153f, 1.1533f), TwistR = 68.677f,
-                            ElbowR = new Vector3(0.25f, -0.8f, -0.0095f), LegL = new Vector3(-0.2195f, 0.1112f, 0.8933f),
-                            FootYawL = -1.598f, LegR = new Vector3(0.2295f, 0.105f, -0.1243f), FootYawR = 13.072f, FootPitchR = 34.224f,
+                            RootPos = new Vector3(0f, 0f, 0.3361f), RootYaw = -5.436f, RootPitch = 6.955f,
+                            HipsPos = new Vector3(0f, -0.1687f, 0f), HipsYaw = -5.716f, HipsPitch = 7.909f, TorsoYaw = -3.348f,
+                            TorsoPitch = 15.666f, TorsoRoll = 0.614f, HeadPitch = -7.045f, ArmL = new Vector3(-0.2828f, 1.2977f, 0.6642f),
+                            TwistL = -22.614f, OpenL = 0.0739f, ArmR = new Vector3(0.2486f, 1.5168f, 0.9513f), TwistR = 60.987f,
+                            ElbowR = new Vector3(0.8054f, -0.3334f, 0.4864f), LegL = new Vector3(-0.2152f, 0.1599f, 0.8211f),
+                            FootYawL = 3.091f, LegR = new Vector3(0.2252f, 0.105f, -0.161f), FootYawR = 23.663f, FootPitchR = 26.748f,
                         }, // 0.167 s
                         new AttackPose
                         {
-                            RootPos = new Vector3(0f, 0f, 0.4612f), RootYaw = -18f, RootPitch = 6f,
-                            HipsPos = new Vector3(0f, -0.2001f, 0f), HipsYaw = -8f, HipsPitch = 6f, TorsoYaw = -14f, TorsoPitch = 12.01f,
-                            TorsoRoll = 3f, HeadPitch = -7.996f, ArmL = new Vector3(-0.3f, 1.3f, 0.68f), TwistL = -25f, OpenL = 0.05f,
-                            ArmR = new Vector3(0.07f, 1.83f, 1.2024f), TwistR = 70f, ElbowR = new Vector3(0.25f, -0.8f, 0f),
-                            LegL = new Vector3(-0.22f, 0.105f, 0.9f), FootYawL = -2f, LegR = new Vector3(0.23f, 0.105f, -0.12f),
-                            FootYawR = 12f, FootPitchR = 35f,
+                            RootPos = new Vector3(0f, 0f, 0.3877f), RootYaw = -11.557f, RootPitch = 6.519f,
+                            HipsPos = new Vector3(0f, -0.1501f, 0f), HipsYaw = -6.865f, HipsPitch = 7.037f, TorsoYaw = -8.399f,
+                            TorsoPitch = 13.916f, TorsoRoll = 1.704f, HeadPitch = -7.481f, ArmL = new Vector3(-0.2921f, 1.2993f, 0.6714f),
+                            TwistL = -23.704f, OpenL = 0.063f, ArmR = new Vector3(0.1879f, 1.6135f, 1.0557f), TwistR = 64.102f,
+                            ElbowR = new Vector3(0.9052f, -0.1381f, 0.3948f), LegL = new Vector3(-0.2174f, 0.1348f, 0.8596f),
+                            FootYawL = 0.657f, LegR = new Vector3(0.2274f, 0.105f, -0.1447f), FootYawR = 18.055f, FootPitchR = 30.704f,
                         }, // 0.183 s
                         new AttackPose
                         {
-                            RootPos = new Vector3(0f, 0f, 0.4658f), RootYaw = -18f, RootPitch = 6f,
-                            HipsPos = new Vector3(0f, -0.2016f, 0f), HipsYaw = -8f, HipsPitch = 6f, TorsoYaw = -14f, TorsoPitch = 12.313f,
-                            TorsoRoll = 3f, HeadPitch = -7.866f, ArmL = new Vector3(-0.3f, 1.3f, 0.68f), TwistL = -25f, OpenL = 0.05f,
-                            ArmR = new Vector3(0.07f, 1.8289f, 1.2116f), TwistR = 70f, ElbowR = new Vector3(0.25f, -0.8f, 0f),
-                            LegL = new Vector3(-0.22f, 0.105f, 0.9f), FootYawL = -2f, LegR = new Vector3(0.23f, 0.105f, -0.12f),
-                            FootYawR = 12f, FootPitchR = 35f,
+                            RootPos = new Vector3(0f, 0f, 0.4296f), RootYaw = -15.933f, RootPitch = 6.174f,
+                            HipsPos = new Vector3(0f, -0.1365f, 0f), HipsYaw = -7.646f, HipsPitch = 6.349f, TorsoYaw = -12.165f,
+                            TorsoPitch = 12.624f, TorsoRoll = 2.564f, HeadPitch = -7.826f, ArmL = new Vector3(-0.2977f, 1.2999f, 0.6759f),
+                            TwistL = -24.564f, OpenL = 0.0544f, ArmR = new Vector3(0.1255f, 1.7187f, 1.1342f), TwistR = 66.986f,
+                            ElbowR = new Vector3(0.9371f, 0.1321f, 0.3231f), LegL = new Vector3(-0.2191f, 0.115f, 0.8871f),
+                            FootYawL = -1.135f, LegR = new Vector3(0.2291f, 0.105f, -0.1308f), FootYawR = 13.963f, FootPitchR = 33.604f,
                         }, // 0.200 s
                         new AttackPose
                         {
-                            RootPos = new Vector3(0f, 0f, 0.4684f), RootYaw = -18f, RootPitch = 6f,
-                            HipsPos = new Vector3(0f, -0.2044f, 0f), HipsYaw = -8f, HipsPitch = 6f, TorsoYaw = -14f, TorsoPitch = 12.875f,
-                            TorsoRoll = 3f, HeadPitch = -7.557f, ArmL = new Vector3(-0.3f, 1.3f, 0.68f), TwistL = -25f, OpenL = 0.05f,
-                            ArmR = new Vector3(0.07f, 1.8268f, 1.2168f), TwistR = 70f, ElbowR = new Vector3(0.25f, -0.8f, 0f),
-                            LegL = new Vector3(-0.22f, 0.105f, 0.9f), FootYawL = -2f, LegR = new Vector3(0.23f, 0.105f, -0.12f),
-                            FootYawR = 12f, FootPitchR = 35f,
+                            RootPos = new Vector3(0f, 0f, 0.4568f), RootYaw = -17.938f, RootPitch = 6.005f,
+                            HipsPos = new Vector3(0f, -0.1302f, 0f), HipsYaw = -7.99f, HipsPitch = 6.011f, TorsoYaw = -13.944f,
+                            TorsoPitch = 12.019f, TorsoRoll = 2.987f, HeadPitch = -7.995f, ArmL = new Vector3(-0.2999f, 1.3f, 0.6793f),
+                            TwistL = -24.987f, OpenL = 0.0501f, ArmR = new Vector3(0.0776f, 1.8129f, 1.1897f), TwistR = 69.538f,
+                            ElbowR = new Vector3(0.8229f, 0.4654f, 0.3072f), LegL = new Vector3(-0.22f, 0.1053f, 0.8996f),
+                            FootYawL = -1.974f, LegR = new Vector3(0.23f, 0.105f, -0.1212f), FootYawR = 12.059f, FootPitchR = 34.958f,
                         }, // 0.217 s
                         new AttackPose
                         {
-                            RootPos = new Vector3(0f, 0f, 0.4696f), RootYaw = -18f, RootPitch = 6f,
-                            HipsPos = new Vector3(0f, -0.2074f, 0f), HipsYaw = -8f, HipsPitch = 6f, TorsoYaw = -14f, TorsoPitch = 13.481f,
-                            TorsoRoll = 3f, HeadPitch = -7.081f, ArmL = new Vector3(-0.3f, 1.3f, 0.68f), TwistL = -25f, OpenL = 0.05f,
-                            ArmR = new Vector3(0.07f, 1.8242f, 1.2193f), TwistR = 70f, ElbowR = new Vector3(0.25f, -0.8f, 0f),
-                            LegL = new Vector3(-0.22f, 0.105f, 0.9f), FootYawL = -2f, LegR = new Vector3(0.23f, 0.105f, -0.12f),
-                            FootYawR = 12f, FootPitchR = 35f,
+                            RootPos = new Vector3(0f, 0f, 0.4702f), RootYaw = -18f, RootPitch = 6f,
+                            HipsPos = new Vector3(0f, -0.1301f, 0f), HipsYaw = -8f, HipsPitch = 6f, TorsoYaw = -14f, TorsoPitch = 12.056f,
+                            TorsoRoll = 3f, HeadPitch = -7.98f, ArmL = new Vector3(-0.3f, 1.3f, 0.683f), TwistL = -25f, OpenL = 0.05f,
+                            ArmR = new Vector3(0.0696f, 1.8285f, 1.2052f), TwistR = 71.672f,
+                            ElbowR = new Vector3(0.7483f, 0.4349f, 0.284f), LegL = new Vector3(-0.22f, 0.105f, 0.9f), FootYawL = -2f,
+                            LegR = new Vector3(0.23f, 0.105f, -0.116f), FootYawR = 12f, FootPitchR = 35f,
                         }, // 0.233 s
                         new AttackPose
                         {
-                            RootPos = new Vector3(0f, 0f, 0.47f), RootYaw = -18f, RootPitch = 6f, HipsPos = new Vector3(0f, -0.2096f, 0f),
-                            HipsYaw = -8f, HipsPitch = 6f, TorsoYaw = -14f, TorsoPitch = 13.914f, TorsoRoll = 3f, HeadPitch = -6.45f,
-                            ArmL = new Vector3(-0.3f, 1.3f, 0.68f), TwistL = -25f, OpenL = 0.05f,
-                            ArmR = new Vector3(0.07f, 1.8215f, 1.22f), TwistR = 70f, ElbowR = new Vector3(0.25f, -0.8f, 0f),
-                            LegL = new Vector3(-0.22f, 0.105f, 0.9f), FootYawL = -2f, LegR = new Vector3(0.23f, 0.105f, -0.12f),
-                            FootYawR = 12f, FootPitchR = 35f,
+                            RootPos = new Vector3(0f, 0f, 0.4804f), RootYaw = -18f, RootPitch = 6f,
+                            HipsPos = new Vector3(0f, -0.1304f, 0f), HipsYaw = -8f, HipsPitch = 6f, TorsoYaw = -14f, TorsoPitch = 12.271f,
+                            TorsoRoll = 3f, HeadPitch = -7.904f, ArmL = new Vector3(-0.3f, 1.3f, 0.6872f), TwistL = -25f, OpenL = 0.05f,
+                            ArmR = new Vector3(0.0692f, 1.8267f, 1.2117f), TwistR = 73.401f,
+                            ElbowR = new Vector3(0.6985f, 0.3114f, 0.2556f), LegL = new Vector3(-0.22f, 0.105f, 0.9f), FootYawL = -2f,
+                            LegR = new Vector3(0.23f, 0.105f, -0.1119f), FootYawR = 12f, FootPitchR = 35f,
                         }, // 0.250 s
                         new AttackPose
                         {
-                            RootPos = new Vector3(0f, 0f, 0.47f), RootYaw = -18.025f, RootPitch = 6f,
-                            HipsPos = new Vector3(0f, -0.2098f, 0f), HipsYaw = -8f, HipsPitch = 6f, TorsoYaw = -14.025f,
-                            TorsoPitch = 13.949f, TorsoRoll = 3f, HeadPitch = -5.673f, ArmL = new Vector3(-0.3f, 1.3f, 0.6797f),
-                            TwistL = -25f, OpenL = 0.05f, ArmR = new Vector3(0.0694f, 1.8191f, 1.22f), TwistR = 70f,
-                            ElbowR = new Vector3(0.25f, -0.8f, 0f), LegL = new Vector3(-0.22f, 0.105f, 0.9f), FootYawL = -2f,
-                            LegR = new Vector3(0.23f, 0.105f, -0.12f), FootYawR = 12f, FootPitchR = 35f,
+                            RootPos = new Vector3(0f, 0f, 0.4882f), RootYaw = -18f, RootPitch = 6f,
+                            HipsPos = new Vector3(0f, -0.1309f, 0f), HipsYaw = -8f, HipsPitch = 6f, TorsoYaw = -14f, TorsoPitch = 12.627f,
+                            TorsoRoll = 3f, HeadPitch = -7.779f, ArmL = new Vector3(-0.3f, 1.3f, 0.6921f), TwistL = -25f, OpenL = 0.05f,
+                            ArmR = new Vector3(0.0687f, 1.8248f, 1.2181f), TwistR = 74.78f,
+                            ElbowR = new Vector3(0.6486f, 0.1879f, 0.2272f), LegL = new Vector3(-0.22f, 0.105f, 0.9f), FootYawL = -2f,
+                            LegR = new Vector3(0.23f, 0.105f, -0.1089f), FootYawR = 12f, FootPitchR = 35f,
                         }, // 0.267 s
                         new AttackPose
                         {
-                            RootPos = new Vector3(0f, 0f, 0.47f), RootYaw = -18.276f, RootPitch = 6f,
-                            HipsPos = new Vector3(0f, -0.2074f, 0f), HipsYaw = -8f, HipsPitch = 6f, TorsoYaw = -14.276f,
-                            TorsoPitch = 13.448f, TorsoRoll = 3f, HeadPitch = -4.797f, ArmL = new Vector3(-0.3f, 1.3f, 0.6772f),
-                            TwistL = -25f, OpenL = 0.05f, ArmR = new Vector3(0.0631f, 1.8166f, 1.22f), TwistR = 70f,
-                            ElbowR = new Vector3(0.25f, -0.8f, 0f), LegL = new Vector3(-0.22f, 0.105f, 0.9f), FootYawL = -2f,
-                            LegR = new Vector3(0.23f, 0.105f, -0.12f), FootYawR = 12f, FootPitchR = 35f,
+                            RootPos = new Vector3(0f, 0f, 0.494f), RootYaw = -18f, RootPitch = 6f, HipsPos = new Vector3(0f, -0.1316f, 0f),
+                            HipsYaw = -8f, HipsPitch = 6f, TorsoYaw = -14f, TorsoPitch = 13.104f, TorsoRoll = 3f, HeadPitch = -7.612f,
+                            ArmL = new Vector3(-0.3f, 1.3f, 0.6973f), TwistL = -25f, OpenL = 0.05f,
+                            ArmR = new Vector3(0.0682f, 1.823f, 1.2246f), TwistR = 75.866f,
+                            ElbowR = new Vector3(0.5988f, 0.0644f, 0.1988f), LegL = new Vector3(-0.22f, 0.105f, 0.9f), FootYawL = -2f,
+                            LegR = new Vector3(0.23f, 0.105f, -0.1066f), FootYawR = 12f, FootPitchR = 35f,
                         }, // 0.283 s
                         new AttackPose
                         {
-                            RootPos = new Vector3(0f, 0f, 0.47f), RootYaw = -18.704f, RootPitch = 6f,
-                            HipsPos = new Vector3(0f, -0.203f, 0f), HipsYaw = -8f, HipsPitch = 6f, TorsoYaw = -14.704f,
-                            TorsoPitch = 12.592f, TorsoRoll = 3f, HeadPitch = -3.908f, ArmL = new Vector3(-0.3f, 1.3f, 0.673f),
-                            TwistL = -25f, OpenL = 0.05f, ArmR = new Vector3(0.0524f, 1.8117f, 1.22f), TwistR = 70f,
-                            ElbowR = new Vector3(0.25f, -0.8f, 0f), LegL = new Vector3(-0.22f, 0.105f, 0.9f), FootYawL = -2f,
-                            LegR = new Vector3(0.23f, 0.105f, -0.12f), FootYawR = 12f, FootPitchR = 35f,
+                            RootPos = new Vector3(0f, 0f, 0.4981f), RootYaw = -18f, RootPitch = 6f,
+                            HipsPos = new Vector3(0f, -0.1325f, 0f), HipsYaw = -8f, HipsPitch = 6f, TorsoYaw = -14f, TorsoPitch = 13.679f,
+                            TorsoRoll = 3f, HeadPitch = -7.413f, ArmL = new Vector3(-0.3f, 1.3f, 0.7029f), TwistL = -25f, OpenL = 0.05f,
+                            ArmR = new Vector3(0.0678f, 1.8211f, 1.2311f), TwistR = 76.715f,
+                            ElbowR = new Vector3(0.549f, -0.0591f, 0.1704f), LegL = new Vector3(-0.22f, 0.105f, 0.9f), FootYawL = -2f,
+                            LegR = new Vector3(0.23f, 0.105f, -0.1051f), FootYawR = 12f, FootPitchR = 35f,
                         }, // 0.300 s
                         new AttackPose
                         {
-                            RootPos = new Vector3(0f, 0f, 0.47f), RootYaw = -19.199f, RootPitch = 6f,
-                            HipsPos = new Vector3(0f, -0.1972f, 0f), HipsYaw = -8f, HipsPitch = 6f, TorsoYaw = -15.199f,
-                            TorsoPitch = 11.602f, TorsoRoll = 3f, HeadPitch = -3.097f, ArmL = new Vector3(-0.3f, 1.3f, 0.668f),
-                            TwistL = -25f, OpenL = 0.05f, ArmR = new Vector3(0.04f, 1.8022f, 1.22f), TwistR = 70f,
-                            ElbowR = new Vector3(0.25f, -0.8f, 0f), LegL = new Vector3(-0.22f, 0.105f, 0.9f), FootYawL = -2f,
-                            LegR = new Vector3(0.23f, 0.105f, -0.12f), FootYawR = 12f, FootPitchR = 35f,
+                            RootPos = new Vector3(0f, 0f, 0.501f), RootYaw = -18f, RootPitch = 6f, HipsPos = new Vector3(0f, -0.1336f, 0f),
+                            HipsYaw = -8f, HipsPitch = 6f, TorsoYaw = -14f, TorsoPitch = 14.331f, TorsoRoll = 3f, HeadPitch = -7.19f,
+                            ArmL = new Vector3(-0.3f, 1.3f, 0.7089f), TwistL = -25f, OpenL = 0.05f,
+                            ArmR = new Vector3(0.0673f, 1.8193f, 1.2376f), TwistR = 77.384f,
+                            ElbowR = new Vector3(0.4991f, -0.1826f, 0.142f), LegL = new Vector3(-0.22f, 0.105f, 0.9f), FootYawL = -2f,
+                            LegR = new Vector3(0.23f, 0.105f, -0.104f), FootYawR = 12f, FootPitchR = 35f,
                         }, // 0.317 s
                         new AttackPose
                         {
-                            RootPos = new Vector3(0f, 0f, 0.47f), RootYaw = -19.649f, RootPitch = 6f,
-                            HipsPos = new Vector3(0f, -0.1906f, 0f), HipsYaw = -8f, HipsPitch = 6f, TorsoYaw = -15.649f,
-                            TorsoPitch = 10.702f, TorsoRoll = 3f, HeadPitch = -2.454f, ArmL = new Vector3(-0.3f, 1.3f, 0.6635f),
-                            TwistL = -25f, OpenL = 0.05f, ArmR = new Vector3(0.0288f, 1.7859f, 1.22f), TwistR = 70f,
-                            ElbowR = new Vector3(0.25f, -0.8f, 0f), LegL = new Vector3(-0.22f, 0.105f, 0.9f), FootYawL = -2f,
-                            LegR = new Vector3(0.23f, 0.105f, -0.12f), FootYawR = 12f, FootPitchR = 35f,
+                            RootPos = new Vector3(0f, 0f, 0.5031f), RootYaw = -18f, RootPitch = 6f,
+                            HipsPos = new Vector3(0f, -0.1347f, 0f), HipsYaw = -8f, HipsPitch = 6f, TorsoYaw = -14f, TorsoPitch = 15.039f,
+                            TorsoRoll = 3f, HeadPitch = -6.951f, ArmL = new Vector3(-0.3f, 1.3f, 0.715f), TwistL = -25f, OpenL = 0.05f,
+                            ArmR = new Vector3(0.0669f, 1.8174f, 1.2441f), TwistR = 77.929f,
+                            ElbowR = new Vector3(0.4493f, -0.3061f, 0.1136f), LegL = new Vector3(-0.22f, 0.105f, 0.9f), FootYawL = -2f,
+                            LegR = new Vector3(0.23f, 0.105f, -0.1032f), FootYawR = 12f, FootPitchR = 35f,
                         }, // 0.333 s
                         new AttackPose
                         {
-                            RootPos = new Vector3(0f, 0f, 0.47f), RootYaw = -19.944f, RootPitch = 6f,
-                            HipsPos = new Vector3(0f, -0.1839f, 0f), HipsYaw = -8f, HipsPitch = 6f, TorsoYaw = -15.944f,
-                            TorsoPitch = 10.112f, TorsoRoll = 3f, HeadPitch = -2.069f, ArmL = new Vector3(-0.3f, 1.3f, 0.6606f),
-                            TwistL = -25f, OpenL = 0.05f, ArmR = new Vector3(0.0214f, 1.7605f, 1.22f), TwistR = 70f,
-                            ElbowR = new Vector3(0.25f, -0.8f, 0f), LegL = new Vector3(-0.22f, 0.105f, 0.9f), FootYawL = -2f,
-                            LegR = new Vector3(0.23f, 0.105f, -0.12f), FootYawR = 12f, FootPitchR = 35f,
+                            RootPos = new Vector3(0f, 0f, 0.5046f), RootYaw = -18f, RootPitch = 6f,
+                            HipsPos = new Vector3(0f, -0.1359f, 0f), HipsYaw = -8f, HipsPitch = 6f, TorsoYaw = -14f, TorsoPitch = 15.782f,
+                            TorsoRoll = 3f, HeadPitch = -6.704f, ArmL = new Vector3(-0.3f, 1.3f, 0.7213f), TwistL = -25f, OpenL = 0.05f,
+                            ArmR = new Vector3(0.0664f, 1.8156f, 1.2506f), TwistR = 78.407f,
+                            ElbowR = new Vector3(0.3995f, -0.4295f, 0.0852f), LegL = new Vector3(-0.22f, 0.105f, 0.9f), FootYawL = -2f,
+                            LegR = new Vector3(0.23f, 0.105f, -0.1026f), FootYawR = 12f, FootPitchR = 35f,
                         }, // 0.350 s
                         new AttackPose
                         {
-                            RootPos = new Vector3(0f, 0f, 0.4691f), RootYaw = -19.911f, RootPitch = 5.988f,
-                            HipsPos = new Vector3(0f, -0.1776f, 0f), HipsYaw = -7.965f, HipsPitch = 5.996f, TorsoYaw = -15.917f,
-                            TorsoPitch = 10f, TorsoRoll = 2.98f, HeadPitch = -2.009f, ArmL = new Vector3(-0.2993f, 1.3004f, 0.6601f),
-                            TwistL = -24.967f, OpenL = 0.0497f, ArmR = new Vector3(0.0209f, 1.7239f, 1.2169f), TwistR = 69.797f,
-                            OpenR = 0.0003f, ElbowR = new Vector3(0.2484f, -0.7947f, 0f), LegL = new Vector3(-0.2199f, 0.106f, 0.8989f),
-                            FootYawL = -1.961f, LegR = new Vector3(0.23f, 0.105f, -0.12f), FootYawR = 12.026f, FootPitchR = 34.879f,
+                            RootPos = new Vector3(0f, 0f, 0.506f), RootYaw = -18f, RootPitch = 6f, HipsPos = new Vector3(0f, -0.1373f, 0f),
+                            HipsYaw = -8f, HipsPitch = 6f, TorsoYaw = -14f, TorsoPitch = 16.537f, TorsoRoll = 3f, HeadPitch = -6.457f,
+                            ArmL = new Vector3(-0.3f, 1.3f, 0.7276f), TwistL = -25f, OpenL = 0.05f,
+                            ArmR = new Vector3(0.0659f, 1.8137f, 1.257f), TwistR = 78.874f,
+                            ElbowR = new Vector3(0.3497f, -0.553f, 0.0568f), LegL = new Vector3(-0.22f, 0.105f, 0.9f), FootYawL = -2f,
+                            LegR = new Vector3(0.23f, 0.105f, -0.102f), FootYawR = 12f, FootPitchR = 35f,
                         }, // 0.367 s
                         new AttackPose
                         {
-                            RootPos = new Vector3(0f, 0f, 0.4592f), RootYaw = -18.973f, RootPitch = 5.857f,
-                            HipsPos = new Vector3(0f, -0.172f, 0f), HipsYaw = -7.601f, HipsPitch = 5.953f, TorsoYaw = -15.058f,
-                            TorsoPitch = 10f, TorsoRoll = 2.778f, HeadPitch = -2.104f, ArmL = new Vector3(-0.2919f, 1.305f, 0.6615f),
-                            TwistL = -24.63f, OpenL = 0.0463f, ArmR = new Vector3(0.0304f, 1.6766f, 1.184f), TwistR = 67.685f,
-                            OpenR = 0.0037f, ElbowR = new Vector3(0.2315f, -0.7407f, 0f), LegL = new Vector3(-0.2185f, 0.1165f, 0.8869f),
-                            FootYawL = -1.55f, LegR = new Vector3(0.23f, 0.105f, -0.12f), FootYawR = 12.307f, FootPitchR = 33.607f,
+                            RootPos = new Vector3(0f, 0f, 0.5077f), RootYaw = -18f, RootPitch = 6f,
+                            HipsPos = new Vector3(0f, -0.1386f, 0f), HipsYaw = -8f, HipsPitch = 6f, TorsoYaw = -14f, TorsoPitch = 17.283f,
+                            TorsoRoll = 3f, HeadPitch = -6.22f, ArmL = new Vector3(-0.3f, 1.3f, 0.7338f), TwistL = -25f, OpenL = 0.05f,
+                            ArmR = new Vector3(0.0655f, 1.8119f, 1.2635f), TwistR = 79.386f,
+                            ElbowR = new Vector3(0.2998f, -0.6765f, 0.0284f), LegL = new Vector3(-0.22f, 0.105f, 0.9f), FootYawL = -2f,
+                            LegR = new Vector3(0.23f, 0.105f, -0.1012f), FootYawR = 12f, FootPitchR = 35f,
                         }, // 0.383 s
                         new AttackPose
                         {
-                            RootPos = new Vector3(0f, 0f, 0.44f), RootYaw = -17.18f, RootPitch = 5.606f,
-                            HipsPos = new Vector3(0f, -0.1671f, 0f), HipsYaw = -6.901f, HipsPitch = 5.871f, TorsoYaw = -13.44f,
-                            TorsoPitch = 10f, TorsoRoll = 2.405f, HeadPitch = -2.284f, ArmL = new Vector3(-0.2777f, 1.314f, 0.664f),
-                            TwistL = -24.009f, OpenL = 0.0401f, ArmR = new Vector3(0.0478f, 1.6223f, 1.1215f), TwistR = 63.703f,
-                            OpenR = 0.0099f, ElbowR = new Vector3(0.2004f, -0.6414f, 0f), LegL = new Vector3(-0.2158f, 0.1357f, 0.8629f),
-                            FootYawL = -0.751f, LegR = new Vector3(0.23f, 0.105f, -0.12f), FootYawR = 12.866f, FootPitchR = 31.177f,
+                            RootPos = new Vector3(0f, 0f, 0.51f), RootYaw = -18f, RootPitch = 6f, HipsPos = new Vector3(0f, -0.14f, 0f),
+                            HipsYaw = -8f, HipsPitch = 6f, TorsoYaw = -14f, TorsoPitch = 18f, TorsoRoll = 3f, HeadPitch = -6f,
+                            ArmL = new Vector3(-0.3f, 1.3f, 0.74f), TwistL = -25f, OpenL = 0.05f, ArmR = new Vector3(0.065f, 1.81f, 1.27f),
+                            TwistR = 80f, ElbowR = new Vector3(0.25f, -0.8f, 0f), LegL = new Vector3(-0.22f, 0.105f, 0.9f), FootYawL = -2f,
+                            LegR = new Vector3(0.23f, 0.105f, -0.1f), FootYawR = 12f, FootPitchR = 35f,
                         }, // 0.400 s
                         new AttackPose
                         {
-                            RootPos = new Vector3(0f, 0f, 0.4135f), RootYaw = -14.738f, RootPitch = 5.258f,
-                            HipsPos = new Vector3(0f, -0.1626f, 0f), HipsYaw = -5.943f, HipsPitch = 5.757f, TorsoYaw = -11.282f,
-                            TorsoPitch = 10f, TorsoRoll = 1.923f, HeadPitch = -2.53f, ArmL = new Vector3(-0.2583f, 1.3268f, 0.6672f),
-                            TwistL = -23.206f, OpenL = 0.0321f, ArmR = new Vector3(0.0702f, 1.5653f, 1.037f), TwistR = 58.376f,
-                            OpenR = 0.0179f, ElbowR = new Vector3(0.1603f, -0.5129f, 0f), LegL = new Vector3(-0.2122f, 0.1606f, 0.8283f),
-                            FootYawL = 0.362f, LegR = new Vector3(0.23f, 0.105f, -0.12f), FootYawR = 13.667f, FootPitchR = 27.868f,
+                            RootPos = new Vector3(0f, 0f, 0.5133f), RootYaw = -18f, RootPitch = 6f,
+                            HipsPos = new Vector3(0f, -0.1414f, 0f), HipsYaw = -8f, HipsPitch = 6f, TorsoYaw = -14f, TorsoPitch = 18.668f,
+                            TorsoRoll = 3f, HeadPitch = -5.803f, ArmL = new Vector3(-0.3f, 1.2995f, 0.746f), TwistL = -25f, OpenL = 0.05f,
+                            ArmR = new Vector3(0.0648f, 1.8078f, 1.2768f), TwistR = 80.756f, ElbowR = new Vector3(0.25f, -0.8f, 0f),
+                            LegL = new Vector3(-0.22f, 0.105f, 0.9f), FootYawL = -2f, LegR = new Vector3(0.23f, 0.105f, -0.0984f),
+                            FootYawR = 12f, FootPitchR = 35.121f,
                         }, // 0.417 s
                         new AttackPose
                         {
-                            RootPos = new Vector3(0f, 0f, 0.3817f), RootYaw = -11.852f, RootPitch = 4.842f,
-                            HipsPos = new Vector3(0f, -0.1583f, 0f), HipsYaw = -4.805f, HipsPitch = 5.619f, TorsoYaw = -8.801f,
-                            TorsoPitch = 10f, TorsoRoll = 1.393f, HeadPitch = -2.82f, ArmL = new Vector3(-0.2354f, 1.3424f, 0.6707f),
-                            TwistL = -22.322f, OpenL = 0.0232f, ArmR = new Vector3(0.095f, 1.5094f, 0.938f), TwistR = 52.231f,
-                            OpenR = 0.0268f, ElbowR = new Vector3(0.1161f, -0.3715f, 0f), LegL = new Vector3(-0.2079f, 0.188f, 0.7848f),
-                            FootYawL = 1.714f, LegR = new Vector3(0.23f, 0.105f, -0.12f), FootYawR = 14.673f, FootPitchR = 23.964f,
+                            RootPos = new Vector3(0f, 0f, 0.5173f), RootYaw = -18f, RootPitch = 6f,
+                            HipsPos = new Vector3(0f, -0.1427f, 0f), HipsYaw = -8f, HipsPitch = 6f, TorsoYaw = -14f, TorsoPitch = 19.283f,
+                            TorsoRoll = 3f, HeadPitch = -5.626f, ArmL = new Vector3(-0.3f, 1.2982f, 0.7517f), TwistL = -25f, OpenL = 0.05f,
+                            ArmR = new Vector3(0.0647f, 1.8055f, 1.2835f), TwistR = 81.629f, ElbowR = new Vector3(0.25f, -0.8f, 0f),
+                            LegL = new Vector3(-0.22f, 0.105f, 0.9f), FootYawL = -2f, LegR = new Vector3(0.23f, 0.105f, -0.0964f),
+                            FootYawR = 12f, FootPitchR = 35.451f,
                         }, // 0.433 s
                         new AttackPose
                         {
-                            RootPos = new Vector3(0f, 0f, 0.3465f), RootYaw = -8.73f, RootPitch = 4.382f,
-                            HipsPos = new Vector3(0f, -0.1541f, 0f), HipsYaw = -3.564f, HipsPitch = 5.466f, TorsoYaw = -6.214f,
-                            TorsoPitch = 10f, TorsoRoll = 0.875f, HeadPitch = -3.133f, ArmL = new Vector3(-0.2104f, 1.3603f, 0.6742f),
-                            TwistL = -21.458f, OpenL = 0.0146f, ArmR = new Vector3(0.1192f, 1.4589f, 0.8323f), TwistR = 45.794f,
-                            OpenR = 0.0354f, ElbowR = new Vector3(0.0729f, -0.2332f, 0f), LegL = new Vector3(-0.2032f, 0.2148f, 0.7337f),
-                            FootYawL = 3.228f, LegR = new Vector3(0.23f, 0.105f, -0.12f), FootYawR = 15.846f, FootPitchR = 19.743f,
+                            RootPos = new Vector3(0f, 0f, 0.5219f), RootYaw = -18f, RootPitch = 6f,
+                            HipsPos = new Vector3(0f, -0.1441f, 0f), HipsYaw = -8f, HipsPitch = 6f, TorsoYaw = -14f, TorsoPitch = 19.841f,
+                            TorsoRoll = 3f, HeadPitch = -5.463f, ArmL = new Vector3(-0.3f, 1.2962f, 0.7571f), TwistL = -25f, OpenL = 0.05f,
+                            ArmR = new Vector3(0.0646f, 1.8033f, 1.29f), TwistR = 82.579f, ElbowR = new Vector3(0.25f, -0.8f, 0f),
+                            LegL = new Vector3(-0.22f, 0.105f, 0.9f), FootYawL = -2f, LegR = new Vector3(0.23f, 0.105f, -0.0941f),
+                            FootYawR = 12f, FootPitchR = 35.943f,
                         }, // 0.450 s
                         new AttackPose
                         {
-                            RootPos = new Vector3(0f, 0f, 0.3099f), RootYaw = -5.576f, RootPitch = 3.904f,
-                            HipsPos = new Vector3(0f, -0.1498f, 0f), HipsYaw = -2.298f, HipsPitch = 5.307f, TorsoYaw = -3.74f,
-                            TorsoPitch = 10f, TorsoRoll = 0.429f, HeadPitch = -3.448f, ArmL = new Vector3(-0.1852f, 1.3797f, 0.6771f),
-                            TwistL = -20.715f, OpenL = 0.0072f, ArmR = new Vector3(0.14f, 1.4178f, 0.7273f), TwistR = 39.593f,
-                            OpenR = 0.0428f, ElbowR = new Vector3(0.0358f, -0.1145f, 0f), LegL = new Vector3(-0.1985f, 0.2378f, 0.6765f),
-                            FootYawL = 4.831f, LegR = new Vector3(0.23f, 0.105f, -0.12f), FootYawR = 17.15f, FootPitchR = 15.488f,
+                            RootPos = new Vector3(0f, 0f, 0.5268f), RootYaw = -18f, RootPitch = 6f,
+                            HipsPos = new Vector3(0f, -0.1453f, 0f), HipsYaw = -8f, HipsPitch = 6f, TorsoYaw = -14f, TorsoPitch = 20.341f,
+                            TorsoRoll = 3f, HeadPitch = -5.308f, ArmL = new Vector3(-0.3f, 1.2938f, 0.762f), TwistL = -25f, OpenL = 0.05f,
+                            ArmR = new Vector3(0.0644f, 1.8011f, 1.2962f), TwistR = 83.564f, ElbowR = new Vector3(0.25f, -0.8f, 0f),
+                            LegL = new Vector3(-0.22f, 0.105f, 0.9f), FootYawL = -2f, LegR = new Vector3(0.23f, 0.105f, -0.0916f),
+                            FootYawR = 12f, FootPitchR = 36.55f,
                         }, // 0.467 s
                         new AttackPose
                         {
-                            RootPos = new Vector3(0f, 0f, 0.2737f), RootYaw = -2.597f, RootPitch = 3.435f,
-                            HipsPos = new Vector3(0f, -0.1451f, 0f), HipsYaw = -1.084f, HipsPitch = 5.149f, TorsoYaw = -1.596f,
-                            TorsoPitch = 10f, TorsoRoll = 0.117f, HeadPitch = -3.744f, ArmL = new Vector3(-0.1612f, 1.3999f, 0.6792f),
-                            TwistL = -20.196f, OpenL = 0.002f, ArmR = new Vector3(0.1545f, 1.3901f, 0.6306f), TwistR = 34.153f,
-                            OpenR = 0.048f, ElbowR = new Vector3(0.0098f, -0.0313f, 0f), LegL = new Vector3(-0.194f, 0.2539f, 0.6148f),
-                            FootYawL = 6.447f, LegR = new Vector3(0.23f, 0.105f, -0.12f), FootYawR = 18.547f, FootPitchR = 11.48f,
+                            RootPos = new Vector3(0f, 0f, 0.5318f), RootYaw = -18f, RootPitch = 6f,
+                            HipsPos = new Vector3(0f, -0.1464f, 0f), HipsYaw = -8f, HipsPitch = 6f, TorsoYaw = -14f, TorsoPitch = 20.78f,
+                            TorsoRoll = 3f, HeadPitch = -5.154f, ArmL = new Vector3(-0.3f, 1.2911f, 0.7665f), TwistL = -25f, OpenL = 0.05f,
+                            ArmR = new Vector3(0.0642f, 1.7989f, 1.302f), TwistR = 84.542f, ElbowR = new Vector3(0.25f, -0.8f, 0f),
+                            LegL = new Vector3(-0.22f, 0.105f, 0.9f), FootYawL = -2f, LegR = new Vector3(0.23f, 0.105f, -0.0891f),
+                            FootYawR = 12f, FootPitchR = 37.223f,
                         }, // 0.483 s
                         new AttackPose
                         {
-                            RootPos = new Vector3(0f, 0f, 0.24f), RootPitch = 3f, HipsPos = new Vector3(0f, -0.14f, 0f), HipsPitch = 5f,
-                            TorsoPitch = 10f, HeadPitch = -4f, ArmL = new Vector3(-0.14f, 1.42f, 0.68f), TwistL = -20f,
-                            ArmR = new Vector3(0.16f, 1.38f, 0.55f), TwistR = 30f, OpenR = 0.05f, LegL = new Vector3(-0.19f, 0.26f, 0.55f),
-                            FootYawL = 8f, LegR = new Vector3(0.23f, 0.105f, -0.12f), FootYawR = 20f, FootPitchR = 8f,
+                            RootPos = new Vector3(0f, 0f, 0.5366f), RootYaw = -18f, RootPitch = 6f,
+                            HipsPos = new Vector3(0f, -0.1475f, 0f), HipsYaw = -8f, HipsPitch = 6f, TorsoYaw = -14f, TorsoPitch = 21.155f,
+                            TorsoRoll = 3f, HeadPitch = -4.997f, ArmL = new Vector3(-0.3f, 1.2883f, 0.7705f), TwistL = -25f, OpenL = 0.05f,
+                            ArmR = new Vector3(0.0639f, 1.7969f, 1.3071f), TwistR = 85.474f, ElbowR = new Vector3(0.25f, -0.8f, 0f),
+                            LegL = new Vector3(-0.22f, 0.105f, 0.9f), FootYawL = -2f, LegR = new Vector3(0.23f, 0.105f, -0.0867f),
+                            FootYawR = 12f, FootPitchR = 37.915f,
                         }, // 0.500 s
                         new AttackPose
                         {
-                            RootPos = new Vector3(0f, 0f, 0.2102f), RootYaw = 2.061f, RootPitch = 2.62f,
-                            HipsPos = new Vector3(0f, -0.1343f, 0f), HipsYaw = 0.896f, HipsPitch = 4.867f, TorsoYaw = 1.068f,
-                            TorsoPitch = 9.95f, HeadPitch = -4.201f, ArmL = new Vector3(-0.1229f, 1.4395f, 0.6698f), TwistL = -20f,
-                            ArmR = new Vector3(0.1589f, 1.3835f, 0.4909f), TwistR = 27.141f, OpenR = 0.0491f,
-                            LegL = new Vector3(-0.1868f, 0.2519f, 0.4838f), FootYawL = 9.425f, LegR = new Vector3(0.23f, 0.11f, -0.1207f),
-                            FootYawR = 21.476f, FootPitchR = 5.264f,
+                            RootPos = new Vector3(0f, 0f, 0.541f), RootYaw = -18f, RootPitch = 6f, HipsPos = new Vector3(0f, -0.1484f, 0f),
+                            HipsYaw = -8f, HipsPitch = 6f, TorsoYaw = -14f, TorsoPitch = 21.465f, TorsoRoll = 3f, HeadPitch = -4.83f,
+                            ArmL = new Vector3(-0.3f, 1.2857f, 0.7739f), TwistL = -25f, OpenL = 0.05f,
+                            ArmR = new Vector3(0.0635f, 1.795f, 1.3116f), TwistR = 86.318f, ElbowR = new Vector3(0.25f, -0.8f, 0f),
+                            LegL = new Vector3(-0.22f, 0.105f, 0.9f), FootYawL = -2f, LegR = new Vector3(0.23f, 0.105f, -0.0845f),
+                            FootYawR = 12f, FootPitchR = 38.579f,
                         }, // 0.517 s
                         new AttackPose
                         {
-                            RootPos = new Vector3(0f, 0f, 0.1842f), RootYaw = 3.638f, RootPitch = 2.29f,
-                            HipsPos = new Vector3(0f, -0.128f, 0f), HipsYaw = 1.62f, HipsPitch = 4.744f, TorsoYaw = 1.815f,
-                            TorsoPitch = 9.808f, HeadPitch = -4.355f, ArmL = new Vector3(-0.1097f, 1.4581f, 0.6422f), TwistL = -20f,
-                            ArmR = new Vector3(0.156f, 1.393f, 0.4506f), TwistR = 25.123f, OpenR = 0.0466f,
-                            LegL = new Vector3(-0.1844f, 0.2308f, 0.419f), FootYawL = 10.694f,
-                            LegR = new Vector3(0.23f, 0.1229f, -0.1227f), FootYawR = 22.954f, FootPitchR = 3.233f,
+                            RootPos = new Vector3(0f, 0f, 0.5448f), RootYaw = -18f, RootPitch = 6f,
+                            HipsPos = new Vector3(0f, -0.1491f, 0f), HipsYaw = -8f, HipsPitch = 6f, TorsoYaw = -14f, TorsoPitch = 21.706f,
+                            TorsoRoll = 3f, HeadPitch = -4.647f, ArmL = new Vector3(-0.3f, 1.2833f, 0.7766f), TwistL = -25f, OpenL = 0.05f,
+                            ArmR = new Vector3(0.0629f, 1.7933f, 1.3153f), TwistR = 87.033f, ElbowR = new Vector3(0.25f, -0.8f, 0f),
+                            LegL = new Vector3(-0.22f, 0.105f, 0.9f), FootYawL = -2f, LegR = new Vector3(0.23f, 0.105f, -0.0826f),
+                            FootYawR = 12f, FootPitchR = 39.166f,
                         }, // 0.533 s
                         new AttackPose
                         {
-                            RootPos = new Vector3(0f, 0f, 0.161f), RootYaw = 4.833f, RootPitch = 2f,
-                            HipsPos = new Vector3(0f, -0.1212f, 0f), HipsYaw = 2.208f, HipsPitch = 4.625f, TorsoYaw = 2.305f,
-                            TorsoPitch = 9.585f, HeadPitch = -4.479f, ArmL = new Vector3(-0.0998f, 1.4754f, 0.602f), TwistL = -20f,
-                            ArmR = new Vector3(0.1518f, 1.4066f, 0.4244f), TwistR = 23.787f, OpenR = 0.0428f,
-                            LegL = new Vector3(-0.1826f, 0.2017f, 0.3586f), FootYawL = 11.785f,
-                            LegR = new Vector3(0.23f, 0.1407f, -0.1263f), FootYawR = 24.417f, FootPitchR = 1.803f,
+                            RootPos = new Vector3(0f, 0f, 0.5477f), RootYaw = -18f, RootPitch = 6f,
+                            HipsPos = new Vector3(0f, -0.1496f, 0f), HipsYaw = -8f, HipsPitch = 6f, TorsoYaw = -14f, TorsoPitch = 21.877f,
+                            TorsoRoll = 3f, HeadPitch = -4.442f, ArmL = new Vector3(-0.3f, 1.2815f, 0.7786f), TwistL = -25f, OpenL = 0.05f,
+                            ArmR = new Vector3(0.0621f, 1.7919f, 1.318f), TwistR = 87.578f, ElbowR = new Vector3(0.25f, -0.8f, 0f),
+                            LegL = new Vector3(-0.22f, 0.105f, 0.9f), FootYawL = -2f, LegR = new Vector3(0.23f, 0.105f, -0.0811f),
+                            FootYawR = 12f, FootPitchR = 39.63f,
                         }, // 0.550 s
                         new AttackPose
                         {
-                            RootPos = new Vector3(0f, 0f, 0.1402f), RootYaw = 5.749f, RootPitch = 1.741f,
-                            HipsPos = new Vector3(0f, -0.1141f, 0f), HipsYaw = 2.696f, HipsPitch = 4.502f, TorsoYaw = 2.602f,
-                            TorsoPitch = 9.29f, HeadPitch = -4.587f, ArmL = new Vector3(-0.0925f, 1.4913f, 0.5537f), TwistL = -20f,
-                            ArmR = new Vector3(0.1467f, 1.4226f, 0.4074f), TwistR = 22.972f, OpenR = 0.038f,
-                            LegL = new Vector3(-0.1813f, 0.1696f, 0.3056f), FootYawL = 12.681f,
-                            LegR = new Vector3(0.23f, 0.1604f, -0.1315f), FootYawR = 25.847f, FootPitchR = 0.869f,
+                            RootPos = new Vector3(0f, 0f, 0.5495f), RootYaw = -18f, RootPitch = 6f,
+                            HipsPos = new Vector3(0f, -0.1499f, 0f), HipsYaw = -8f, HipsPitch = 6f, TorsoYaw = -14f, TorsoPitch = 21.976f,
+                            TorsoRoll = 3f, HeadPitch = -4.21f, ArmL = new Vector3(-0.3f, 1.2803f, 0.7797f), TwistL = -25f, OpenL = 0.05f,
+                            ArmR = new Vector3(0.061f, 1.7907f, 1.3196f), TwistR = 87.912f, ElbowR = new Vector3(0.25f, -0.8f, 0f),
+                            LegL = new Vector3(-0.22f, 0.105f, 0.9f), FootYawL = -2f, LegR = new Vector3(0.23f, 0.105f, -0.0802f),
+                            FootYawR = 12f, FootPitchR = 39.922f,
                         }, // 0.567 s
                         new AttackPose
                         {
-                            RootPos = new Vector3(0f, 0f, 0.1208f), RootYaw = 6.488f, RootPitch = 1.502f,
-                            HipsPos = new Vector3(0f, -0.1067f, 0f), HipsYaw = 3.12f, HipsPitch = 4.368f, TorsoYaw = 2.77f,
-                            TorsoPitch = 8.936f, HeadPitch = -4.694f, ArmL = new Vector3(-0.0873f, 1.5056f, 0.5022f), TwistL = -20f,
-                            ArmR = new Vector3(0.1412f, 1.4393f, 0.395f), TwistR = 22.518f, OpenR = 0.0326f,
-                            LegL = new Vector3(-0.1806f, 0.1396f, 0.2629f), FootYawL = 13.361f,
-                            LegR = new Vector3(0.23f, 0.1788f, -0.1384f), FootYawR = 27.226f, FootPitchR = 0.327f,
+                            RootPos = new Vector3(0f, 0f, 0.55f), RootYaw = -18.003f, RootPitch = 6f,
+                            HipsPos = new Vector3(0f, -0.15f, 0f), HipsYaw = -8f, HipsPitch = 6f, TorsoYaw = -14.003f, TorsoPitch = 21.98f,
+                            TorsoRoll = 3f, HeadPitch = -3.944f, ArmL = new Vector3(-0.3f, 1.28f, 0.7799f), TwistL = -25f, OpenL = 0.05f,
+                            ArmR = new Vector3(0.0597f, 1.7899f, 1.32f), TwistR = 87.99f, ElbowR = new Vector3(0.25f, -0.8f, 0f),
+                            LegL = new Vector3(-0.22f, 0.105f, 0.9f), FootYawL = -2f, LegR = new Vector3(0.23f, 0.105f, -0.08f),
+                            FootYawR = 12f, FootPitchR = 40f,
                         }, // 0.583 s
                         new AttackPose
                         {
-                            RootPos = new Vector3(0f, 0f, 0.1022f), RootYaw = 7.154f, RootPitch = 1.274f,
-                            HipsPos = new Vector3(0f, -0.0991f, 0f), HipsYaw = 3.514f, HipsPitch = 4.216f, TorsoYaw = 2.872f,
-                            TorsoPitch = 8.533f, HeadPitch = -4.815f, ArmL = new Vector3(-0.0835f, 1.518f, 0.4519f), TwistL = -20f,
-                            ArmR = new Vector3(0.1357f, 1.455f, 0.3823f), TwistR = 22.264f, OpenR = 0.0269f,
-                            LegL = new Vector3(-0.1801f, 0.1165f, 0.2335f), FootYawL = 13.805f,
-                            LegR = new Vector3(0.23f, 0.193f, -0.1471f), FootYawR = 28.539f, FootPitchR = 0.072f,
+                            RootPos = new Vector3(0f, 0f, 0.5499f), RootYaw = -18.111f, RootPitch = 6f,
+                            HipsPos = new Vector3(0f, -0.1494f, 0f), HipsYaw = -8f, HipsPitch = 6f, TorsoYaw = -14.111f,
+                            TorsoPitch = 21.335f, TorsoRoll = 3f, HeadPitch = -3.645f, ArmL = new Vector3(-0.3f, 1.2801f, 0.7766f),
+                            TwistL = -25f, OpenL = 0.05f, ArmR = new Vector3(0.0571f, 1.7892f, 1.3198f), TwistR = 87.65f,
+                            ElbowR = new Vector3(0.25f, -0.8f, 0f), LegL = new Vector3(-0.22f, 0.105f, 0.9f), FootYawL = -2f,
+                            LegR = new Vector3(0.23f, 0.105f, -0.08f), FootYawR = 12f, FootPitchR = 39.985f,
                         }, // 0.600 s
                         new AttackPose
                         {
-                            RootPos = new Vector3(0f, 0f, 0.0838f), RootYaw = 7.849f, RootPitch = 1.046f,
-                            HipsPos = new Vector3(0f, -0.0915f, 0f), HipsYaw = 3.916f, HipsPitch = 4.039f, TorsoYaw = 2.974f,
-                            TorsoPitch = 8.092f, HeadPitch = -4.965f, ArmL = new Vector3(-0.0805f, 1.5282f, 0.4077f), TwistL = -20f,
-                            ArmR = new Vector3(0.1309f, 1.4679f, 0.3646f), TwistR = 22.052f, OpenR = 0.0211f,
-                            LegL = new Vector3(-0.18f, 0.1054f, 0.2204f), FootYawL = 13.994f, LegR = new Vector3(0.23f, 0.1998f, -0.1576f),
-                            FootYawR = 29.766f, FootPitchR = 0.001f,
+                            RootPos = new Vector3(0f, 0f, 0.5491f), RootYaw = -18.34f, RootPitch = 6f,
+                            HipsPos = new Vector3(0f, -0.1483f, 0f), HipsYaw = -8f, HipsPitch = 6f, TorsoYaw = -14.34f,
+                            TorsoPitch = 19.962f, TorsoRoll = 3f, HeadPitch = -3.329f, ArmL = new Vector3(-0.3f, 1.2804f, 0.7694f),
+                            TwistL = -25f, OpenL = 0.05f, ArmR = new Vector3(0.0532f, 1.7882f, 1.3186f), TwistR = 86.817f,
+                            ElbowR = new Vector3(0.25f, -0.8f, 0f), LegL = new Vector3(-0.22f, 0.105f, 0.9f), FootYawL = -2f,
+                            LegR = new Vector3(0.23f, 0.105f, -0.08f), FootYawR = 12f, FootPitchR = 39.91f,
                         }, // 0.617 s
                         new AttackPose
                         {
-                            RootPos = new Vector3(0f, 0f, 0.0648f), RootYaw = 8.658f, RootPitch = 0.812f,
-                            HipsPos = new Vector3(0f, -0.084f, 0f), HipsYaw = 4.353f, HipsPitch = 3.832f, TorsoYaw = 3.131f,
-                            TorsoPitch = 7.625f, HeadPitch = -5.156f, ArmL = new Vector3(-0.0779f, 1.5362f, 0.3736f), TwistL = -20f,
-                            ArmR = new Vector3(0.127f, 1.477f, 0.3379f), TwistR = 21.739f, OpenR = 0.0157f,
-                            LegL = new Vector3(-0.18f, 0.105f, 0.22f), FootYawL = 14f, LegR = new Vector3(0.2295f, 0.1954f, -0.1701f),
-                            FootYawR = 30.891f,
+                            RootPos = new Vector3(0f, 0f, 0.5472f), RootYaw = -18.65f, RootPitch = 6f,
+                            HipsPos = new Vector3(0f, -0.1468f, 0f), HipsYaw = -8f, HipsPitch = 6f, TorsoYaw = -14.65f,
+                            TorsoPitch = 18.102f, TorsoRoll = 3f, HeadPitch = -3.011f, ArmL = new Vector3(-0.3f, 1.2811f, 0.7594f),
+                            TwistL = -25f, OpenL = 0.05f, ArmR = new Vector3(0.0486f, 1.7863f, 1.3156f), TwistR = 85.479f,
+                            ElbowR = new Vector3(0.25f, -0.8f, 0f), LegL = new Vector3(-0.22f, 0.105f, 0.9f), FootYawL = -2f,
+                            LegR = new Vector3(0.23f, 0.105f, -0.08f), FootYawR = 12f, FootPitchR = 39.724f,
                         }, // 0.633 s
                         new AttackPose
                         {
-                            RootPos = new Vector3(0f, 0f, 0.0461f), RootYaw = 9.545f, RootPitch = 0.579f,
-                            HipsPos = new Vector3(0f, -0.0768f, 0f), HipsYaw = 4.807f, HipsPitch = 3.608f, TorsoYaw = 3.336f,
-                            TorsoPitch = 7.16f, HeadPitch = -5.374f, ArmL = new Vector3(-0.0755f, 1.5419f, 0.3497f), TwistL = -20f,
-                            ArmR = new Vector3(0.1241f, 1.4831f, 0.3044f), TwistR = 21.327f, OpenR = 0.0108f,
-                            LegL = new Vector3(-0.18f, 0.105f, 0.22f), FootYawL = 14f, LegR = new Vector3(0.2278f, 0.1795f, -0.1835f),
-                            FootYawR = 31.886f,
+                            RootPos = new Vector3(0f, 0f, 0.5437f), RootYaw = -19f, RootPitch = 6f, HipsPos = new Vector3(0f, -0.145f, 0f),
+                            HipsYaw = -8f, HipsPitch = 6f, TorsoYaw = -15f, TorsoPitch = 16f, TorsoRoll = 3f, HeadPitch = -2.709f,
+                            ArmL = new Vector3(-0.3f, 1.2825f, 0.7475f), TwistL = -25f, OpenL = 0.05f,
+                            ArmR = new Vector3(0.0435f, 1.783f, 1.31f), TwistR = 83.627f, ElbowR = new Vector3(0.25f, -0.8f, 0f),
+                            LegL = new Vector3(-0.22f, 0.105f, 0.9f), FootYawL = -2f, LegR = new Vector3(0.23f, 0.105f, -0.08f),
+                            FootYawR = 12f, FootPitchR = 39.375f,
                         }, // 0.650 s
                         new AttackPose
                         {
-                            RootPos = new Vector3(0f, 0f, 0.029f), RootYaw = 10.415f, RootPitch = 0.364f,
-                            HipsPos = new Vector3(0f, -0.0705f, 0f), HipsYaw = 5.239f, HipsPitch = 3.391f, TorsoYaw = 3.559f,
-                            TorsoPitch = 6.732f, HeadPitch = -5.593f, ArmL = new Vector3(-0.0734f, 1.5459f, 0.3342f), TwistL = -20f,
-                            ArmR = new Vector3(0.1222f, 1.487f, 0.269f), TwistR = 20.883f, OpenR = 0.0066f,
-                            LegL = new Vector3(-0.18f, 0.105f, 0.22f), FootYawL = 14f, LegR = new Vector3(0.2255f, 0.1572f, -0.1965f),
-                            FootYawR = 32.723f,
+                            RootPos = new Vector3(0f, 0f, 0.5381f), RootYaw = -19.35f, RootPitch = 6f,
+                            HipsPos = new Vector3(0f, -0.1432f, 0f), HipsYaw = -8f, HipsPitch = 6f, TorsoYaw = -15.35f,
+                            TorsoPitch = 13.898f, TorsoRoll = 3f, HeadPitch = -2.441f, ArmL = new Vector3(-0.3f, 1.2847f, 0.7347f),
+                            TwistL = -25f, OpenL = 0.05f, ArmR = new Vector3(0.0387f, 1.7776f, 1.301f), TwistR = 81.25f,
+                            ElbowR = new Vector3(0.25f, -0.8f, 0f), LegL = new Vector3(-0.22f, 0.105f, 0.9f), FootYawL = -2f,
+                            LegR = new Vector3(0.23f, 0.105f, -0.08f), FootYawR = 12f, FootPitchR = 38.814f,
                         }, // 0.667 s
                         new AttackPose
                         {
-                            RootPos = new Vector3(0f, 0f, 0.0148f), RootYaw = 11.175f, RootPitch = 0.186f,
-                            HipsPos = new Vector3(0f, -0.0653f, 0f), HipsYaw = 5.608f, HipsPitch = 3.203f, TorsoYaw = 3.765f,
-                            TorsoPitch = 6.373f, HeadPitch = -5.787f, ArmL = new Vector3(-0.0717f, 1.5483f, 0.3253f), TwistL = -20f,
-                            ArmR = new Vector3(0.1209f, 1.489f, 0.2366f), TwistR = 20.47f, OpenR = 0.0033f,
-                            LegL = new Vector3(-0.18f, 0.105f, 0.22f), FootYawL = 14f, LegR = new Vector3(0.223f, 0.134f, -0.2078f),
-                            FootYawR = 33.373f,
+                            RootPos = new Vector3(0f, 0f, 0.5299f), RootYaw = -19.66f, RootPitch = 6f,
+                            HipsPos = new Vector3(0f, -0.1417f, 0f), HipsYaw = -8f, HipsPitch = 6f, TorsoYaw = -15.66f,
+                            TorsoPitch = 12.038f, TorsoRoll = 3f, HeadPitch = -2.222f, ArmL = new Vector3(-0.3f, 1.288f, 0.7221f),
+                            TwistL = -25f, OpenL = 0.05f, ArmR = new Vector3(0.0345f, 1.7696f, 1.2878f), TwistR = 78.338f,
+                            ElbowR = new Vector3(0.25f, -0.8f, 0f), LegL = new Vector3(-0.22f, 0.105f, 0.9f), FootYawL = -2f,
+                            LegR = new Vector3(0.23f, 0.105f, -0.08f), FootYawR = 12f, FootPitchR = 37.989f,
                         }, // 0.683 s
                         new AttackPose
                         {
-                            RootPos = new Vector3(0f, 0f, 0.0047f), RootYaw = 11.732f, RootPitch = 0.059f,
-                            HipsPos = new Vector3(0f, -0.0617f, 0f), HipsYaw = 5.874f, HipsPitch = 3.066f, TorsoYaw = 3.922f,
-                            TorsoPitch = 6.119f, HeadPitch = -5.93f, ArmL = new Vector3(-0.0705f, 1.5496f, 0.3211f), TwistL = -20f,
-                            ArmR = new Vector3(0.1202f, 1.4898f, 0.2121f), TwistR = 20.156f, OpenR = 0.001f,
-                            LegL = new Vector3(-0.18f, 0.105f, 0.22f), FootYawL = 14f, LegR = new Vector3(0.221f, 0.1149f, -0.2161f),
-                            FootYawR = 33.806f,
+                            RootPos = new Vector3(0f, 0f, 0.5185f), RootYaw = -19.889f, RootPitch = 6f,
+                            HipsPos = new Vector3(0f, -0.1406f, 0f), HipsYaw = -8f, HipsPitch = 6f, TorsoYaw = -15.889f,
+                            TorsoPitch = 10.665f, TorsoRoll = 3f, HeadPitch = -2.07f, ArmL = new Vector3(-0.3f, 1.2926f, 0.7107f),
+                            TwistL = -25f, OpenL = 0.05f, ArmR = new Vector3(0.0315f, 1.7584f, 1.2696f), TwistR = 74.882f,
+                            ElbowR = new Vector3(0.25f, -0.8f, 0f), LegL = new Vector3(-0.22f, 0.105f, 0.9f), FootYawL = -2f,
+                            LegR = new Vector3(0.23f, 0.105f, -0.08f), FootYawR = 12f, FootPitchR = 36.851f,
                         }, // 0.700 s
                         new AttackPose
                         {
-                            RootPos = new Vector3(0f, 0f, 0.0001f), RootYaw = 11.992f, RootPitch = 0.002f,
-                            HipsPos = new Vector3(0f, -0.06f, 0f), HipsYaw = 5.996f, HipsPitch = 3.002f, TorsoYaw = 3.998f,
-                            TorsoPitch = 6.004f, HeadPitch = -5.998f, ArmL = new Vector3(-0.07f, 1.55f, 0.32f), TwistL = -20f,
-                            ArmR = new Vector3(0.12f, 1.49f, 0.2004f), TwistR = 20.005f, LegL = new Vector3(-0.18f, 0.105f, 0.22f),
-                            FootYawL = 14f, LegR = new Vector3(0.22f, 0.1053f, -0.2199f), FootYawR = 33.994f,
+                            RootPos = new Vector3(0f, 0f, 0.5035f), RootYaw = -19.997f, RootPitch = 6f,
+                            HipsPos = new Vector3(0f, -0.14f, 0f), HipsYaw = -8f, HipsPitch = 6f, TorsoYaw = -15.997f, TorsoPitch = 10.02f,
+                            TorsoRoll = 3f, HeadPitch = -2.002f, ArmL = new Vector3(-0.3f, 1.2986f, 0.7015f), TwistL = -25f, OpenL = 0.05f,
+                            ArmR = new Vector3(0.03f, 1.7435f, 1.2456f), TwistR = 70.87f, ElbowR = new Vector3(0.25f, -0.8f, 0f),
+                            LegL = new Vector3(-0.22f, 0.105f, 0.9f), FootYawL = -2f, LegR = new Vector3(0.23f, 0.105f, -0.08f),
+                            FootYawR = 12f, FootPitchR = 35.349f,
                         }, // 0.717 s
+                        new AttackPose
+                        {
+                            RootPos = new Vector3(0f, 0f, 0.4838f), RootYaw = -19.652f, RootPitch = 5.952f,
+                            HipsPos = new Vector3(0f, -0.14f, 0f), HipsYaw = -7.865f, HipsPitch = 5.984f, TorsoYaw = -15.678f,
+                            TorsoPitch = 10f, TorsoRoll = 2.924f, HeadPitch = -2.035f, ArmL = new Vector3(-0.2972f, 1.3065f, 0.6953f),
+                            TwistL = -24.873f, OpenL = 0.0487f, ArmR = new Vector3(0.0333f, 1.7191f, 1.2082f), TwistR = 66.308f,
+                            OpenR = 0.0013f, ElbowR = new Vector3(0.2436f, -0.7796f, 0f), LegL = new Vector3(-0.2195f, 0.1089f, 0.8956f),
+                            FootYawL = -1.848f, LegR = new Vector3(0.23f, 0.105f, -0.08f), FootYawR = 12.103f, FootPitchR = 33.329f,
+                        }, // 0.733 s
+                        new AttackPose
+                        {
+                            RootPos = new Vector3(0f, 0f, 0.4586f), RootYaw = -18.347f, RootPitch = 5.77f,
+                            HipsPos = new Vector3(0f, -0.14f, 0f), HipsYaw = -7.356f, HipsPitch = 5.925f, TorsoYaw = -14.49f,
+                            TorsoPitch = 10f, TorsoRoll = 2.646f, HeadPitch = -2.167f, ArmL = new Vector3(-0.2869f, 1.3166f, 0.6919f),
+                            TwistL = -24.41f, OpenL = 0.0441f, ArmR = new Vector3(0.0453f, 1.6776f, 1.1464f), TwistR = 61.317f,
+                            OpenR = 0.0059f, ElbowR = new Vector3(0.2205f, -0.7055f, 0f), LegL = new Vector3(-0.2175f, 0.1233f, 0.8786f),
+                            FootYawL = -1.273f, LegR = new Vector3(0.23f, 0.105f, -0.08f), FootYawR = 12.499f, FootPitchR = 30.649f,
+                        }, // 0.750 s
+                        new AttackPose
+                        {
+                            RootPos = new Vector3(0f, 0f, 0.4291f), RootYaw = -16.27f, RootPitch = 5.477f,
+                            HipsPos = new Vector3(0f, -0.14f, 0f), HipsYaw = -6.544f, HipsPitch = 5.828f, TorsoYaw = -12.63f,
+                            TorsoPitch = 10f, TorsoRoll = 2.222f, HeadPitch = -2.376f, ArmL = new Vector3(-0.2705f, 1.3287f, 0.6904f),
+                            TwistL = -23.704f, OpenL = 0.037f, ArmR = new Vector3(0.0637f, 1.6244f, 1.0659f), TwistR = 56.068f,
+                            OpenR = 0.013f, ElbowR = new Vector3(0.1852f, -0.5926f, 0f), LegL = new Vector3(-0.2145f, 0.1452f, 0.8502f),
+                            FootYawL = -0.339f, LegR = new Vector3(0.23f, 0.105f, -0.08f), FootYawR = 13.16f, FootPitchR = 27.464f,
+                        }, // 0.767 s
+                        new AttackPose
+                        {
+                            RootPos = new Vector3(0f, 0f, 0.3965f), RootYaw = -13.625f, RootPitch = 5.099f,
+                            HipsPos = new Vector3(0f, -0.14f, 0f), HipsYaw = -5.505f, HipsPitch = 5.704f, TorsoYaw = -10.316f,
+                            TorsoPitch = 10f, TorsoRoll = 1.714f, HeadPitch = -2.642f, ArmL = new Vector3(-0.2495f, 1.3425f, 0.69f),
+                            TwistL = -22.856f, OpenL = 0.0286f, ArmR = new Vector3(0.0857f, 1.5653f, 0.9726f), TwistR = 50.735f,
+                            OpenR = 0.0214f, ElbowR = new Vector3(0.1428f, -0.457f, 0f), LegL = new Vector3(-0.2105f, 0.1715f, 0.8119f),
+                            FootYawL = 0.878f, LegR = new Vector3(0.23f, 0.105f, -0.08f), FootYawR = 14.047f, FootPitchR = 23.94f,
+                        }, // 0.783 s
+                        new AttackPose
+                        {
+                            RootPos = new Vector3(0f, 0f, 0.3619f), RootYaw = -10.62f, RootPitch = 4.661f,
+                            HipsPos = new Vector3(0f, -0.14f, 0f), HipsYaw = -4.316f, HipsPitch = 5.559f, TorsoYaw = -7.767f,
+                            TorsoPitch = 10f, TorsoRoll = 1.181f, HeadPitch = -2.944f, ArmL = new Vector3(-0.2255f, 1.3577f, 0.69f),
+                            TwistL = -21.968f, OpenL = 0.0197f, ArmR = new Vector3(0.1088f, 1.5059f, 0.8726f), TwistR = 45.49f,
+                            OpenR = 0.0303f, ElbowR = new Vector3(0.0984f, -0.3149f, 0f), LegL = new Vector3(-0.206f, 0.199f, 0.7652f),
+                            FootYawL = 2.304f, LegR = new Vector3(0.23f, 0.105f, -0.08f), FootYawR = 15.124f, FootPitchR = 20.239f,
+                        }, // 0.800 s
+                        new AttackPose
+                        {
+                            RootPos = new Vector3(0f, 0f, 0.3267f), RootYaw = -7.46f, RootPitch = 4.191f,
+                            HipsPos = new Vector3(0f, -0.14f, 0f), HipsYaw = -3.056f, HipsPitch = 5.403f, TorsoYaw = -5.199f,
+                            TorsoPitch = 10f, TorsoRoll = 0.684f, HeadPitch = -3.26f, ArmL = new Vector3(-0.2003f, 1.3741f, 0.6894f),
+                            TwistL = -21.141f, OpenL = 0.0114f, ArmR = new Vector3(0.1303f, 1.4522f, 0.7719f), TwistR = 40.505f,
+                            OpenR = 0.0386f, ElbowR = new Vector3(0.057f, -0.1825f, 0f), LegL = new Vector3(-0.2013f, 0.2246f, 0.7115f),
+                            FootYawL = 3.863f, LegR = new Vector3(0.23f, 0.105f, -0.08f), FootYawR = 16.354f, FootPitchR = 16.527f,
+                        }, // 0.817 s
+                        new AttackPose
+                        {
+                            RootPos = new Vector3(0f, 0f, 0.2918f), RootYaw = -4.352f, RootPitch = 3.714f,
+                            HipsPos = new Vector3(0f, -0.14f, 0f), HipsYaw = -1.802f, HipsPitch = 5.243f, TorsoYaw = -2.831f,
+                            TorsoPitch = 10f, TorsoRoll = 0.285f, HeadPitch = -3.57f, ArmL = new Vector3(-0.1753f, 1.3913f, 0.6876f),
+                            TwistL = -20.475f, OpenL = 0.0048f, ArmR = new Vector3(0.1476f, 1.4098f, 0.6765f), TwistR = 35.953f,
+                            OpenR = 0.0452f, ElbowR = new Vector3(0.0238f, -0.076f, 0f), LegL = new Vector3(-0.1966f, 0.2453f, 0.6523f),
+                            FootYawL = 5.48f, LegR = new Vector3(0.23f, 0.105f, -0.08f), FootYawR = 17.699f, FootPitchR = 12.967f,
+                        }, // 0.833 s
+                        new AttackPose
+                        {
+                            RootPos = new Vector3(0f, 0f, 0.2586f), RootYaw = -1.501f, RootPitch = 3.255f,
+                            HipsPos = new Vector3(0f, -0.14f, 0f), HipsYaw = -0.631f, HipsPitch = 5.088f, TorsoYaw = -0.88f,
+                            TorsoPitch = 10f, TorsoRoll = 0.044f, HeadPitch = -3.852f, ArmL = new Vector3(-0.1523f, 1.4091f, 0.6837f),
+                            TwistL = -20.073f, OpenL = 0.0007f, ArmR = new Vector3(0.1581f, 1.3845f, 0.5925f), TwistR = 32.006f,
+                            OpenR = 0.0493f, ElbowR = new Vector3(0.0036f, -0.0117f, 0f), LegL = new Vector3(-0.1923f, 0.2577f, 0.5892f),
+                            FootYawL = 7.08f, LegR = new Vector3(0.23f, 0.105f, -0.08f), FootYawR = 19.123f, FootPitchR = 9.725f,
+                        }, // 0.850 s
+                        new AttackPose
+                        {
+                            RootPos = new Vector3(0f, 0f, 0.2282f), RootYaw = 0.889f, RootPitch = 2.841f,
+                            HipsPos = new Vector3(0f, -0.1397f, 0f), HipsYaw = 0.381f, HipsPitch = 4.945f, TorsoYaw = 0.47f,
+                            TorsoPitch = 9.992f, HeadPitch = -4.087f, ArmL = new Vector3(-0.1327f, 1.4273f, 0.6757f), TwistL = -20f,
+                            ArmR = new Vector3(0.1598f, 1.3806f, 0.5257f), TwistR = 28.833f, OpenR = 0.0498f,
+                            LegL = new Vector3(-0.1886f, 0.2586f, 0.5236f), FootYawL = 8.588f,
+                            LegR = new Vector3(0.23f, 0.1058f, -0.0804f), FootYawR = 20.589f, FootPitchR = 6.962f,
+                        }, // 0.867 s
+                        new AttackPose
+                        {
+                            RootPos = new Vector3(0f, 0f, 0.2011f), RootYaw = 2.745f, RootPitch = 2.482f,
+                            HipsPos = new Vector3(0f, -0.137f, 0f), HipsYaw = 1.204f, HipsPitch = 4.817f, TorsoYaw = 1.402f,
+                            TorsoPitch = 9.904f, HeadPitch = -4.267f, ArmL = new Vector3(-0.1172f, 1.4454f, 0.6537f), TwistL = -20f,
+                            ArmR = new Vector3(0.158f, 1.3867f, 0.4778f), TwistR = 26.476f, OpenR = 0.0483f,
+                            LegL = new Vector3(-0.1857f, 0.2447f, 0.4576f), FootYawL = 9.953f,
+                            LegR = new Vector3(0.23f, 0.1144f, -0.0844f), FootYawR = 22.068f, FootPitchR = 4.748f,
+                        }, // 0.883 s
+                        new AttackPose
+                        {
+                            RootPos = new Vector3(0f, 0f, 0.1767f), RootYaw = 4.156f, RootPitch = 2.169f,
+                            HipsPos = new Vector3(0f, -0.1317f, 0f), HipsYaw = 1.87f, HipsPitch = 4.696f, TorsoYaw = 2.038f,
+                            TorsoPitch = 9.728f, HeadPitch = -4.408f, ArmL = new Vector3(-0.1054f, 1.4631f, 0.6189f), TwistL = -20f,
+                            ArmR = new Vector3(0.1545f, 1.398f, 0.445f), TwistR = 24.806f, OpenR = 0.0452f,
+                            LegL = new Vector3(-0.1836f, 0.2198f, 0.3942f), FootYawL = 11.153f,
+                            LegR = new Vector3(0.23f, 0.1296f, -0.0923f), FootYawR = 23.542f, FootPitchR = 3.035f,
+                        }, // 0.900 s
+                        new AttackPose
+                        {
+                            RootPos = new Vector3(0f, 0f, 0.1545f), RootYaw = 5.227f, RootPitch = 1.893f,
+                            HipsPos = new Vector3(0f, -0.1246f, 0f), HipsYaw = 2.414f, HipsPitch = 4.577f, TorsoYaw = 2.443f,
+                            TorsoPitch = 9.475f, HeadPitch = -4.523f, ArmL = new Vector3(-0.0966f, 1.48f, 0.5752f), TwistL = -20f,
+                            ArmR = new Vector3(0.1498f, 1.4128f, 0.4228f), TwistR = 23.686f, OpenR = 0.041f,
+                            LegL = new Vector3(-0.182f, 0.189f, 0.3364f), FootYawL = 12.168f, LegR = new Vector3(0.23f, 0.1485f, -0.1033f),
+                            FootYawR = 24.994f, FootPitchR = 1.766f,
+                        }, // 0.917 s
+                        new AttackPose
+                        {
+                            RootPos = new Vector3(0f, 0f, 0.1339f), RootYaw = 6.06f, RootPitch = 1.643f,
+                            HipsPos = new Vector3(0f, -0.116f, 0f), HipsYaw = 2.872f, HipsPitch = 4.45f, TorsoYaw = 2.681f,
+                            TorsoPitch = 9.155f, HeadPitch = -4.629f, ArmL = new Vector3(-0.0902f, 1.4957f, 0.5268f), TwistL = -20f,
+                            ArmR = new Vector3(0.1445f, 1.4293f, 0.4069f), TwistR = 22.976f, OpenR = 0.0359f,
+                            LegL = new Vector3(-0.181f, 0.1571f, 0.2871f), FootYawL = 12.98f, LegR = new Vector3(0.23f, 0.1681f, -0.1166f),
+                            FootYawR = 26.405f, FootPitchR = 0.885f,
+                        }, // 0.933 s
+                        new AttackPose
+                        {
+                            RootPos = new Vector3(0f, 0f, 0.1143f), RootYaw = 6.758f, RootPitch = 1.41f,
+                            HipsPos = new Vector3(0f, -0.1067f, 0f), HipsYaw = 3.279f, HipsPitch = 4.31f, TorsoYaw = 2.815f,
+                            TorsoPitch = 8.78f, HeadPitch = -4.74f, ArmL = new Vector3(-0.0856f, 1.5098f, 0.4776f), TwistL = -20f,
+                            ArmR = new Vector3(0.1389f, 1.4458f, 0.3932f), TwistR = 22.54f, OpenR = 0.0303f,
+                            LegL = new Vector3(-0.1803f, 0.1292f, 0.2493f), FootYawL = 13.568f,
+                            LegR = new Vector3(0.23f, 0.1852f, -0.1315f), FootYawR = 27.76f, FootPitchR = 0.335f,
+                        }, // 0.950 s
+                        new AttackPose
+                        {
+                            RootPos = new Vector3(0f, 0f, 0.0953f), RootYaw = 7.423f, RootPitch = 1.183f,
+                            HipsPos = new Vector3(0f, -0.0973f, 0f), HipsYaw = 3.672f, HipsPitch = 4.149f, TorsoYaw = 2.91f,
+                            TorsoPitch = 8.361f, HeadPitch = -4.871f, ArmL = new Vector3(-0.0822f, 1.522f, 0.4317f), TwistL = -20f,
+                            ArmR = new Vector3(0.1337f, 1.4606f, 0.3772f), TwistR = 22.238f, OpenR = 0.0245f,
+                            LegL = new Vector3(-0.1801f, 0.1103f, 0.2261f), FootYawL = 13.913f,
+                            LegR = new Vector3(0.23f, 0.1967f, -0.1473f), FootYawR = 29.041f, FootPitchR = 0.06f,
+                        }, // 0.967 s
+                        new AttackPose
+                        {
+                            RootPos = new Vector3(0f, 0f, 0.0761f), RootYaw = 8.157f, RootPitch = 0.953f,
+                            HipsPos = new Vector3(0f, -0.0883f, 0f), HipsYaw = 4.086f, HipsPitch = 3.96f, TorsoYaw = 3.029f,
+                            TorsoPitch = 7.907f, HeadPitch = -5.037f, ArmL = new Vector3(-0.0795f, 1.5318f, 0.393f), TwistL = -20f,
+                            ArmR = new Vector3(0.1292f, 1.4719f, 0.3548f), TwistR = 21.932f, OpenR = 0.0189f,
+                            LegL = new Vector3(-0.18f, 0.105f, 0.22f), FootYawL = 14f, LegR = new Vector3(0.23f, 0.1997f, -0.1631f),
+                            FootYawR = 30.23f,
+                        }, // 0.983 s
+                        new AttackPose
+                        {
+                            RootPos = new Vector3(0f, 0f, 0.0569f), RootYaw = 9.009f, RootPitch = 0.717f,
+                            HipsPos = new Vector3(0f, -0.0801f, 0f), HipsYaw = 4.535f, HipsPitch = 3.743f, TorsoYaw = 3.209f,
+                            TorsoPitch = 7.437f, HeadPitch = -5.242f, ArmL = new Vector3(-0.0769f, 1.539f, 0.3642f), TwistL = -20f,
+                            ArmR = new Vector3(0.1257f, 1.4798f, 0.3241f), TwistR = 21.54f, OpenR = 0.0136f,
+                            LegL = new Vector3(-0.18f, 0.105f, 0.22f), FootYawL = 14f, LegR = new Vector3(0.229f, 0.1901f, -0.1783f),
+                            FootYawR = 31.306f,
+                        }, // 1.000 s
+                        new AttackPose
+                        {
+                            RootPos = new Vector3(0f, 0f, 0.0387f), RootYaw = 9.9f, RootPitch = 0.49f,
+                            HipsPos = new Vector3(0f, -0.0731f, 0f), HipsYaw = 4.985f, HipsPitch = 3.52f, TorsoYaw = 3.425f,
+                            TorsoPitch = 6.983f, HeadPitch = -5.463f, ArmL = new Vector3(-0.0746f, 1.5441f, 0.344f), TwistL = -20f,
+                            ArmR = new Vector3(0.1232f, 1.4849f, 0.2891f), TwistR = 21.101f, OpenR = 0.009f,
+                            LegL = new Vector3(-0.18f, 0.105f, 0.22f), FootYawL = 14f, LegR = new Vector3(0.227f, 0.171f, -0.1922f),
+                            FootYawR = 32.241f,
+                        }, // 1.017 s
+                        new AttackPose
+                        {
+                            RootPos = new Vector3(0f, 0f, 0.0226f), RootYaw = 10.737f, RootPitch = 0.288f,
+                            HipsPos = new Vector3(0f, -0.0674f, 0f), HipsYaw = 5.397f, HipsPitch = 3.311f, TorsoYaw = 3.645f,
+                            TorsoPitch = 6.578f, HeadPitch = -5.675f, ArmL = new Vector3(-0.0726f, 1.5473f, 0.3311f), TwistL = -20f,
+                            ArmR = new Vector3(0.1216f, 1.488f, 0.2545f), TwistR = 20.671f, OpenR = 0.0051f,
+                            LegL = new Vector3(-0.18f, 0.105f, 0.22f), FootYawL = 14f, LegR = new Vector3(0.2245f, 0.1478f, -0.204f),
+                            FootYawR = 33.007f,
+                        }, // 1.033 s
+                        new AttackPose
+                        {
+                            RootPos = new Vector3(0f, 0f, 0.01f), RootYaw = 11.428f, RootPitch = 0.128f,
+                            HipsPos = new Vector3(0f, -0.0631f, 0f), HipsYaw = 5.729f, HipsPitch = 3.141f, TorsoYaw = 3.836f,
+                            TorsoPitch = 6.257f, HeadPitch = -5.852f, ArmL = new Vector3(-0.0711f, 1.5491f, 0.3237f), TwistL = -20f,
+                            ArmR = new Vector3(0.1206f, 1.4895f, 0.2251f), TwistR = 20.308f, OpenR = 0.0022f,
+                            LegL = new Vector3(-0.18f, 0.105f, 0.22f), FootYawL = 14f, LegR = new Vector3(0.2222f, 0.1255f, -0.213f),
+                            FootYawR = 33.574f,
+                        }, // 1.050 s
+                        new AttackPose
+                        {
+                            RootPos = new Vector3(0f, 0f, 0.0021f), RootYaw = 11.877f, RootPitch = 0.027f,
+                            HipsPos = new Vector3(0f, -0.0606f, 0f), HipsYaw = 5.942f, HipsPitch = 3.03f, TorsoYaw = 3.964f,
+                            TorsoPitch = 6.054f, HeadPitch = -5.968f, ArmL = new Vector3(-0.0702f, 1.5499f, 0.3206f), TwistL = -20f,
+                            ArmR = new Vector3(0.1201f, 1.49f, 0.2055f), TwistR = 20.067f, OpenR = 0.0005f,
+                            LegL = new Vector3(-0.18f, 0.105f, 0.22f), FootYawL = 14f, LegR = new Vector3(0.2205f, 0.1096f, -0.2185f),
+                            FootYawR = 33.913f,
+                        }, // 1.067 s
                         new AttackPose
                         {
                             RootYaw = 12f, HipsPos = new Vector3(0f, -0.06f, 0f), HipsYaw = 6f, HipsPitch = 3f, TorsoYaw = 4f,
                             TorsoPitch = 6f, HeadPitch = -6f, ArmL = new Vector3(-0.07f, 1.55f, 0.32f), TwistL = -20f,
                             ArmR = new Vector3(0.12f, 1.49f, 0.2f), TwistR = 20f, LegL = new Vector3(-0.18f, 0.105f, 0.22f),
                             FootYawL = 14f, LegR = new Vector3(0.22f, 0.105f, -0.22f), FootYawR = 34f,
-                        }, // 0.733 s
+                        }, // 1.083 s
                     },
                 },
             };

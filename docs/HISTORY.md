@@ -1504,3 +1504,9 @@ clothes, "should have clothes effect". Only the headless compile was checked (ow
 - quality: windup clean; swing clean except FootR SLIDE 16.6 cm (deliberate back-foot drag with the lunge). check heavy round trip OK. Compile clean. Not played.
 - CLAUDE.md: key with the Blender MCP when connected, otherwise headless; no more stop-and-ask.
 - Next: the cheek-impact reaction on the opponent (cheek squash face shape, head snap, hit-stop, flash) to go with this punch.
+
+### 2026-12-16 — Charged punch: straight fist + slow punch-out (2026-12-16)
+- Owner: the hand leaned back while the arm travelled, and it played too fast; wanted a straight fist and a slow punch-out on contact.
+- Release re-keyed: the fist swings out round the side, then 0.11-0.22 s is keyed every 0.01 s with the elbow placed so the forearm aims at the cheek (measured: within ~10 deg from 0.12 s, 0 at contact); the fist arrives at ~8 m/s instead of easing to a stop.
+- Contact moved to 0.22 s (Hit 0.22, Streak 0.08-0.30), then the fist pushes ~12 cm on through the cheek over 0.36 s as the body leans in; Length 1.08 s.
+- quality: windup clean, swing clean except the deliberate back-foot drag (24 cm); check heavy OK; compile clean. Not played.
