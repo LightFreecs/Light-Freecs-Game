@@ -1490,3 +1490,10 @@ clothes, "should have clothes effect". Only the headless compile was checked (ow
 - BasicMoveset gets Head (hooks + uppercut), Body, LowKick, JumpIn and Hammer slots, filled with copies of the Rush combo / charged punch (Placeholder() in BuildRush) until each is keyed in Blender.
 - LightString (HitZones.StringFor) packed into the light swing byte (PackLight / UnpackLight); hammer flag in CmdHeavyCharge / RpcHeavyCharge; server queues each light hit with its aimed move.
 - Compile check clean; not played. Next: key the head string, body string, low kick, jump-in and hammer in Blender (quality / check each) and replace the placeholders.
+
+### 2026-12-16 — Animation playback fix: baked curves + inertialization (2026-12-16)
+- export <move> now samples every c.* control's Blender F-curve at 60 Hz (AttackMove.Baked + KeyTimes); the game plays them through a Catmull-Rom spline (SampleBaked, Python sample_baked). Old Keys moves still play on the eased-key path. SampleFrom on a baked move = curve + (held pose - first sample) fading out by KeyTimes[1].
+- quality / check measure what the game plays (Python copies of both samplers; check = C# -> action -> bake -> C# per sample). Fixed the reader choking on HitZone / AttackHeight (quality was broken since T1).
+- PoseInertializer (bone-level, critically damped): the move layer switches on/off at once and the gap + its speed settle in 0.1 s (start, cancel), 0.15 s (handover to walking), 0.2 s (guard relax). Replaces the fixed _moveWeight fades. Upper-body-only blend while walking kept.
+- Proof: right jab re-exported from Rush.right in player.blend (not reposed). quality right --cs before: POP 0, FLIP 0, SNAP 1 (HandR 60 cm in one frame), TOO FAST 0; after: POP 0, FLIP 0, SNAP 0, TOO FAST 2 (HandR 30 m/s, ElbowR 29 m/s at 0.03 s; peak 60 -> 30 m/s). Anticipation 6.9 -> 2.2 cm: the 0.03 s pull-back is shorter than a 60 Hz sample.
+- Compile clean (batchmode). Not played; owner tests by hand. Next: key new moves in Blender with Bezier curves; the jab's impact wants a frame more of travel.

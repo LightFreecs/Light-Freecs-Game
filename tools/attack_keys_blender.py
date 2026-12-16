@@ -135,6 +135,76 @@ def lerp_pose(a, b, t):
     return o
 
 
+def combine_pose(ps, ws):
+    """sum of ws[i] * ps[i], field by field (AttackPose.Combine)."""
+    o = {}
+    for f in FIELD_ORDER:
+        if f in VEC_FIELDS:
+            o[f] = tuple(sum(w * p[f][k] for p, w in zip(ps, ws)) for k in range(3))
+        else:
+            o[f] = sum(w * p[f] for p, w in zip(ps, ws))
+    return o
+
+
+BAKE_RATE = 60          # AttackMove.BakeRate: export samples Blender's curves this often
+
+
+def ease(e, u):
+    """AttackMove.Ease"""
+    if e == "Snap":
+        return 1 - (1 - u) ** 5
+    if e == "In":
+        return u * u
+    return 0.5 - 0.5 * math.cos(math.pi * u)
+
+
+def sample_keys(keys, t):
+    """AttackMove.Sample on the old Keys path (a move not re-exported yet)."""
+    if t <= 0:
+        return dict(keys[0]["Pose"])
+    for i in range(1, len(keys)):
+        if t > keys[i]["T"]:
+            continue
+        u = (t - keys[i - 1]["T"]) / max(1e-5, keys[i]["T"] - keys[i - 1]["T"])
+        return lerp_pose(keys[i - 1]["Pose"], keys[i]["Pose"], ease(keys[i]["Ease"], min(1.0, max(0.0, u))))
+    return dict(keys[-1]["Pose"])
+
+
+def sample_baked(frames, t):
+    """AttackMove.SampleBaked: a uniform Catmull-Rom spline through the 60 Hz samples, held on the last one."""
+    n = len(frames)
+    x = max(0.0, t) * BAKE_RATE
+    i = int(math.floor(x))
+    if i >= n - 1:
+        return dict(frames[-1])
+    u = x - i
+    u2, u3 = u * u, u * u * u
+    return combine_pose((frames[max(0, i - 1)], frames[i], frames[i + 1], frames[min(n - 1, i + 2)]),
+                        (0.5 * (-u3 + 2 * u2 - u), 0.5 * (3 * u3 - 5 * u2 + 2), 0.5 * (-3 * u3 + 4 * u2 + u), 0.5 * (u3 - u2)))
+
+
+def playback(data):
+    """How the game plays a move: (pose at t, length, key times, eases arriving at the keys)."""
+    if "Baked" in data:
+        frames = data["Baked"]
+        times = list(data.get("KeyTimes") or [0.0, (len(frames) - 1) / BAKE_RATE])
+        return (lambda t: sample_baked(frames, t)), times[-1], times, []
+    keys = data["Keys"]
+    return (lambda t: sample_keys(keys, t)), keys[-1]["T"], [k["T"] for k in keys], [k["Ease"] for k in keys]
+
+
+def baked_frames(data):
+    """The move as 60 Hz samples of what the game plays (a Keys move is sampled through its eases)."""
+    if "Baked" in data:
+        return data["Baked"]
+    pose_at, length, _, _ = playback(data)
+    return [pose_at(i / BAKE_RATE) for i in range(int(math.ceil(length * BAKE_RATE - 1e-6)) + 1)]
+
+
+def as_keys(frames):
+    return [{"T": round(i / BAKE_RATE, 4), "Ease": "Smooth", "Pose": p} for i, p in enumerate(frames)]
+
+
 # ------------------------------------------------------------------ reading BuildRush (the subset of C# it is written in)
 TOKEN = re.compile(r'\s+|//[^\n]*|/\*.*?\*/|(?P<str>"[^"]*")|(?P<num>\d+\.\d*f?|\.\d+f?|\d+f?)|(?P<id>[A-Za-z_]\w*)|(?P<op>=>|[{}()\[\],;=.<>+\-*/?!:])', re.S)
 
@@ -218,7 +288,7 @@ class Reader:
             return s == "true"
         if s == "new":
             return self.new_expr()
-        if s in ("KeyEase", "StrikeLimb"):
+        if s in ("KeyEase", "StrikeLimb", "HitZone", "AttackHeight"):
             self.i += 1
             self.expect(".")
             return self.next()
@@ -1039,7 +1109,8 @@ def build_action(arm, move, data, force=False):
     slot = act.slots.new(id_type="OBJECT", name=arm.name)
     strip = act.layers.new("Keys").strips.new(type="KEYFRAME")
     bag = strip.channelbag(slot, ensure=True)
-    keys = data["Keys"]
+    baked = "Baked" in data
+    keys = as_keys(data["Baked"]) if baked else data["Keys"]
     for field, comp, bone, prop, idx, unit in CHANNELS:
         fc = bag.fcurves.new(data_path(bone, prop), index=idx if idx is not None else 0)
         fc.group = bag.groups.get(bone) or bag.groups.new(bone)
@@ -1047,16 +1118,21 @@ def build_action(arm, move, data, force=False):
         for k, key in enumerate(keys):
             v = key["Pose"][field][comp] if comp is not None else key["Pose"][field] * unit
             kp = fc.keyframe_points[k]
-            kp.co = (key["T"] * FPS, v)
+            kp.co = ((k / BAKE_RATE if baked else key["T"]) * FPS, v)
             kp.handle_left_type = kp.handle_right_type = "AUTO_CLAMPED"
             # the segment leaving this key is eased the way the game eases the arrival at the next key
             ease = keys[k + 1]["Ease"] if k + 1 < len(keys) else "Smooth"
-            kp.interpolation, kp.easing = EASE_TO_BLENDER[ease]
+            if baked:
+                kp.interpolation = "BEZIER"     # a key per 60 Hz sample: re-baking reads them back exactly
+            else:
+                kp.interpolation, kp.easing = EASE_TO_BLENDER[ease]
         fc.update()
     act["attack_move"] = move
     act["attack_name"] = data.get("Name", move)
     if "Length" in data:
         act["attack_length"] = data["Length"]
+    if baked and data.get("KeyTimes"):
+        act["attack_key_times"] = list(data["KeyTimes"])
     act.frame_range = (keys[0]["T"] * FPS, max(keys[-1]["T"] * FPS, keys[0]["T"] * FPS + 1))
     return act
 
@@ -1122,6 +1198,43 @@ def read_action(arm, move):
     return keys
 
 
+def bake_action(arm, move):
+    """The keyed action's own F-curves (Bezier handles, per-control timing) sampled at 60 Hz: {"Baked", "KeyTimes"}.
+    Time 0 = the first key; samples past the last key hold it (frame count = ceil(length * 60) + 1)."""
+    act = bpy.data.actions.get(action_name(move))
+    if act is None:
+        sys.exit("no action " + action_name(move))
+    bag = channelbag(act, arm)
+    curves = {}
+    for ch in CHANNELS:
+        field, comp, bone, prop, idx, unit = ch
+        fc = bag.fcurves.find(data_path(bone, prop), index=idx if idx is not None else 0)
+        if fc is None and field not in LATE_FIELDS:
+            sys.exit("%s has no curve for %s.%s" % (act.name, bone, prop))
+        curves[ch] = fc
+    frames = sorted({round(kp.co.x, 3) for fc in curves.values() if fc is not None for kp in fc.keyframe_points})
+    if "attack_key_times" in act:       # loaded from a baked move: a key per sample, the real keys are remembered
+        times = [round(t, 4) for t in act["attack_key_times"]]
+    else:
+        times = [round((f - frames[0]) / FPS, 4) for f in frames]
+    t0, length = frames[0] / FPS, (frames[-1] - frames[0]) / FPS
+    out = []
+    for i in range(int(math.ceil(length * BAKE_RATE - 1e-6)) + 1):
+        frame = (t0 + i / BAKE_RATE) * FPS
+        P = new_pose()
+        vecs = {f: [0.0, 0.0, 0.0] for f in VEC_FIELDS}
+        for (field, comp, bone, prop, idx, unit), fc in curves.items():
+            v = fc.evaluate(frame) if fc is not None else 0.0
+            if comp is None:
+                P[field] = round(v / unit, 3 if field in DEG_FIELDS else 4)
+            else:
+                vecs[field][comp] = round(v, 4)
+        for f in VEC_FIELDS:
+            P[f] = tuple(vecs[f])
+        out.append(P)
+    return {"Baked": out, "KeyTimes": times}
+
+
 # ------------------------------------------------------------------ C#
 def cs_num(v):
     s = ("%.4f" % v).rstrip("0").rstrip(".")
@@ -1156,6 +1269,11 @@ def cs_move(move, keys):
     var = move.split(".")[-1]
     if move in SINGLES:
         return "// %s\n%s = %s;\n" % (move, var, cs_pose(keys[0]["Pose"], 0))
+    if isinstance(keys, dict):        # baked curves
+        frames = "".join("    %s, // %.3f s\n" % (cs_pose(p, 4), i / BAKE_RATE) for i, p in enumerate(keys["Baked"]))
+        return ("// %s: Blender's curves at %d Hz. Paste in place of this move's Keys (or Baked / KeyTimes) in %s (BasicMovesets.cs)\n"
+                "KeyTimes = new[] { %s },\nBaked = new[]\n{\n%s},\n"
+                % (move, BAKE_RATE, builder, ", ".join(cs_num(t) for t in keys["KeyTimes"]), frames))
     body = "".join("    K(%s, KeyEase.%s, %s),\n" % (cs_num(k["T"]), k["Ease"], cs_pose(k["Pose"], 4)) for k in keys)
     return "// %s: paste as this move's Keys in %s (BasicMovesets.cs)\nKeys = new[]\n{\n%s},\n" % (move, builder, body)
 
@@ -1163,6 +1281,8 @@ def cs_move(move, keys):
 def reread_cs(move, text):
     """The exported C# read back with the same reader that reads BuildRush / BuildSword."""
     code = re.sub(r"//[^\n]*", "", text)
+    if move not in SINGLES:
+        return Reader(tokenize("{" + code + "}")).initializer()
     r = Reader(tokenize(code[code.index("=") + 1:]))
     v = r.expr()
     if move in SINGLES:
@@ -1194,6 +1314,8 @@ def compare(a, b):
 
 
 def check(arg, dump):
+    """The round trip the export takes: the move in BasicMovesets.cs -> keyed action -> baked at 60 Hz -> C# -> read back,
+    compared sample by sample with what the game plays now; then every sample posed on the real armature."""
     arm = get_rig()
     ensure_controls(arm)
     rush = read_all()
@@ -1204,16 +1326,21 @@ def check(arg, dump):
         data = rush[move]
         act = build_action(arm, move, data, force=True)
         assign(arm, act)
-        back = read_action(arm, move)
-        text = cs_move(move, back)
-        again = reread_cs(move, text)
-        l1, d1, w1 = compare(data["Keys"], back)
-        l2, d2, w2 = compare(data["Keys"], again)
-        # every key on the real armature: the animation drives the controls, the controls drive the body
+        if move in SINGLES:
+            want, back = data["Keys"], read_action(arm, move)
+            again = reread_cs(move, cs_move(move, back))
+        else:
+            want = as_keys(baked_frames(data))
+            baked = bake_action(arm, move)
+            back = as_keys(baked["Baked"])
+            again = as_keys(reread_cs(move, cs_move(move, baked))["Baked"])
+        l1, d1, w1 = compare(want, back)
+        l2, d2, w2 = compare(want, again)
+        # every sample on the real armature: the animation drives the controls, the controls drive the body
         worst_joint = 0.0
         rig_out = []
-        for k, key in zip(data["Keys"], back):
-            f = k["T"] * FPS                      # keys between frames (0.025 s = frame 2.5) are posed at their own time
+        for k, key in zip(want, back):
+            f = k["T"] * FPS                      # samples between frames (1/60 s = frame 1.67) are posed at their own time
             whole = math.floor(f + 1e-6)
             scene.frame_set(int(whole), subframe=max(0.0, f - whole))
             P = read_controls(arm)
@@ -1221,16 +1348,17 @@ def check(arg, dump):
             bpy.context.view_layer.update()
             joints = []
             for i, n in enumerate(BONES):
-                want = root @ positions[i]
+                want_j = root @ positions[i]
                 got = arm.pose.bones[n].head
-                worst_joint = max(worst_joint, (want - got).length)
-                joints.append(list(want))
+                worst_joint = max(worst_joint, (want_j - got).length)
+                joints.append(list(want_j))
             rig_out.append({"T": key["T"], "Ease": key["Ease"], "Pose": key["Pose"], "joints": joints})
         out[move] = rig_out
         good = l1 <= TOL_LINEAR and d1 <= TOL_DEGREES and l2 <= TOL_LINEAR and d2 <= TOL_DEGREES and worst_joint < 1e-3
         ok = ok and good
-        print("KEYS %-7s %2d keys | Blender: %.6f m, %.4f deg | through the C#: %.6f m, %.4f deg | body on solver: %.6f m | %s %s"
-              % (move, len(back), l1, d1, l2, d2, worst_joint, "OK" if good else "FAILED", w1 if not good else ""))
+        print("KEYS %-7s %2d samples (%s) | Blender: %.6f m, %.4f deg | through the C#: %.6f m, %.4f deg | body on solver: %.6f m | %s %s"
+              % (move, len(back), "baked" if "Baked" in data else "keys", l1, d1, l2, d2, worst_joint,
+                 "OK" if good else "FAILED", (w1 or w2) if not good else ""))
     if dump:
         with open(dump, "w", encoding="utf-8") as f:
             json.dump(out, f)
@@ -1247,28 +1375,25 @@ TWIST_BONES = ("LeftLowerArm", "LeftHand", "RightLowerArm", "RightHand", "LeftLo
 
 def sample_move(arm, move, from_cs=False):
     """The move as the game plays it, one sample a frame (100 fps): the keyed action in the .blend if it has one (the work in
-    progress), else the keys in BasicMovesets.cs. Returns a motion_quality.Clip in game space."""
+    progress, baked at 60 Hz the way export will write it), else what is in BasicMovesets.cs (its baked curves, or on the old
+    path its keys and eases). Returns a motion_quality.Clip in game space."""
     import motion_quality as mq
     act = None if from_cs else bpy.data.actions.get(action_name(move))
-    source = "player.blend"
-    if act is None:
-        act = build_action(arm, move, read_all()[move], force=True)
-        source = "BasicMovesets.cs"
-    assign(arm, act)
-    keyed = read_action(arm, move)
-    keys = [k["T"] for k in keyed]
-    scene = bpy.context.scene
-    f0, f1 = int(round(keys[0] * FPS)), int(round(keys[-1] * FPS))
+    if act is not None:
+        data, source = bake_action(arm, move), "player.blend, baked"
+    else:
+        data = read_all()[move]
+        source = "BasicMovesets.cs, %s" % ("baked" if "Baked" in data else "keys")
+    pose_at, length, keys, eases = playback(data)
     rig = game_rig()
     tracks = {k: [] for k in TRACK_BONES}
     rots = {b: [] for b in TWIST_BONES}
     reach = {"HandL": [], "HandR": []}
     foot_y = {"FootL": [], "FootR": []}
-    for f in range(f0, f1 + 1):
-        scene.frame_set(f)
-        P = read_controls(arm)
+    for f in range(int(round(length * FPS)) + 1):
+        P = pose_at(f / FPS)
         solve_settled(rig, P)
-        root = Matrix.Translation(travel_at(move, f / FPS - keys[0])) @ root_matrix(P)
+        root = Matrix.Translation(travel_at(move, f / FPS)) @ root_matrix(P)
         rq = root.to_quaternion()
         for k, bone in TRACK_BONES.items():
             tracks[k].append(tuple(root @ rig.pos(B[bone])))
@@ -1280,9 +1405,8 @@ def sample_move(arm, move, from_cs=False):
             foot_y["Foot" + s].append(P["Leg" + s][1])
     # a foot counts as planted while its target sits within 2 cm of its lowest point in the move (and under the solver's lift)
     planted = {k: [y < min(v) + 0.02 and y < 0.2 for y in v] for k, v in foot_y.items()}
-    clip = mq.Clip("%s (%s)" % (move, source), tracks, FPS, keys=[k - keys[0] for k in keys], rotations=rots, reach=reach,
-                   planted=planted, eases=[k["Ease"] for k in keyed])
-    return clip
+    return mq.Clip("%s (%s)" % (move, source), tracks, FPS, keys=list(keys), rotations=rots, reach=reach,
+                   planted=planted, eases=eases)
 
 
 def quality(arg, from_cs, dump):
@@ -1376,7 +1500,8 @@ def main():
         act = None
         for move in move_names(arg):
             act = build_action(arm, move, rush[move], force)
-            print("KEYS loaded", act.name, len(rush[move]["Keys"]), "keys")
+            d = rush[move]
+            print("KEYS loaded", act.name, len(d["Baked"]) if "Baked" in d else len(d["Keys"]), "samples" if "Baked" in d else "keys")
         assign(arm, bpy.data.actions[action_name(move_names(arg)[0])])
         scene.frame_start, scene.frame_end = 0, int(max(a.frame_range[1] for a in bpy.data.actions if "attack_move" in a))
         scene.frame_set(0)
@@ -1385,13 +1510,24 @@ def main():
         print("KEYS saved ->", blend)
     else:
         parts = []
+        rush = None
         for move in move_names(arg):
-            keys = read_action(arm, move)
-            act = bpy.data.actions[action_name(move)]
-            if "attack_length" in act and abs(act["attack_length"] - keys[-1]["T"]) > 1e-4:
+            act = bpy.data.actions.get(action_name(move))
+            if act is None:     # never keyed in this file: the move as BasicMovesets.cs plays it (not saved)
+                rush = rush or read_all()
+                ensure_controls(arm)
+                act = build_action(arm, move, rush[move])
+                print("KEYS %s: no action in the .blend, exporting the move from BasicMovesets.cs" % move)
+            if move in SINGLES:
+                parts.append(cs_move(move, read_action(arm, move)))
+                continue
+            baked = bake_action(arm, move)
+            end = baked["KeyTimes"][-1]
+            if "attack_length" in act and abs(act["attack_length"] - end) > 1e-4:
                 print("WARNING: %s now ends at %.3f s but its move's Length is %.3f s: update Length (and Hit / Streak) in BuildRush"
-                      % (move, keys[-1]["T"], act["attack_length"]))
-            parts.append(cs_move(move, keys))
+                      % (move, end, act["attack_length"]))
+            print("KEYS %s baked: %d samples at %d Hz, keys at %s" % (move, len(baked["Baked"]), BAKE_RATE, baked["KeyTimes"]))
+            parts.append(cs_move(move, baked))
         path = os.path.abspath(out) if out else os.path.join(EXPORT_DIR, "%s.cs.txt" % arg)
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "w", encoding="utf-8", newline="\n") as f:

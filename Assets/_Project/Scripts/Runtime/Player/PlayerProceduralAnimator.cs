@@ -87,6 +87,11 @@ namespace LightMMORPG.Player
         // recovery cancels (overhaul T1): after a blow's impact a dash or a jump, or moving off in the last part of its recovery,
         // hands over to locomotion with a short cross-fade instead of finishing the pose
         private const float HandoverFade = 0.1f, HandoverShare = 0.35f;
+        // inertialization (2026-12-16): the move layer switches on / off at once and the gap from what was on screen dies out on
+        // a critically damped spring (PoseInertializer) in about these times, keeping the body's speed; replaces the fixed-rate
+        // _moveWeight fades (0.05 / 0.08 / 0.3 s, HandoverFade) that lurched on cancels and went mushy on the walk handover
+        private const float InertStart = 0.1f, InertCancel = 0.1f, InertHandover = 0.15f, InertRelax = 0.2f;
+        private readonly PoseInertializer _inert = new();
         private bool _handover, _dashingNow, _movingNow, _risingNow;
 
         // holding Charge: the moveset's power-up stance (its keys drop the fighter into it, the last one is held)
@@ -262,8 +267,7 @@ namespace LightMMORPG.Player
         /// </summary>
         private void StretchTurn(AttackPose p)
         {
-            var keys = _turnMove.Keys;
-            float end = keys[keys.Length - 1].Pose.RootYaw, off0 = keys[0].Pose.RootYaw - end;
+            float end = _turnMove.LastPose.RootYaw, off0 = _turnMove.FirstPose.RootYaw - end;
             if (Mathf.Abs(off0) < 1f || _graphics == null) return;
             float off = p.RootYaw - end;
             float progress = 1f - off / off0;
@@ -360,7 +364,7 @@ namespace LightMMORPG.Player
         private void PlayCastPose(AttackKind kind, int index)
         {
             _move = null; _fromMove = null;   // takes over from the basic attack (a cast while powering up reaches out of the stance instead)
-            if (!_powerUp) { _moveWeight = 0f; _fadeFromHeld = false; }
+            if (!_powerUp) { MoveLayerOff(InertCancel); _fadeFromHeld = false; }
             _attackKind = kind;
             _attackIndex = index;
             _attackT = 0f;
@@ -465,7 +469,7 @@ namespace LightMMORPG.Player
         private void AdvanceHeavy(float dt)
         {
             _heavyT += dt;
-            _moveWeight = Mathf.Min(1f, _moveWeight + dt / 0.06f);
+            MoveLayerOn();
             if (_heavy == HeavyPhase.WindUp)
             {
                 _heavyCharge = CombatMath.Charge01(_heavyT, _heavyMaxCharge);
@@ -498,7 +502,7 @@ namespace LightMMORPG.Player
             return _movingNow && t >= m.Hit + (m.Length - m.Hit) * (1f - HandoverShare);
         }
 
-        /// <summary>Cross-fades from what's on screen to locomotion in <see cref="HandoverFade"/> (the move layer fades out).</summary>
+        /// <summary>Hands what's on screen over to locomotion: the move layer lets go and the inertializer settles the body (<see cref="InertHandover"/>).</summary>
         private void HandOver()
         {
             AttackPose.Lerp(_pose, _pose, 0f, _fadeFrom);
@@ -507,6 +511,7 @@ namespace LightMMORPG.Player
             _fadeTime = HandoverFade;
             _guardHold = 0f;
             _handover = true;
+            MoveLayerOff(InertHandover);
         }
 
         /// <summary>Gritted teeth while winding up and swinging a heavy; back to neutral after.</summary>
@@ -688,14 +693,14 @@ namespace LightMMORPG.Player
             if (_powerUp)
             {
                 _chargeT += dt;
-                _moveWeight = Mathf.Min(1f, _moveWeight + dt / 0.08f);
+                MoveLayerOn();
                 return;
             }
             if (_move != null)
             {
                 _moveT += dt;
                 if (_fromMove != null) _fromT += dt;
-                _moveWeight = Mathf.Min(1f, _moveWeight + dt / 0.05f);
+                MoveLayerOn();
                 if (_moveT >= _move.Length && _move == _loop) { _moveT -= _move.Length; _fromMove = null; }   // the barrage goes round
                 else if (_moveT >= _move.Length) { _move = null; _fromMove = null; _guardHold = 0.35f; }
                 else if (_moveT > _move.Hit && RecoveryHandover(_move, _moveT)) { _move = null; _fromMove = null; HandOver(); }
@@ -705,11 +710,27 @@ namespace LightMMORPG.Player
                 // hold the guard a moment after the combo, then relax to the normal stance (fast if something else takes over;
                 // moving off hands over to locomotion in HandoverFade)
                 _guardHold -= dt;
-                if (interrupted) _moveWeight = Mathf.Max(0f, _moveWeight - dt / 0.08f);
-                else if (_handover || _movingNow || _dashingNow) _moveWeight = Mathf.Max(0f, _moveWeight - dt / HandoverFade);
-                else if (_guardHold <= 0f) _moveWeight = Mathf.Max(0f, _moveWeight - dt / 0.3f);
+                if (interrupted) MoveLayerOff(InertCancel);
+                else if (_handover || _movingNow || _dashingNow) MoveLayerOff(InertHandover);
+                else if (_guardHold <= 0f) MoveLayerOff(InertRelax);
             }
             if (_moveWeight <= 0f || _move != null) _handover = false;
+        }
+
+        /// <summary>The move layer (moves, heavy, power-up, guard) takes over now; the inertializer carries the body into it.</summary>
+        private void MoveLayerOn()
+        {
+            if (_moveWeight >= 1f) return;
+            _moveWeight = 1f;
+            _inert.Begin(InertStart);
+        }
+
+        /// <summary>The move layer lets go now (locomotion / stance shows); the inertializer carries the body out of it.</summary>
+        private void MoveLayerOff(float settle)
+        {
+            if (_moveWeight <= 0f) return;
+            _moveWeight = 0f;
+            _inert.Begin(settle);
         }
 
         /// <summary>
@@ -1343,7 +1364,10 @@ namespace LightMMORPG.Player
             Vector3 scale = new Vector3(1f - 0.25f * s, 1f - 0.12f * s, 1f + 0.6f * s);
             if (blocking || crouching) scale = Vector3.Scale(scale, new Vector3(1.05f, 0.92f, 1.05f));
 
+            var inertRig = _proc != null ? _proc.Rig : null;
+            if (inertRig != null) _inert.Restore(inertRig.Bones);
             AnimateLimbs(dt);
+            if (inertRig != null) _inert.Tick(inertRig.Bones, ref _rootOffset, ref _rootTurn, dt);
 
             // KO: topple backwards, sink a little, then shrink/fade out during the last second before respawn
             if (_down > 0f)

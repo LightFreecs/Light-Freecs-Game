@@ -27,7 +27,7 @@ class Clip:
     def __init__(self, name, tracks, fps=FPS, keys=None, rotations=None, reach=None, planted=None, eases=None):
         self.name, self.tracks, self.fps = name, tracks, fps
         self.keys = keys or []                 # key times in seconds
-        self.eases = eases or []               # the ease arriving at each key (Smooth / Snap / In), same order as keys
+        self.eases = eases or []               # the ease arriving at each key (Smooth / Snap / In); empty for baked curves (no Snap excused)
         self.rotations = rotations or {}       # bone -> [quaternion as (w, x, y, z)] per frame
         self.reach = reach or {}               # "HandL" -> [miss in metres] per frame
         self.planted = planted or {}           # "FootL" -> [bool] per frame
